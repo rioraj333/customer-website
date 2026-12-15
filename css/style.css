@@ -16,9 +16,8 @@ img{max-width:100%;display:block}
 header{position:sticky;top:0;z-index:50;background:rgba(255,250,242,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 .nav{display:flex;align-items:center;justify-content:space-between;height:70px;position:relative}
 .logo{display:flex;flex-direction:column;line-height:1}
-.logo b{font-family:'Playfair Display',serif;font-size:26px;color:var(--maroon)}
-.logo span{font-size:11px;letter-spacing:4px;color:var(--gold);text-transform:uppercase;margin-top:4px}
-.logo.light b{color:#fff}
+.logo img{height:58px;width:auto}
+footer .logo img{height:80px}
 .links{display:flex;gap:30px;font-size:15px}
 .links a{padding:4px 0;border-bottom:2px solid transparent}
 .links a:hover,.links a.on{color:var(--maroon);border-color:var(--gold)}
@@ -181,7 +180,7 @@ footer{background:#2b1012;color:#cdb9b9;padding-top:56px;font-size:14px}
 .fgrid p{margin-top:12px;max-width:300px}
 .fgrid h4{color:var(--gold);font-weight:500;margin-bottom:12px;font-size:15px}
 .fgrid a{display:block;margin-bottom:6px}
-.fgrid a.logo{display:inline-flex}
+.fgrid a.logo{display:inline-flex;margin-bottom:4px}
 .fgrid a:hover{color:#fff}
 .copy{border-top:1px solid rgba(255,255,255,.08);text-align:center;padding:18px;font-size:13px}
 
@@ -237,4 +236,5 @@ footer{background:#2b1012;color:#cdb9b9;padding-top:56px;font-size:14px}
   .drape{width:150px;height:260px}
   .fgrid{grid-template-columns:1fr}
   .cart-btn{padding:8px 14px}
+  header .logo img{height:48px}
 }

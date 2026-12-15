@@ -1,16 +1,16 @@
 // =====================================================================
-//  SUJATHA COLLECTIONS: SHOP DETAILS AND PRODUCTS
+//  SAI BOUTIQUE: SHOP DETAILS AND PRODUCTS
 //  This is the only file you need to edit to update the website.
 // =====================================================================
 
 const SETTINGS = {
-  shopName: "Sujatha Collections",
+  shopName: "Sai Boutique",
   whatsapp: "919999999999",          // country code + number, digits only
   phone: "+91 [phone number]",
   email: "[email address]",
   address: ["[Shop number, street]", "[Area, city, PIN code]"],
   hours: ["Mon–Sat: 10:00 AM – 9:00 PM", "Sunday: 11:00 AM – 7:00 PM"],
-  mapQuery: "",                      // e.g. "Sujatha Collections, T Nagar, Chennai" to show a Google map
+  mapQuery: "",                      // e.g. "Sai Boutique, T Nagar, Chennai" to show a Google map
   freeShippingAbove: 1999,
   instagram: "",                     // full link, e.g. "https://instagram.com/..."
   facebook: "",

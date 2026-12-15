@@ -1,6 +1,6 @@
-# Sujatha Collections website
+# Sai Boutique website
 
-A static website for Sujatha Collections (sarees, chudithars, salwar suits, kurtis, lehengas). No server or database is needed, so it can be hosted on GitHub Pages, Netlify or any web host.
+A static website for Sai Boutique (sarees, chudithars, salwar suits, kurtis, lehengas). No server or database is needed, so it can be hosted on GitHub Pages, Netlify or any web host.
 
 ## Pages
 - `index.html`: Home (banner, categories, featured products)

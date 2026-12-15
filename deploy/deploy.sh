@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Publish (or update) the website from a zip file.
 # Usage (on the server):
-#   sudo bash deploy.sh sujatha-site.zip
+#   sudo bash deploy.sh saiboutique-site.zip
 set -euo pipefail
 
-ZIP="${1:-sujatha-site.zip}"
-SITE_DIR=/var/www/sujatha
+ZIP="${1:-saiboutique-site.zip}"
+SITE_DIR=/var/www/saiboutique
 NEW="$SITE_DIR.new"
 OLD="$SITE_DIR.previous"
 

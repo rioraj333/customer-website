@@ -15,7 +15,7 @@ function renderChrome(active) {
     <div class="strip">✨ Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)} &nbsp;|&nbsp; Order easily on WhatsApp ✨</div>
     <header>
       <div class="wrap nav">
-        <a href="index.html" class="logo"><b>Sujatha</b><span>Collections</span></a>
+        <a href="index.html" class="logo"><img src="images/brand/logo-header.svg" alt="Sai Boutique" width="139" height="60"></a>
         <nav class="links" id="links">
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
@@ -31,7 +31,7 @@ function renderChrome(active) {
     <footer>
       <div class="wrap fgrid">
         <div>
-          <a href="index.html" class="logo light"><b>Sujatha</b><span>Collections</span></a>
+          <a href="index.html" class="logo"><img src="images/brand/logo-header-light.svg" alt="Sai Boutique" width="186" height="80"></a>
           <p>Silk sarees, cotton sarees, chudithars, salwar suits and more, chosen with care for every occasion.</p>
         </div>
         <div><h4>Shop</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${c.slug}">${c.name}</a>`).join("")}</div>
