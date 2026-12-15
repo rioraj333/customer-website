@@ -27,6 +27,8 @@ def main():
             "details": p.get("details", []), "variants": variants,
             "stock": {v: qty for v in (variants or [db.NO_VARIANT])}, "soldOut": False,
             "custom": p.get("custom", False), "customLabel": p.get("customLabel", ""), "customMax": p.get("customMax", 40),
+            "customMoq": p.get("customMoq", 0), "customExtra": p.get("customExtra", 0),
+            "makeDays": p.get("makeDays", 0), "assorted": p.get("assorted", False), "festival": p.get("festival", False),
             "img": p["img"], "images": p.get("images") or [p["img"]],
         })
     settings = {k: v for k, v in db.DEFAULT_SETTINGS.items() if k != "lowStockAt"}

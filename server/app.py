@@ -233,6 +233,8 @@ def product_rows(where="1=1", args=()):
             "stock": {v: q for v, q in st},
             "soldOut": sum(q for _, q in st) < moq,
             "custom": bool(r["custom"]), "customLabel": r["custom_label"], "customMax": r["custom_max"],
+            "customMoq": r["custom_moq"], "customExtra": r["custom_extra"],
+            "makeDays": r["make_days"], "assorted": bool(r["assorted"]), "festival": bool(r["festival"]),
             "img": imgs[0]["path"] if imgs else "/images/brand/icon.svg",
             "images": imgs,
             "createdAt": r["created_at"], "updatedAt": r["updated_at"],
@@ -432,7 +434,7 @@ def register_routes(app):
         t = db.now()
         c.execute("BEGIN IMMEDIATE")  # locks stock while we check and reduce it
         try:
-            products, per_product, per_stock = {}, {}, {}
+            products, per_product, per_stock, per_custom = {}, {}, {}, {}
             for (pid, variant, custom_text), qty in wanted.items():
                 p = products.get(pid) or c.execute("SELECT * FROM products WHERE id=? AND active=1", (pid,)).fetchone()
                 if not p:
@@ -448,6 +450,14 @@ def register_routes(app):
                     raise ApiError(f"The name / message for {p['name']} is too long (max {p['custom_max']} characters).")
                 per_product[pid] = per_product.get(pid, 0) + qty
                 per_stock[(pid, variant)] = per_stock.get((pid, variant), 0) + qty
+                if custom_text:
+                    per_custom[pid] = per_custom.get(pid, 0) + qty
+
+            for pid, printed in per_custom.items():
+                p = products[pid]
+                if p["custom_moq"] and printed < p["custom_moq"]:
+                    raise ApiError(f"Printing a name or message on {p['name']} needs at least {p['custom_moq']} pieces. "
+                                   f"You have {printed} with printing.", 409, productId=pid, customMoq=p["custom_moq"])
 
             for (pid, variant), qty in per_stock.items():
                 p = products[pid]
@@ -476,8 +486,10 @@ def register_routes(app):
             for (pid, variant, custom_text), qty in wanted.items():
                 img = c.execute("SELECT path FROM product_images WHERE product_id=? ORDER BY sort, id LIMIT 1",
                                 (pid,)).fetchone()
-                lines.append((products[pid], variant, custom_text, qty, prices[pid], img["path"] if img else ""))
-                subtotal += prices[pid] * qty
+                # printed pieces cost the bulk price plus the printing charge
+                price = prices[pid] + (products[pid]["custom_extra"] if custom_text else 0)
+                lines.append((products[pid], variant, custom_text, qty, price, img["path"] if img else ""))
+                subtotal += price * qty
             min_value = int(s.get("minOrderValue", 0) or 0)
             if subtotal < min_value:
                 raise ApiError(f"The minimum order value is {rupee(min_value)}. Your gifts come to {rupee(subtotal)}.")
@@ -739,6 +751,11 @@ def register_routes(app):
             "custom": 1 if data.get("custom") else 0,
             "custom_label": text(data, "customLabel", "What the customer types", 0, 60, required=False),
             "custom_max": integer(data, "customMax", "Longest name / message", 5, 80, required=False) or 40,
+            "custom_moq": integer(data, "customMoq", "Minimum pieces with printing", 0, MAX_QTY, required=False) or 0,
+            "custom_extra": integer(data, "customExtra", "Extra price for printing", 0, 100_000, required=False) or 0,
+            "make_days": integer(data, "makeDays", "Days to make", 0, 90, required=False) or 0,
+            "assorted": 1 if data.get("assorted") else 0,
+            "festival": 1 if data.get("festival") else 0,
         }
         if not c.execute("SELECT 1 FROM categories WHERE slug=?", (f["cat"],)).fetchone():
             raise ApiError("Please choose a category.")
@@ -941,6 +958,8 @@ def register_routes(app):
             "shippingFee": integer(data, "shippingFee", "Delivery charge", 0, 100_000),
             "customDays": integer(data, "customDays", "Extra days for printed gifts", 0, 60),
             "lowStockAt": integer(data, "lowStockAt", "Low stock warning", 0, 100_000),
+            "festivalTitle": text(data, "festivalTitle", "Festival section title", 0, 60, required=False),
+            "festivalNote": text(data, "festivalNote", "Festival section note", 0, 120, required=False),
             "instagram": text(data, "instagram", "Instagram link", 0, 200, required=False),
             "facebook": text(data, "facebook", "Facebook link", 0, 200, required=False),
         }

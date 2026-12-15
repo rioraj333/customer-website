@@ -392,7 +392,7 @@ async function viewProducts() {
         <thead><tr><th>Product</th><th class="hide-m">Category</th><th class="right">Price / piece</th><th class="right">Min.</th><th>Stock</th><th class="hide-m">On website</th></tr></thead>
         <tbody>${d.products.map(p => `
           <tr class="click" data-href="#/products/${p.id}">
-            <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><b>${esc(p.name)}</b>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
+            <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><b>${esc(p.name)}</b>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ' <span title="Festival section">🪔</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
             <td class="hide-m">${esc(catName(p.cat))}</td>
             <td class="right">${tierText(p)}</td>
             <td class="right">${p.moq}</td>
@@ -409,7 +409,7 @@ async function viewProduct(id) {
   const p = id ? await api("GET", `/products/${id}`) : {
     name: "", cat: CATS[0] && CATS[0].slug, tiers: [{ min: 25, price: "" }, { min: 50, price: "" }, { min: 100, price: "" }], mrp: "", tag: "",
     featured: false, active: true, material: "", sizeInfo: "", desc: "", details: [], variants: null, stock: { [ONE]: 100 }, images: [],
-    custom: false, customLabel: "", customMax: 40 };
+    custom: false, customLabel: "", customMax: 40, customExtra: 0, customMoq: 0, makeDays: 0, assorted: false, festival: false };
   document.title = (id ? p.name : "New product") + " | Shop admin";
   let tiers = p.tiers.map(t => [t.min, t.price]);
   let hasVariants = !!p.variants;
@@ -466,6 +466,9 @@ async function viewProduct(id) {
           <h2>On the website</h2>
           <label class="check"><input type="checkbox" id="f_active" ${p.active ? "checked" : ""}> Show on the website</label>
           <label class="check"><input type="checkbox" id="f_featured" ${p.featured ? "checked" : ""}> Feature on the home page ⭐</label>
+          <label class="check"><input type="checkbox" id="f_festival" ${p.festival ? "checked" : ""}> Show in the festival section 🪔${SETTINGS.festivalTitle ? ` <span class="muted small">(${esc(SETTINGS.festivalTitle)})</span>` : ` <span class="muted small">(set a festival title in Settings)</span>`}</label>
+          <label class="check"><input type="checkbox" id="f_assorted" ${p.assorted ? "checked" : ""}> Assorted designs (colours / designs come in a mix)</label>
+          <label class="field" style="margin-top:6px"><span>Days to make / pack</span><input id="f_makeDays" type="number" min="0" max="90" value="${esc(p.makeDays || 0)}"><small>0 = ready stock. Shown on the product page and used to warn customers whose function is too soon.</small></label>
         </div>
         <div class="card">
           <p class="err" id="perr"></p>
@@ -493,6 +496,10 @@ async function viewProduct(id) {
     $("#customEd").innerHTML = on ? `
       <label class="field"><span>What the customer types</span><input id="f_customLabel" value="${esc(p.customLabel)}" maxlength="60" placeholder="e.g. Names on the bag, Baby's name on the frame"></label>
       <label class="field"><span>Longest text allowed (letters)</span><input id="f_customMax" type="number" min="5" max="80" value="${esc(p.customMax || 40)}"></label>
+      <div class="row">
+        <label class="field"><span>Extra price for printing (₹ per piece)</span><input id="f_customExtra" type="number" min="0" value="${esc(p.customExtra || 0)}"><small>0 = printing is free</small></label>
+        <label class="field"><span>Min. pieces with printing</span><input id="f_customMoq" type="number" min="0" value="${esc(p.customMoq || 0)}"><small>0 = same as the normal minimum</small></label>
+      </div>
       <p class="box">Orders with a printed name are marked ✎ Print, so you can send a sample before printing.</p>` : "";
   }
   $("#f_custom").onchange = customEditor;
@@ -574,7 +581,9 @@ async function viewProduct(id) {
     const v = k => { const el = $("#f_" + k); return el ? el.value : ""; };
     const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"),
                    desc: v("desc"), details: v("details"), hasVariants, stock, active: $("#f_active").checked, featured: $("#f_featured").checked,
-                   custom: $("#f_custom").checked, customLabel: v("customLabel"), customMax: v("customMax") || 40 };
+                   custom: $("#f_custom").checked, customLabel: v("customLabel"), customMax: v("customMax") || 40,
+                   customExtra: v("customExtra") || 0, customMoq: v("customMoq") || 0, makeDays: v("makeDays") || 0,
+                   assorted: $("#f_assorted").checked, festival: $("#f_festival").checked };
     try {
       $("#saveBtn").disabled = true;
       const r = await api(id ? "PUT" : "POST", id ? `/products/${id}` : "/products", data);
@@ -653,6 +662,9 @@ async function viewSettings() {
         ${f("upiId", "UPI ID", 'placeholder="shopname@okaxis"', "Customers who choose UPI see a QR code for this ID with the amount filled in. Leave empty to send it on WhatsApp instead.")}
         <div class="row">${f("minOrderValue", "Minimum order value (₹)", 'type="number" min="0"', "0 = no minimum")}${f("customDays", "Extra days for printed gifts", 'type="number" min="0"')}</div>
         <div class="row3">${f("freeShippingAbove", "Free delivery above (₹)", 'type="number" min="0"')}${f("shippingFee", "Delivery charge (₹)", 'type="number" min="0"', "Below the free limit")}${f("lowStockAt", "Low stock warning at", 'type="number" min="0"')}</div>
+        <h2 style="margin-top:10px">Festival section 🪔</h2>
+        <div class="row">${f("festivalTitle", "Title on the home page", 'placeholder="e.g. Diwali Special"', "Leave empty to hide the section.")}${f("festivalNote", "Short line under the title", 'placeholder="e.g. Gifts for Diwali and office gifting"')}</div>
+        <p class="small muted" style="margin:-6px 0 14px">Pick the gifts for it on each product: "Show in the festival section".</p>
         <div class="row">${f("instagram", "Instagram link", 'placeholder="https://instagram.com/…"')}${f("facebook", "Facebook link", 'placeholder="https://facebook.com/…"')}</div>
         <p class="err" id="serr"></p>
         <button class="btn" id="sbtn">Save settings</button>
@@ -670,7 +682,7 @@ async function viewSettings() {
     e.preventDefault(); $("#serr").textContent = "";
     const data = {};
     ["shopName", "tagline", "whatsapp", "phone", "email", "mapQuery", "upiId", "minOrderValue", "customDays", "freeShippingAbove", "shippingFee",
-     "lowStockAt", "instagram", "facebook", "address", "hours"].forEach(k => data[k] = $("#s_" + k).value);
+     "lowStockAt", "festivalTitle", "festivalNote", "instagram", "facebook", "address", "hours"].forEach(k => data[k] = $("#s_" + k).value);
     try { $("#sbtn").disabled = true; SETTINGS = await api("PUT", "/settings", data); toast("Settings saved ✓"); viewSettings(); }
     catch (x) { $("#serr").textContent = x.message; }
     finally { const b = $("#sbtn"); if (b) b.disabled = false; }

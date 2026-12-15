@@ -26,6 +26,14 @@ Tabs on the Orders page: **✎ To print** shows open orders that need printing. 
   A customer ordering 60 pays ₹78 each. Bigger rows can't cost more than smaller rows.
 - **Name / message printing**: tick it if you can print on this gift. Write what the customer should type ("Names on the bag")
   and the most letters you can print.
+  You can also set an **extra price for printing** (e.g. +₹3 per piece) and a **minimum for printing**
+  (e.g. 100 pieces, while plain bags start at 50).
+- **Days to make / pack**: 0 for ready stock. For made-to-order gifts, type the working days you need.
+  Customers see it on the product page, and checkout warns them if their function date is too close.
+- **Assorted designs**: tick it when colours or designs come in a mix. The product page then says so.
+- **Show in the festival section 🪔**: puts the gift in the festival section on the home page
+  (set its title in Settings, e.g. "Diwali Special"; leave the title empty to hide the section).
+- **Combos & Hampers**: a set of gifts sold together is just a normal product in the "Combos & Hampers" category.
 - **Colours / designs**: tick it if the gift comes in options. Each option has its own stock.
   All options count together for the bulk price.
 - **Photos**: save the product first, then add up to 8 photos. The first one is the main photo.

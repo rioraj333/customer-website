@@ -24,6 +24,8 @@ const SETTINGS = {
  "freeShippingAbove": 5000,
  "shippingFee": 150,
  "customDays": 3,
+ "festivalTitle": "Pongal & Sankranti Special",
+ "festivalNote": "Brass, pooja and festive gifts for the harvest festival",
  "instagram": "",
  "facebook": ""
 };
@@ -60,6 +62,12 @@ const CATEGORIES = [
   "name": "Festive & Corporate",
   "note": "Diwali boxes, eco gifts",
   "img": "images/products/festive-box.svg"
+ },
+ {
+  "slug": "combos",
+  "name": "Combos & Hampers",
+  "note": "Ready gift sets",
+  "img": "images/products/pooja-combo.svg"
  }
 ];
 
@@ -110,6 +118,11 @@ const PRODUCTS = [
   "custom": true,
   "customLabel": "Names or message printed on the bag",
   "customMax": 40,
+  "customMoq": 100,
+  "customExtra": 3,
+  "makeDays": 2,
+  "assorted": false,
+  "festival": false,
   "img": "images/products/thamboolam-bag.svg",
   "images": [
    "images/products/thamboolam-bag.svg"
@@ -161,6 +174,11 @@ const PRODUCTS = [
   "custom": false,
   "customLabel": "",
   "customMax": 40,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 0,
+  "assorted": true,
+  "festival": false,
   "img": "images/products/potli-bag.svg",
   "images": [
    "images/products/potli-bag.svg"
@@ -206,6 +224,11 @@ const PRODUCTS = [
   "custom": false,
   "customLabel": "",
   "customMax": 40,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 0,
+  "assorted": false,
+  "festival": true,
   "img": "images/products/kumkum-box.svg",
   "images": [
    "images/products/kumkum-box.svg"
@@ -250,6 +273,11 @@ const PRODUCTS = [
   "custom": false,
   "customLabel": "",
   "customMax": 40,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 0,
+  "assorted": false,
+  "festival": true,
   "img": "images/products/brass-diya.svg",
   "images": [
    "images/products/brass-diya.svg"
@@ -294,6 +322,11 @@ const PRODUCTS = [
   "custom": false,
   "customLabel": "",
   "customMax": 40,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 0,
+  "assorted": true,
+  "festival": true,
   "img": "images/products/silver-plate.svg",
   "images": [
    "images/products/silver-plate.svg"
@@ -338,6 +371,11 @@ const PRODUCTS = [
   "custom": true,
   "customLabel": "Name and date on the label",
   "customMax": 40,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 0,
+  "assorted": false,
+  "festival": false,
   "img": "images/products/sweet-box.svg",
   "images": [
    "images/products/sweet-box.svg"
@@ -382,6 +420,11 @@ const PRODUCTS = [
   "custom": true,
   "customLabel": "Baby's name on the frame",
   "customMax": 25,
+  "customMoq": 0,
+  "customExtra": 10,
+  "makeDays": 5,
+  "assorted": false,
+  "festival": false,
   "img": "images/products/baby-frame.svg",
   "images": [
    "images/products/baby-frame.svg"
@@ -426,6 +469,11 @@ const PRODUCTS = [
   "custom": true,
   "customLabel": "Birthday child's name on the pouch",
   "customMax": 25,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 0,
+  "assorted": false,
+  "festival": false,
   "img": "images/products/stationery-kit.svg",
   "images": [
    "images/products/stationery-kit.svg"
@@ -474,6 +522,11 @@ const PRODUCTS = [
   "custom": false,
   "customLabel": "",
   "customMax": 40,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 0,
+  "assorted": false,
+  "festival": false,
   "img": "images/products/water-bottle.svg",
   "images": [
    "images/products/water-bottle.svg"
@@ -518,9 +571,64 @@ const PRODUCTS = [
   "custom": true,
   "customLabel": "Company or family name on the box",
   "customMax": 40,
+  "customMoq": 100,
+  "customExtra": 4,
+  "makeDays": 4,
+  "assorted": false,
+  "festival": false,
   "img": "images/products/festive-box.svg",
   "images": [
    "images/products/festive-box.svg"
+  ]
+ },
+ {
+  "id": 11,
+  "name": "Pooja Combo: Kumkum Box, Diya & Potli",
+  "cat": "combos",
+  "tiers": [
+   {
+    "min": 25,
+    "price": 149
+   },
+   {
+    "min": 50,
+    "price": 139
+   },
+   {
+    "min": 100,
+    "price": 129
+   }
+  ],
+  "moq": 25,
+  "price": 149,
+  "bestPrice": 129,
+  "mrp": 170,
+  "tag": "Combo",
+  "featured": true,
+  "material": "Brass, silk",
+  "sizeInfo": "Potli 6 x 8 inches",
+  "desc": "A ready pooja set: a brass kumkum box and a brass diya packed together in a silk potli. One gift, no extra packing work for you.",
+  "details": [
+   "Kumkum box + 1 diya + silk potli",
+   "Potli colours come assorted",
+   "Packed and ready to hand out"
+  ],
+  "variants": null,
+  "stock": {
+   "ONE": 500
+  },
+  "soldOut": false,
+  "custom": false,
+  "customLabel": "",
+  "customMax": 40,
+  "customMoq": 0,
+  "customExtra": 0,
+  "makeDays": 2,
+  "assorted": true,
+  "festival": true,
+  "img": "images/products/pooja-combo.svg",
+  "images": [
+   "images/products/pooja-combo.svg"
   ]
  }
 ];

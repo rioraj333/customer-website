@@ -21,6 +21,9 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
   The price per piece depends on the total pieces of that product in the order (all colours together).
 - **Custom name / message.** The owner switches it on per product. The customer types the text; it is saved on the order line,
   and the order is marked "✎ Print" in the admin.
+- **Printing rules per product:** an optional extra price per printed piece, and an optional higher minimum for printed pieces.
+- **Days to make / pack per product**, an **assorted designs** note, and a **festival section** on the home page
+  (title in Settings, gifts picked per product). Combos are normal products in the "Combos & Hampers" category.
 - **Function date and occasion** are asked at checkout. The admin dashboard lists functions in the next 14 days.
 - **Minimum order value** (default ₹1,000), delivery charge and free-delivery limit are set in the admin.
 - **Checkout** saves the order (`/api/orders`). Prices, minimums and stock are always checked on the server.

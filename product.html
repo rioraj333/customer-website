@@ -54,6 +54,8 @@ loadShop().then(() => {
         <div class="pd-price">${p.tiers.length > 1 ? `<small>from</small> <b>${rupee(p.bestPrice)}</b>` : `<b>${rupee(p.price)}</b>`}<small>per piece</small>
           ${p.mrp ? `<small><s>${rupee(p.mrp)}</s></small>` : ""}</div>
         <p class="moq" style="margin-top:6px">Minimum order: ${p.moq} pieces</p>
+        <p class="note-line">${p.makeDays ? `⏱ Made to order: ready to send in about <b>${p.makeDays} working days</b>` : `⏱ Ready stock: usually sent in 1–2 working days`}</p>
+        ${p.assorted ? `<p class="note-line">🎨 <b>Assorted designs</b>: colours and designs come in a mix, depending on what's in stock. Ask us on WhatsApp for current photos.</p>` : ""}
         <p class="pd-desc">${esc(p.desc || "")}</p>
         <table class="tiers" id="tiers"><thead><tr><th>Quantity</th><th>Price</th></tr></thead><tbody>${tierRows}</tbody></table>
         ${p.soldOut ? `
@@ -70,7 +72,8 @@ loadShop().then(() => {
               ${p.tiers.map(t => `<button class="quick" data-q="${t.min}">${t.min}</button>`).join("")}</div></div>
           ${p.custom ? `<div class="opt custom-box"><label for="custom">✎ ${esc(p.customLabel || "Name or message to print")} <span style="font-weight:400">(optional)</span></label>
             <input id="custom" maxlength="${p.customMax}" placeholder="e.g. Ravi &amp; Meena · Thank you for coming">
-            <small><span id="cc">0</span>/${p.customMax} letters. We'll send you a sample on WhatsApp before printing.${SETTINGS.customDays ? ` Printed gifts need about ${SETTINGS.customDays} extra days.` : ""}</small></div>` : ""}
+            <small><span id="cc">0</span>/${p.customMax} letters. We'll send you a sample on WhatsApp before printing.${SETTINGS.customDays ? ` Printed gifts need about ${SETTINGS.customDays} extra days.` : ""}</small>
+            ${p.customExtra || p.customMoq ? `<small><b>${[p.customExtra ? `Printing: +${rupee(p.customExtra)} per piece` : "", p.customMoq ? `Printing needs at least ${p.customMoq} pieces` : ""].filter(Boolean).join(" · ")}</b></small>` : ""}</div>` : ""}
           <div class="line-total" id="lineTotal"></div>
           <div class="pd-actions">
             <button class="btn btn-main" id="add">🛒 Add to cart</button>
@@ -104,7 +107,11 @@ loadShop().then(() => {
     function update() {
       const already = inCart(p.id);
       const combined = qty() + already;
-      const price = unitPrice(p, combined);
+      const customText = customEl ? customEl.value.trim() : "";
+      const base = unitPrice(p, combined);
+      const price = base ? base + printExtra(p, customText) : null;
+      const printedAlready = cart.filter(l => l.id == p.id && l.custom).reduce((s, l) => s + l.qty, 0);
+      const printShort = customText && p.customMoq ? p.customMoq - (qty() + printedAlready) : 0;
       document.querySelectorAll("#tiers tbody tr").forEach((tr, i) => {
         const next = p.tiers[i + 1];
         tr.classList.toggle("on", combined >= p.tiers[i].min && (!next || combined < next.min));
@@ -117,12 +124,14 @@ loadShop().then(() => {
         ? `<div>${qty()} × ${rupee(price)} = <b>${rupee(price * qty())}</b></div>`
         : `<div>${qty()} pieces</div><p class="hint warn">The minimum order is ${p.moq} pieces${already ? ` (you have ${already} in your cart)` : ""}.</p>`)
         + (already && price ? `<p class="small" style="margin-top:4px">Price includes the ${already} already in your cart.</p>` : "")
-        + (price && next ? `<p class="hint">Order ${next.min - combined} more to pay ${rupee(next.price)} per piece.</p>` : "")
+        + (price && printExtra(p, customText) ? `<p class="small" style="margin-top:4px">Includes ${rupee(p.customExtra)} per piece for printing.</p>` : "")
+        + (price && printShort > 0 ? `<p class="hint warn">Printing needs at least ${p.customMoq} pieces. Add ${printShort} more, or leave the print text empty.</p>` : "")
+        + (price && next ? `<p class="hint">Order ${next.min - combined} more to pay ${rupee(next.price + printExtra(p, customText))} per piece.</p>` : "")
         + (left !== null && qty() > left ? `<p class="hint warn">Only ${Math.max(0, left)} pieces${variant !== NO_VARIANT ? ` in ${esc(variant)}` : ""} available right now.</p>` : "");
     }
     qtyEl.oninput = update;
     document.querySelectorAll(".quick").forEach(b => b.onclick = () => { qtyEl.value = b.dataset.q; update(); });
-    if (customEl) customEl.oninput = () => document.getElementById("cc").textContent = customEl.value.length;
+    if (customEl) customEl.oninput = () => { document.getElementById("cc").textContent = customEl.value.length; update(); };
     const varEl = document.getElementById("variants");
     if (varEl) varEl.onclick = e => {
       const b = e.target.closest(".variant");
@@ -151,9 +160,12 @@ loadShop().then(() => {
     document.getElementById("buy").onclick = () => {
       if (!ready()) return;
       if (LIVE) { if (add()) toggleCart(true); return; }
-      const price = unitPrice(p, qty());
-      if (!price) { toast(`The minimum order is ${p.moq} pieces`); return; }
-      const line = { p, variant, custom: customEl ? customEl.value.trim() : "", qty: qty(), price };
+      const custom = customEl ? customEl.value.trim() : "";
+      const base = unitPrice(p, qty());
+      if (!base) { toast(`The minimum order is ${p.moq} pieces`); return; }
+      if (custom && p.customMoq && qty() < p.customMoq) { toast(`Printing needs at least ${p.customMoq} pieces`); return; }
+      const price = base + printExtra(p, custom);
+      const line = { p, variant, custom, qty: qty(), price };
       const shipping = price * qty() >= (SETTINGS.freeShippingAbove || 0) ? 0 : (SETTINGS.shippingFee || 0);
       window.open(waLink(orderText({ lines: [line], shipping, total: price * qty() + shipping })), "_blank");
     };

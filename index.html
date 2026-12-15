@@ -41,6 +41,14 @@
   </div>
 </section>
 
+<section class="festival" id="festWrap" hidden>
+  <div class="wrap">
+    <div class="head"><h2 id="festTitle"></h2><p id="festNote"></p></div>
+    <div class="grid" id="festGrid"></div>
+    <div class="center"><a href="shop.html?budget=festival" class="btn btn-main">See all festival gifts</a></div>
+  </div>
+</section>
+
 <section class="soft">
   <div class="wrap">
     <div class="head"><h2>How ordering works</h2><p>Simple, and we'll guide you on WhatsApp</p></div>
@@ -79,6 +87,13 @@ loadShop().then(() => {
       <div class="pic" style="background-image:url('${esc(c.img)}')"></div>
       <h3>${esc(c.name)}</h3><small>${esc(c.note)}</small>
     </a>`).join("");
+  const fest = PRODUCTS.filter(p => p.festival && !p.soldOut);
+  if (SETTINGS.festivalTitle && fest.length) {
+    document.getElementById("festTitle").textContent = SETTINGS.festivalTitle;
+    document.getElementById("festNote").textContent = SETTINGS.festivalNote || "";
+    document.getElementById("festGrid").innerHTML = fest.slice(0, 4).map(productCard).join("");
+    document.getElementById("festWrap").hidden = false;
+  }
   const feat = PRODUCTS.filter(p => p.featured && !p.soldOut);
   document.getElementById("featured").innerHTML = (feat.length ? feat : PRODUCTS).slice(0, 8).map(productCard).join("");
   const wa = waLink(`Hello ${SETTINGS.shopName}! I need return gifts.\nFunction: \nNumber of guests: \nBudget per gift: `);

@@ -111,9 +111,13 @@ loadShop().then(() => {
   document.getElementById("eventDate").onchange = e => {
     const note = document.getElementById("dateNote");
     const days = e.target.value ? Math.round((new Date(e.target.value) - new Date(isoDay(new Date()))) / 864e5) : null;
-    const need = (cartSummary().hasCustom ? (SETTINGS.customDays || 0) : 0) + 3;
+    const s = cartSummary();
+    const make = daysNeeded(s.lines);
+    const need = Math.max(2, make) + 3;  // making / packing, plus about 3 days for delivery
     note.style.display = days !== null && days < need ? "block" : "none";
-    note.textContent = `Your function is in ${days} day${days === 1 ? "" : "s"}. That's a short time${cartSummary().hasCustom ? " for printed gifts" : ""}, so please message us on WhatsApp after ordering and we'll do our best.`;
+    note.textContent = `Your function is in ${days} day${days === 1 ? "" : "s"}. ` +
+      (make ? `Your gifts need about ${make} working days to make${s.hasCustom ? " and print" : ""}, plus delivery. ` : "") +
+      `That's a short time, so please message us on WhatsApp after ordering and we'll tell you honestly if we can make it.`;
   };
 
   const err = document.getElementById("err");

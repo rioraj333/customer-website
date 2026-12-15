@@ -95,6 +95,11 @@ header{background:rgba(255,250,242,.95);backdrop-filter:blur(6px);position:stick
 .badge{position:absolute;top:12px;left:12px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:800;padding:3px 10px;border-radius:20px}
 .badge.sold{background:#555;color:#fff}
 .pers{position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,.95);color:var(--red);font-size:12px;font-weight:800;padding:3px 10px;border-radius:20px}
+.fest{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;font-size:16px}
+.note-line{font-size:14px;color:var(--muted);margin-top:6px}
+.note-line b{color:var(--ink)}
+.festival{background:linear-gradient(135deg,#fff1d2,#ffe3a3)}
+.festival .head h2::before{content:"🪔 "}
 .info{padding:16px 18px 18px;display:flex;flex-direction:column;gap:4px;flex:1}
 .type{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:700}
 .card h3{font-family:var(--body);font-weight:700;font-size:16px;color:var(--ink);line-height:1.35}

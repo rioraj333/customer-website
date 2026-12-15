@@ -37,6 +37,7 @@
 const BUDGETS = [["", "Any budget"], ["0-50", "Under ₹50"], ["50-100", "₹50 – ₹100"], ["100-", "Above ₹100"], ["custom", "✎ Can add a name"]];
 loadShop().then(() => {
   renderChrome("shop");
+  if (SETTINGS.festivalTitle && PRODUCTS.some(p => p.festival)) BUDGETS.splice(1, 0, ["festival", "🪔 " + SETTINGS.festivalTitle]);
   let cat = catBySlug(param("cat")) ? param("cat") : "";
   let budget = BUDGETS.some(b => b[0] === param("budget")) ? param("budget") : "";
   const q = document.getElementById("q"), sort = document.getElementById("sort");
@@ -55,6 +56,7 @@ loadShop().then(() => {
     const words = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     let list = PRODUCTS.filter(p => !cat || p.cat === cat).filter(p => {
       if (budget === "custom") return p.custom;
+      if (budget === "festival") return p.festival;
       if (!budget) return true;
       const [lo, hi] = budget.split("-").map(Number);
       return p.bestPrice >= lo && (!hi || p.bestPrice < hi);

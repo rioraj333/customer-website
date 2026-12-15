@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 PASSWORD = "secret-pass-1"
 # sample products from seed.json (ids in file order)
-JUTE_BAG, POTLI, KUMKUM, DIYA, PLATE, SWEET_BOX, FRAME, STATIONERY, BOTTLE, FESTIVE = range(1, 11)
+JUTE_BAG, POTLI, KUMKUM, DIYA, PLATE, SWEET_BOX, FRAME, STATIONERY, BOTTLE, FESTIVE, COMBO = range(1, 12)
 
 
 @pytest.fixture
@@ -66,8 +66,10 @@ def set_settings(client, h, **changes):
 
 def test_shop_lists_seeded_products(client):
     d = client.get("/api/shop").get_json()
-    assert len(d["categories"]) == 5
-    assert len(d["products"]) == 10
+    assert len(d["categories"]) == 6
+    assert len(d["products"]) == 11
+    combo = d["products"][COMBO - 1]
+    assert combo["cat"] == "combos" and combo["festival"] and combo["assorted"] and combo["makeDays"] == 2
     bag = d["products"][0]
     assert bag["moq"] == 50 and bag["price"] == 45 and bag["bestPrice"] == 36
     assert bag["variants"] == ["Red", "Green", "Mixed colours"]
@@ -309,3 +311,64 @@ def test_settings_validation(client):
     assert s["whatsapp"] == "919876543210" and s["minOrderValue"] == 2000
     assert client.get("/api/shop").get_json()["settings"]["customDays"] == 5
     assert set_settings(client, h, instagram="instagram.com/x").status_code == 400
+
+
+# ---------------------------------------------------------------- printing charge, printing minimum, festival
+
+def test_printing_adds_extra_price_per_piece(client):
+    # jute bag: 120 pieces reach the 100+ price (₹40); printed pieces cost ₹3 more
+    r = order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 100, "custom": "Ravi & Meena"},
+                       {"id": JUTE_BAG, "variant": "Green", "qty": 20}])
+    assert r.status_code == 201, r.get_json()
+    d = r.get_json()
+    assert d["subtotal"] == 100 * 43 + 20 * 40
+    assert "@ ₹43" in d["whatsappText"] and "@ ₹40" in d["whatsappText"]
+
+
+def test_printing_minimum(client):
+    # jute bag needs 100 printed pieces; 60 printed + 60 plain reaches the normal minimum but not the printing one
+    r = order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 60, "custom": "Ravi & Meena"},
+                       {"id": JUTE_BAG, "variant": "Green", "qty": 60}])
+    assert r.status_code == 409
+    d = r.get_json()
+    assert d["customMoq"] == 100 and "at least 100" in d["error"]
+    assert stock_of(client, JUTE_BAG, "Red") == 500
+    # the same pieces without printing are fine
+    assert order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 60}]).status_code == 201
+
+
+def test_product_print_and_festival_fields(client):
+    h = login(client)
+    r = client.post("/api/admin/products", headers=h, json=product_body(
+        custom=True, customExtra=5, customMoq=60, makeDays=7, assorted=True, festival=True))
+    p = r.get_json()
+    assert (p["customExtra"], p["customMoq"], p["makeDays"], p["assorted"], p["festival"]) == (5, 60, 7, True, True)
+    assert client.post("/api/admin/products", headers=h, json=product_body(makeDays=200)).status_code == 400
+
+
+def test_festival_settings(client):
+    s = client.get("/api/shop").get_json()["settings"]
+    assert s["festivalTitle"]
+    h = login(client)
+    assert set_settings(client, h, festivalTitle="", festivalNote="").status_code == 200
+    assert client.get("/api/shop").get_json()["settings"]["festivalTitle"] == ""
+
+
+def test_old_database_is_upgraded(tmp_path, monkeypatch):
+    """A shop already running on the first database version keeps its data and gets the new columns."""
+    import db
+    importlib.reload(db)
+    path = str(tmp_path / "old.db")
+    c = db.connect(path)
+    for stmt in [s.strip() for s in db.SCHEMA_V1.split(";") if s.strip()]:
+        c.execute(stmt)
+    c.execute("PRAGMA user_version = 1")
+    c.execute("INSERT INTO categories (slug, name) VALUES ('pooja', 'Pooja')")
+    c.execute("""INSERT INTO products (name, cat, tiers, created_at, updated_at)
+                 VALUES ('Old diya', 'pooja', '[{"min": 10, "price": 50}]', 0, 0)""")
+    db.migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
+    row = c.execute("SELECT name, custom_extra, make_days, festival FROM products").fetchone()
+    assert tuple(row) == ("Old diya", 0, 0, 0)
+    assert c.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 1  # sample data not added on top
+    c.close()

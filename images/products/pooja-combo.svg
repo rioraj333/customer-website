@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<defs><pattern id="d" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="2.2" fill="#f3d7a8"/></pattern>
+<radialGradient id="glow" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect width="600" height="600" fill="#fdecd2"/><rect width="600" height="600" fill="url(#d)"/><rect width="600" height="600" fill="url(#glow)"/>
+<ellipse cx="300" cy="505" rx="210" ry="22" fill="#000" opacity=".08"/>
+<!-- silk potli at the back -->
+<path d="M395 205 C330 220 305 300 318 380 C328 440 470 440 480 380 C492 300 462 220 395 205 Z" fill="#c2185b"/>
+<path d="M360 165 L380 210 M430 165 L410 210 M395 158 L395 207" stroke="#ad1457" stroke-width="11" stroke-linecap="round"/>
+<path d="M368 203 Q395 228 422 203" fill="none" stroke="#f2a516" stroke-width="8" stroke-linecap="round"/>
+<rect x="320" y="340" width="158" height="16" fill="#f2a516"/>
+<!-- brass kumkum box -->
+<ellipse cx="230" cy="455" rx="115" ry="28" fill="#a8761f"/>
+<rect x="115" y="385" width="230" height="70" fill="#d9a441"/>
+<ellipse cx="230" cy="385" rx="115" ry="30" fill="#f3d38a"/>
+<ellipse cx="230" cy="385" rx="100" ry="23" fill="#a8761f"/>
+<ellipse cx="182" cy="387" rx="42" ry="16" fill="#c62828"/>
+<ellipse cx="278" cy="387" rx="42" ry="16" fill="#f9a825"/>
+<path d="M230 363 V408" stroke="#d9a441" stroke-width="8"/>
+<!-- diya in front -->
+<g transform="translate(420 470) scale(.6)">
+<path d="M-20 -105 C-30 -130 -10 -160 0 -180 C12 -160 30 -130 20 -105 C10 -95 -10 -95 -20 -105 Z" fill="#ff9800"/>
+<path d="M-8 -105 C-12 -118 -4 -135 0 -145 C5 -135 12 -118 8 -105 Z" fill="#fff3b0"/>
+<path d="M-120 -80 C-100 0 100 0 120 -80 C150 -95 160 -100 175 -110 C150 -70 120 -60 110 -55 C80 20 -80 20 -110 -60 Z" fill="#d9a441"/>
+<path d="M-120 -80 C-60 -60 60 -60 120 -80 C110 -95 -110 -95 -120 -80 Z" fill="#a8761f"/>
+<path d="M-40 10 H40 L55 40 H-55 Z" fill="#a8761f"/></g>
+<!-- combo tag -->
+<g transform="rotate(-10 170 200)"><rect x="90" y="160" width="170" height="70" rx="12" fill="#0f5c5a"/>
+<text x="175" y="205" text-anchor="middle" font-family="Georgia,serif" font-size="30" fill="#fff" font-style="italic">3 in 1</text></g>
+</svg>

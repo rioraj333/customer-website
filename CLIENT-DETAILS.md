@@ -16,6 +16,9 @@ Everything below is sample data right now. Tick each one when the real details a
 - [ ] Minimum order value (now ₹1,000): admin **Settings**
 - [ ] Delivery charge (now ₹150), free delivery above (now ₹5,000), delivery areas: admin **Settings** + About page questions
 - [ ] Extra days for printed gifts (now 3): admin **Settings**
+- [ ] Per product: printing charge, printing minimum, days to make, assorted or not: admin **Products**
+- [ ] Festival section title (now "Pongal & Sankranti Special") and which gifts go in it: admin **Settings** + **Products**
+- [ ] Combos / hampers they sell: admin **Products** → "Combos & Hampers"
 - [ ] Advance payment for big orders? (now only mentioned in the About questions)
 
 ## Payment

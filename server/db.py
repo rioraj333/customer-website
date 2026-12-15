@@ -118,7 +118,15 @@ CREATE INDEX idx_moves_product ON stock_moves(product_id, created_at);
 CREATE INDEX idx_images_product ON product_images(product_id, sort);
 """
 
-MIGRATIONS = [SCHEMA_V1]  # add new SQL strings here for future changes; never edit old ones
+SCHEMA_V2 = """
+ALTER TABLE products ADD COLUMN custom_moq INTEGER NOT NULL DEFAULT 0;   -- min pieces with printing (0 = same as normal)
+ALTER TABLE products ADD COLUMN custom_extra INTEGER NOT NULL DEFAULT 0; -- extra ₹ per piece when a name is printed
+ALTER TABLE products ADD COLUMN make_days INTEGER NOT NULL DEFAULT 0;    -- working days to make / pack (0 = ready stock)
+ALTER TABLE products ADD COLUMN assorted INTEGER NOT NULL DEFAULT 0;     -- 1 = designs / colours come in a mix
+ALTER TABLE products ADD COLUMN festival INTEGER NOT NULL DEFAULT 0;     -- 1 = shown in the festival section
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
@@ -136,6 +144,8 @@ DEFAULT_SETTINGS = {
     "shippingFee": 150,
     "customDays": 3,             # extra working days for gifts with a printed name / message
     "lowStockAt": 50,
+    "festivalTitle": "Pongal & Sankranti Special",  # home page festival section; empty = hidden
+    "festivalNote": "Brass, pooja and festive gifts for the harvest festival",
     "instagram": "",
     "facebook": "",
 }
@@ -186,11 +196,14 @@ def load_seed(conn):
         variants = p.get("variants") or []
         cur = conn.execute(
             """INSERT INTO products (name, cat, tiers, mrp, tag, featured, active, material, size_info, description,
-               details, has_variants, custom, custom_label, custom_max, created_at, updated_at)
-               VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?)""",
+               details, has_variants, custom, custom_label, custom_max, custom_moq, custom_extra, make_days, assorted,
+               festival, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (p["name"], p["cat"], json.dumps(p["tiers"]), p.get("mrp"), p.get("tag", ""), int(p.get("featured", False)),
              p.get("material", ""), p.get("sizeInfo", ""), p.get("desc", ""), json.dumps(p.get("details", [])),
-             1 if variants else 0, int(p.get("custom", False)), p.get("customLabel", ""), p.get("customMax", 40), t, t))
+             1 if variants else 0, int(p.get("custom", False)), p.get("customLabel", ""), p.get("customMax", 40),
+             p.get("customMoq", 0), p.get("customExtra", 0), p.get("makeDays", 0), int(p.get("assorted", False)),
+             int(p.get("festival", False)), t, t))
         pid = cur.lastrowid
         for j, img in enumerate(p.get("images") or [p["img"]]):
             conn.execute("INSERT INTO product_images (product_id, path, sort) VALUES (?,?,?)", (pid, img, j))
