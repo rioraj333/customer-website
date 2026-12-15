@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shop Return Gifts</title>
+<meta name="description" content="Browse return gifts by occasion and budget: wedding thamboolam bags, pooja items, baby shower gifts, kids' birthday gifts and more.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
+<link rel="icon" type="image/png" href="images/brand/icon-64.png">
+<link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
+</head>
+<body>
+<div class="banner"><h1 id="title">All return gifts</h1><p id="sub">Bulk prices for every function</p></div>
+<section style="padding-top:36px">
+  <div class="wrap">
+    <div class="toolbar">
+      <input class="search" id="q" type="search" placeholder="Search: brass, potli, kids, sweet box…" aria-label="Search gifts">
+      <select class="sort" id="sort" aria-label="Sort gifts">
+        <option value="">Sort: Popular</option>
+        <option value="low">Price: low to high</option>
+        <option value="high">Price: high to low</option>
+        <option value="moq">Smallest minimum order</option>
+      </select>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="filters" id="budget"></div>
+    <p class="result-count" id="count2"></p>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const BUDGETS = [["", "Any budget"], ["0-50", "Under ₹50"], ["50-100", "₹50 – ₹100"], ["100-", "Above ₹100"], ["custom", "✎ Can add a name"]];
+loadShop().then(() => {
+  renderChrome("shop");
+  let cat = catBySlug(param("cat")) ? param("cat") : "";
+  let budget = BUDGETS.some(b => b[0] === param("budget")) ? param("budget") : "";
+  const q = document.getElementById("q"), sort = document.getElementById("sort");
+  q.value = param("q") || "";
+
+  function render() {
+    const c = catBySlug(cat);
+    document.getElementById("title").textContent = c ? c.name : "All return gifts";
+    document.getElementById("sub").textContent = c ? c.note : "Bulk prices for every function";
+    document.title = (c ? c.name : "Shop return gifts") + " | " + SETTINGS.shopName;
+    document.getElementById("filters").innerHTML = [{ slug: "", name: "All occasions" }, ...CATEGORIES].map(x =>
+      `<button class="chip ${x.slug === cat ? "on" : ""}" data-cat="${esc(x.slug)}">${esc(x.name)}</button>`).join("");
+    document.getElementById("budget").innerHTML = BUDGETS.map(([v, t]) =>
+      `<button class="chip ${v === budget ? "on" : ""}" data-budget="${v}">${t}</button>`).join("");
+
+    const words = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let list = PRODUCTS.filter(p => !cat || p.cat === cat).filter(p => {
+      if (budget === "custom") return p.custom;
+      if (!budget) return true;
+      const [lo, hi] = budget.split("-").map(Number);
+      return p.bestPrice >= lo && (!hi || p.bestPrice < hi);
+    }).filter(p => {
+      const hay = [p.name, p.material, p.desc, p.tag, catBySlug(p.cat)?.name].join(" ").toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    if (sort.value === "low") list.sort((a, b) => a.bestPrice - b.bestPrice);
+    if (sort.value === "high") list.sort((a, b) => b.bestPrice - a.bestPrice);
+    if (sort.value === "moq") list.sort((a, b) => a.moq - b.moq);
+    list.sort((a, b) => a.soldOut - b.soldOut);
+
+    document.getElementById("count2").textContent = `${list.length} gift${list.length === 1 ? "" : "s"}`;
+    document.getElementById("grid").innerHTML = list.length ? list.map(productCard).join("") :
+      `<p class="empty">No gifts match. <a href="#" id="reset">Show everything</a> or <a href="${waLink("Hello! I'm looking for return gifts: " + q.value)}" target="_blank" rel="noopener">ask us on WhatsApp</a>.</p>`;
+    const reset = document.getElementById("reset");
+    if (reset) reset.onclick = e => { e.preventDefault(); q.value = ""; cat = ""; budget = ""; render(); };
+
+    const u = new URLSearchParams(); if (cat) u.set("cat", cat); if (budget) u.set("budget", budget); if (q.value) u.set("q", q.value);
+    history.replaceState(null, "", "shop.html" + (u.toString() ? "?" + u : ""));
+  }
+  document.getElementById("filters").onclick = e => { const b = e.target.closest("[data-cat]"); if (b) { cat = b.dataset.cat; render(); } };
+  document.getElementById("budget").onclick = e => { const b = e.target.closest("[data-budget]"); if (b) { budget = b.dataset.budget; render(); } };
+  q.addEventListener("input", render);
+  sort.addEventListener("change", render);
+  render();
+});
+</script>
+</body>
+</html>

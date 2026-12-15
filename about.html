@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About Us</title>
+<meta name="description" content="About our return gift shop: bulk return gifts for weddings, poojas, baby showers and birthdays, with custom names and delivery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
+<link rel="icon" type="image/png" href="images/brand/icon-64.png">
+<link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
+</head>
+<body>
+<div class="banner"><h1>About us</h1><p>Return gifts that make every guest smile</p></div>
+<section>
+  <div class="wrap split">
+    <div class="split-art" style="background-image:url('images/products/kumkum-box.svg')"></div>
+    <div>
+      <div class="eyebrow" style="background:var(--accent-soft);color:var(--accent-dark)">Our story</div>
+      <!-- SAMPLE TEXT: replace with the client's own story -->
+      <h2>Welcome to <span class="shop-name">our shop</span></h2>
+      <p>We help families choose return gifts for weddings, engagements, poojas, housewarmings, baby showers, naming ceremonies and birthdays.</p>
+      <p>From traditional brass and German silver to jute thamboolam bags, sweet boxes and fun gifts for kids, every item is checked before packing. Order in bulk, get a better price per piece, and add your names or a thank-you message.</p>
+      <a href="shop.html" class="btn btn-main">See our gifts</a>
+    </div>
+  </div>
+</section>
+<section class="soft" id="faq">
+  <div class="wrap">
+    <div class="head"><h2>Common questions</h2></div>
+    <div class="faq">
+      <details open><summary>Is there a minimum order?</summary><p>Yes. Each gift shows its minimum number of pieces on its page, for example 25 or 50 pieces. <span id="minValue"></span></p></details>
+      <details><summary>How do bulk prices work?</summary><p>Each gift has a price table. The more pieces you order, the lower the price per piece. Different colours of the same gift are counted together.</p></details>
+      <details><summary>Can you print our names or a message?</summary><p>Yes, on gifts marked "Add your name". Type the text when you add the gift to your cart. We send you a sample on WhatsApp before printing. <span id="customDays"></span></p></details>
+      <details><summary>How do I pay?</summary><p>You can pay by UPI (GPay, PhonePe, Paytm) or cash on delivery. For large orders we may ask for an advance.</p></details>
+      <details><summary>Will it reach before my function?</summary><p>Enter your function date at checkout. Please order early, especially for printed gifts. If the date is close, message us on WhatsApp and we'll tell you honestly if we can make it.</p></details>
+      <details><summary>Can I see the real product first?</summary><p>Yes. Ask us on WhatsApp for real photos or a video, or visit our shop.</p></details>
+    </div>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2>Planning a function?</h2>
+    <p>Tell us the number of guests and your budget, and we'll suggest gifts.</p>
+    <div class="btns"><a id="ctaWa" class="btn btn-main" target="_blank" rel="noopener">💬 Chat on WhatsApp</a></div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+loadShop().then(() => {
+  renderChrome("about");
+  document.title = "About us | " + SETTINGS.shopName;
+  document.querySelectorAll(".shop-name").forEach(e => e.textContent = SETTINGS.shopName);
+  if (SETTINGS.minOrderValue) document.getElementById("minValue").textContent = `The smallest order we take is ${rupee(SETTINGS.minOrderValue)} in total.`;
+  if (SETTINGS.customDays) document.getElementById("customDays").textContent = `Printed gifts need about ${SETTINGS.customDays} extra days.`;
+  document.getElementById("ctaWa").href = waLink(`Hello ${SETTINGS.shopName}! I'm planning a function and need return gifts.`);
+});
+</script>
+</body>
+</html>

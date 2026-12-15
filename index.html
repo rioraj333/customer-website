@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Return Gifts in Bulk | Weddings, Poojas, Baby Showers, Birthdays</title>
+<meta name="description" content="Return gifts in bulk for weddings, poojas, housewarmings, baby showers and birthdays. Bulk prices, custom names, delivery and easy WhatsApp ordering.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
+<link rel="icon" type="image/png" href="images/brand/icon-64.png">
+<link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
+</head>
+<body>
+<section class="hero" style="padding:0">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow" id="tagline">Return gifts for every function</div>
+      <h1>Return gifts your guests will <em>remember</em></h1>
+      <p>Thamboolam bags, brass, pooja items, sweet boxes and kids' gifts, at bulk prices. Add a name or message, and we'll deliver before your function.</p>
+      <div class="btns">
+        <a href="shop.html" class="btn btn-accent">Shop return gifts</a>
+        <a id="heroWa" class="btn btn-ghost" target="_blank" rel="noopener">💬 Ask on WhatsApp</a>
+      </div>
+      <div class="hero-points"><span>Bulk prices</span><span>Custom names</span><span>COD &amp; UPI</span></div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div style="background-image:url('images/products/thamboolam-bag.svg')"></div>
+      <div style="background-image:url('images/products/brass-diya.svg')"></div>
+      <div style="background-image:url('images/products/sweet-box.svg')"></div>
+      <div style="background-image:url('images/products/stationery-kit.svg')"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head"><h2>Shop by occasion</h2><p>Gifts picked for each kind of function</p></div>
+    <div class="cats" id="cats"></div>
+  </div>
+</section>
+
+<section class="soft">
+  <div class="wrap">
+    <div class="head"><h2>How ordering works</h2><p>Simple, and we'll guide you on WhatsApp</p></div>
+    <div class="steps">
+      <div class="step"><h3>Choose gifts</h3><p>Pick your gifts and how many pieces you need. Each gift shows its minimum order.</p></div>
+      <div class="step"><h3>See your bulk price</h3><p>The more pieces you order, the lower the price per piece. You see it change as you type.</p></div>
+      <div class="step"><h3>Add a name</h3><p>On gifts marked "Add your name", type the names or message to print. We send a sample first.</p></div>
+      <div class="step"><h3>Pay and relax</h3><p>Pay by UPI or cash on delivery. We pack and deliver before your function.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head"><h2>Popular return gifts</h2><p>Loved by our customers</p></div>
+    <div class="grid" id="featured"></div>
+    <div class="center"><a href="shop.html" class="btn btn-main">See all gifts</a></div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Need help choosing?</h2>
+    <p>Tell us the function, the number of guests and your budget per gift. We'll suggest options on WhatsApp.</p>
+    <div class="btns"><a id="ctaWa" class="btn btn-main" target="_blank" rel="noopener">💬 Chat on WhatsApp</a><a href="contact.html" class="btn btn-line">Visit the shop</a></div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+loadShop().then(() => {
+  renderChrome("home");
+  document.getElementById("tagline").textContent = SETTINGS.tagline || "Return gifts for every function";
+  document.getElementById("cats").innerHTML = CATEGORIES.map(c => `
+    <a class="cat" href="shop.html?cat=${encodeURIComponent(c.slug)}">
+      <div class="pic" style="background-image:url('${esc(c.img)}')"></div>
+      <h3>${esc(c.name)}</h3><small>${esc(c.note)}</small>
+    </a>`).join("");
+  const feat = PRODUCTS.filter(p => p.featured && !p.soldOut);
+  document.getElementById("featured").innerHTML = (feat.length ? feat : PRODUCTS).slice(0, 8).map(productCard).join("");
+  const wa = waLink(`Hello ${SETTINGS.shopName}! I need return gifts.\nFunction: \nNumber of guests: \nBudget per gift: `);
+  document.getElementById("ctaWa").href = wa;
+  document.getElementById("heroWa").href = wa;
+});
+</script>
+</body>
+</html>

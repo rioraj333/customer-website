@@ -1,0 +1,27 @@
+# Details to get from the client
+
+Everything below is sample data right now. Tick each one when the real details are in.
+
+## Shop
+- [ ] Shop name and tagline: admin **Settings** (also the default in `server/db.py` → `DEFAULT_SETTINGS`)
+- [ ] Logo: replace `images/brand/icon.svg` (square), then remake `icon-32.png`, `icon-64.png`, `apple-touch-icon.png`
+- [ ] Brand colours: top of `css/style.css` (`--brand`, `--accent`) and `admin/admin.css` (`--rose`, `--gold`)
+- [ ] WhatsApp number, phone, email, address, hours, Google Maps location: admin **Settings**
+- [ ] Instagram / Facebook links: admin **Settings**
+- [ ] Shop story for the About page: `about.html` (marked "SAMPLE TEXT")
+
+## Selling rules
+- [ ] Categories (occasions): `server/seed.json` before the first start (they can't be edited in the admin yet)
+- [ ] Products: name, photos, minimum order, price per piece at each quantity, colours, can a name be printed?: admin **Products**
+- [ ] Minimum order value (now ₹1,000): admin **Settings**
+- [ ] Delivery charge (now ₹150), free delivery above (now ₹5,000), delivery areas: admin **Settings** + About page questions
+- [ ] Extra days for printed gifts (now 3): admin **Settings**
+- [ ] Advance payment for big orders? (now only mentioned in the About questions)
+
+## Payment
+- [ ] UPI ID: admin **Settings** (then customers get a QR code)
+- [ ] Later: Razorpay or PhonePe PG account (KYC done), then add the gateway (see `server/payments.py`)
+
+## Hosting
+- [ ] Domain name, VPS: `deploy/DEPLOY.md`
+- [ ] Separate GitHub repo? This code is on the `return-gifts` branch and can be moved as-is.

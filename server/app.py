@@ -1,0 +1,988 @@
+"""Return gift shop backend: shop data, bulk orders, and the owner's admin API.
+
+Run in production with gunicorn (see deploy/returngifts.service).
+For a local try-out that also serves the website:  GIFT_DEV=1 python app.py
+"""
+import datetime
+import json
+import os
+import re
+import secrets
+import time
+import uuid
+from functools import wraps
+
+from flask import Flask, Response, abort, g, jsonify, request, send_from_directory, session
+from PIL import Image, ImageOps, UnidentifiedImageError
+from werkzeug.exceptions import HTTPException
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import db
+import payments
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE_DIR = os.path.dirname(HERE)
+DATA_DIR = os.path.abspath(os.environ.get("GIFT_DATA_DIR", os.path.join(HERE, "data")))
+UPLOAD_DIR = os.path.abspath(os.environ.get("GIFT_UPLOAD_DIR", os.path.join(DATA_DIR, "uploads")))
+DB_PATH = os.path.join(DATA_DIR, "shop.db")
+
+ORDER_PREFIX = "RG-"
+STATUSES = ["New", "Confirmed", "Making", "Packed", "Shipped", "Delivered", "Cancelled"]
+NEXT_STATUS = {  # which status changes are allowed
+    "New": {"Confirmed", "Cancelled"},
+    "Confirmed": {"Making", "Packed", "New", "Cancelled"},
+    "Making": {"Packed", "Confirmed", "Cancelled"},
+    "Packed": {"Shipped", "Delivered", "Making", "Cancelled"},
+    "Shipped": {"Delivered", "Packed", "Cancelled"},
+    "Delivered": {"Shipped"},
+    "Cancelled": set(),
+}
+OPEN_STATUSES = ("New", "Confirmed", "Making", "Packed", "Shipped")
+MAX_QTY = 100_000           # pieces in one order line
+MAX_TIERS = 6
+PHOTO_SIZE = (1200, 1200)   # square photos suit gift items
+MAX_ORDERS_PER_HOUR = 10
+LOGIN_TRIES, LOGIN_LOCK_SECONDS = 5, 15 * 60
+
+Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse absurdly large images
+
+
+def _secret_key():
+    path = os.path.join(DATA_DIR, "secret.key")
+    if not os.path.exists(path):
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_hex(32))
+    with open(path) as f:
+        return f.read().strip()
+
+
+def create_app():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    app = Flask(__name__)
+    app.config.update(
+        SECRET_KEY=_secret_key(),
+        MAX_CONTENT_LENGTH=12 * 1024 * 1024,
+        SESSION_COOKIE_NAME="gift_admin",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("GIFT_SECURE_COOKIES") == "1",
+        PERMANENT_SESSION_LIFETIME=7 * 24 * 3600,
+    )
+    app.json.sort_keys = False
+    c = db.connect(DB_PATH)
+    try:
+        db.migrate(c)
+    finally:
+        c.close()
+    register_routes(app)
+    return app
+
+
+# ---------------------------------------------------------------- helpers
+
+def conn():
+    if "db" not in g:
+        g.db = db.connect(DB_PATH)
+    return g.db
+
+
+class ApiError(Exception):
+    def __init__(self, message, status=400, **extra):
+        super().__init__(message)
+        self.message, self.status, self.extra = message, status, extra
+
+
+def body():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ApiError("Please send the details as JSON.")
+    return data
+
+
+def text(data, key, label, min_len=0, max_len=200, required=True):
+    v = data.get(key, "")
+    if v is None:
+        v = ""
+    if not isinstance(v, (str, int, float)):
+        raise ApiError(f"{label} is not valid.")
+    v = re.sub(r"\s+", " ", str(v)).strip() if max_len <= 200 else str(v).strip()
+    if required and len(v) < max(min_len, 1):
+        raise ApiError(f"Please enter {label.lower()}.")
+    if len(v) > max_len:
+        raise ApiError(f"{label} is too long (max {max_len} characters).")
+    return v
+
+
+def integer(data, key, label, lo=0, hi=10_000_000, required=True):
+    v = data.get(key)
+    if v in (None, ""):
+        if required:
+            raise ApiError(f"Please enter {label.lower()}.")
+        return None
+    try:
+        n = int(v)
+        if isinstance(v, float) and v != n:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ApiError(f"{label} must be a whole number.")
+    if not lo <= n <= hi:
+        raise ApiError(f"{label} must be between {lo:,} and {hi:,}.")
+    return n
+
+
+def client_ip():
+    # Nginx sets X-Real-IP; anything else could be faked by the visitor
+    return request.headers.get("X-Real-IP") or request.remote_addr or "?"
+
+
+def throttle_hit(key, limit, window):
+    """Count one hit for key. Returns (allowed, seconds_left)."""
+    t = db.now()
+    c = conn()
+    row = c.execute("SELECT count, reset_at FROM throttle WHERE key=?", (key,)).fetchone()
+    if not row or row["reset_at"] <= t:
+        c.execute("INSERT OR REPLACE INTO throttle (key, count, reset_at) VALUES (?,1,?)", (key, t + window))
+        return True, 0
+    if row["count"] >= limit:
+        return False, row["reset_at"] - t
+    c.execute("UPDATE throttle SET count=count+1 WHERE key=?", (key,))
+    return True, 0
+
+
+def throttle_blocked(key, limit):
+    row = conn().execute("SELECT count, reset_at FROM throttle WHERE key=?", (key,)).fetchone()
+    if row and row["reset_at"] > db.now() and row["count"] >= limit:
+        return row["reset_at"] - db.now()
+    return 0
+
+
+def rupee(n):
+    s = str(n)
+    if len(s) > 3:  # Indian grouping: 1,23,456
+        head, tail = s[:-3], s[-3:]
+        head = re.sub(r"(\d)(?=(\d\d)+$)", r"\1,", head)
+        s = head + "," + tail
+    return "₹" + s
+
+
+def today():
+    return datetime.date.today()
+
+
+# ---------------------------------------------------------------- bulk prices
+
+def unit_price(tiers, qty):
+    """Price per piece for this many pieces: the price of the biggest quantity level reached."""
+    price = None
+    for t in tiers:
+        if qty >= t["min"]:
+            price = t["price"]
+    return price  # None = below the minimum order
+
+
+def clean_tiers(raw):
+    """Check the owner's price levels: 1–6 rows, quantities going up, prices not going up."""
+    if not isinstance(raw, list) or not raw:
+        raise ApiError("Please add at least one price level (minimum quantity and price per piece).")
+    if len(raw) > MAX_TIERS:
+        raise ApiError(f"Up to {MAX_TIERS} price levels are allowed.")
+    tiers = []
+    for i, t in enumerate(raw, 1):
+        if not isinstance(t, dict):
+            raise ApiError("Price levels are not valid.")
+        tiers.append({"min": integer(t, "min", f"Quantity in price level {i}", 1, MAX_QTY),
+                      "price": integer(t, "price", f"Price in price level {i}", 1, 1_000_000)})
+    tiers.sort(key=lambda t: t["min"])
+    for a, b in zip(tiers, tiers[1:]):
+        if a["min"] == b["min"]:
+            raise ApiError(f"Two price levels both start at {a['min']} pieces.")
+        if b["price"] > a["price"]:
+            raise ApiError(f"The price for {b['min']}+ pieces should not be more than the price for {a['min']}+ pieces.")
+    return tiers
+
+
+# ---------------------------------------------------------------- data shaping
+
+def product_rows(where="1=1", args=()):
+    c = conn()
+    rows = c.execute(f"SELECT * FROM products WHERE {where} ORDER BY id", args).fetchall()
+    if not rows:
+        return []
+    ids = [r["id"] for r in rows]
+    marks = ",".join("?" * len(ids))
+    images, stock = {}, {}
+    for r in c.execute(f"SELECT id, product_id, path FROM product_images WHERE product_id IN ({marks}) ORDER BY sort, id", ids):
+        images.setdefault(r["product_id"], []).append({"id": r["id"], "path": r["path"]})
+    for r in c.execute(f"SELECT product_id, variant, qty FROM stock WHERE product_id IN ({marks}) ORDER BY sort, variant", ids):
+        stock.setdefault(r["product_id"], []).append((r["variant"], r["qty"]))
+    out = []
+    for r in rows:
+        st = stock.get(r["id"], [])
+        imgs = images.get(r["id"], [])
+        tiers = json.loads(r["tiers"])
+        moq = tiers[0]["min"]
+        out.append({
+            "id": r["id"], "name": r["name"], "cat": r["cat"],
+            "tiers": tiers, "moq": moq, "price": tiers[0]["price"], "bestPrice": tiers[-1]["price"], "mrp": r["mrp"],
+            "tag": r["tag"], "featured": bool(r["featured"]), "active": bool(r["active"]),
+            "material": r["material"], "sizeInfo": r["size_info"], "desc": r["description"],
+            "details": json.loads(r["details"] or "[]"),
+            "variants": [v for v, _ in st] if r["has_variants"] else None,
+            "stock": {v: q for v, q in st},
+            "soldOut": sum(q for _, q in st) < moq,
+            "custom": bool(r["custom"]), "customLabel": r["custom_label"], "customMax": r["custom_max"],
+            "img": imgs[0]["path"] if imgs else "/images/brand/icon.svg",
+            "images": imgs,
+            "createdAt": r["created_at"], "updatedAt": r["updated_at"],
+        })
+    return out
+
+
+def public_product(p):
+    p = {k: v for k, v in p.items() if k not in ("active", "createdAt", "updatedAt")}
+    p["images"] = [i["path"] for i in p["images"]]
+    return p
+
+
+def public_settings(s):
+    return {k: s[k] for k in db.DEFAULT_SETTINGS if k != "lowStockAt"}
+
+
+def order_dict(o, items=True, events=False):
+    d = {k: o[k] for k in o.keys()}
+    if items:
+        d["items"] = [dict(r) for r in conn().execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (o["id"],))]
+    if events:
+        d["events"] = [dict(r) for r in conn().execute(
+            "SELECT text, created_at FROM order_events WHERE order_id=? ORDER BY id", (o["id"],))]
+    return d
+
+
+def line_label(name, variant, custom_text):
+    out = name + ("" if variant == db.NO_VARIANT else f" ({variant})")
+    return out + (f' – print: "{custom_text}"' if custom_text else "")
+
+
+# ---------------------------------------------------------------- admin auth
+
+def admin_required(f):
+    @wraps(f)
+    def wrapper(*a, **kw):
+        aid = session.get("admin_id")
+        if not aid or not conn().execute("SELECT 1 FROM admins WHERE id=?", (aid,)).fetchone():
+            session.clear()
+            raise ApiError("Please log in.", 401)
+        if request.method not in ("GET", "HEAD") and request.headers.get("X-CSRF-Token") != session.get("csrf"):
+            raise ApiError("Your session has expired. Please refresh the page.", 403)
+        return f(*a, **kw)
+    return wrapper
+
+
+# ---------------------------------------------------------------- photos
+
+def save_photo(file_storage):
+    try:
+        im = Image.open(file_storage.stream)
+        im.verify()  # checks it's a real image file
+        file_storage.stream.seek(0)
+        im = Image.open(file_storage.stream)
+        im = ImageOps.exif_transpose(im)  # phone photos taken sideways
+        im = im.convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError, ValueError):
+        raise ApiError("That file isn't a photo we can use. Please upload a JPG, PNG or WebP image.")
+    im = ImageOps.fit(im, PHOTO_SIZE, Image.LANCZOS, centering=(0.5, 0.5))
+    name = uuid.uuid4().hex + ".jpg"
+    tmp = os.path.join(UPLOAD_DIR, "." + name)
+    im.save(tmp, "JPEG", quality=85, optimize=True, progressive=True)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, os.path.join(UPLOAD_DIR, name))
+    return "/uploads/" + name
+
+
+def remove_upload(path):
+    if path.startswith("/uploads/"):
+        name = os.path.basename(path)
+        try:
+            os.remove(os.path.join(UPLOAD_DIR, name))
+        except FileNotFoundError:
+            pass
+
+
+# ---------------------------------------------------------------- routes
+
+def register_routes(app):
+
+    @app.teardown_appcontext
+    def close_db(_exc):
+        c = g.pop("db", None)
+        if c is not None:
+            c.close()
+
+    @app.errorhandler(ApiError)
+    def api_error(e):
+        return jsonify(error=e.message, **e.extra), e.status
+
+    @app.errorhandler(HTTPException)
+    def http_error(e):
+        if request.path.startswith("/api/"):
+            msg = {413: "That file is too big (max 12 MB).", 404: "Not found.", 405: "Not allowed."}.get(e.code, e.description)
+            return jsonify(error=msg), e.code
+        return e
+
+    @app.after_request
+    def no_cache_api(resp):
+        if request.path.startswith("/api/") and "Cache-Control" not in resp.headers:
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    # ---------- public ----------
+
+    @app.get("/api/health")
+    def health():
+        conn().execute("SELECT 1")
+        return {"ok": True}
+
+    @app.get("/api/shop")
+    def shop():
+        c = conn()
+        cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories ORDER BY sort")]
+        prods = [public_product(p) for p in product_rows("active=1")]
+        return {"settings": public_settings(db.get_settings(c)), "categories": cats, "products": prods,
+                "payOptions": payments.PAY_PREFS}
+
+    @app.get("/api/products/<int:pid>")
+    def product(pid):
+        p = product_rows("id=? AND active=1", (pid,))
+        if not p:
+            raise ApiError("Product not found.", 404)
+        return public_product(p[0])
+
+    @app.get("/api/upi-qr")
+    def upi_qr():
+        """QR code for paying the shop's own UPI ID. Only the amount and the note come from the visitor."""
+        amount = integer(request.args, "amount", "Amount", 1, 10_000_000)
+        note = request.args.get("note", "")
+        if not payments.NOTE_RE.match(note):
+            raise ApiError("Note is not valid.")
+        link = payments.upi_link(db.get_settings(conn()), amount, note)
+        if not link:
+            raise ApiError("UPI is not set up yet.", 404)
+        resp = Response(payments.qr_png(link), mimetype="image/png")
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+
+    @app.post("/api/orders")
+    def place_order():
+        data = body()
+        cust = data.get("customer") or {}
+        if not isinstance(cust, dict):
+            raise ApiError("Customer details are missing.")
+        name = text(cust, "name", "Your name", 2, 80)
+        phone = re.sub(r"[\s\-()]", "", text(cust, "phone", "Phone number", 10, 20))
+        if not re.fullmatch(r"\+?\d{10,13}", phone):
+            raise ApiError("Please enter a valid phone number (10 digits, or with +91).")
+        address = text(cust, "address", "Address", 5, 300)
+        city = text(cust, "city", "City", 2, 60)
+        pincode = text(cust, "pincode", "PIN code", 6, 6)
+        if not re.fullmatch(r"\d{6}", pincode):
+            raise ApiError("Please enter a 6-digit PIN code.")
+        occasion = text(cust, "occasion", "Occasion", 0, 60, required=False)
+        event_date = text(cust, "eventDate", "Function date", 0, 10, required=False)
+        if event_date:
+            try:
+                d = datetime.date.fromisoformat(event_date)
+            except ValueError:
+                raise ApiError("Please choose a valid function date.")
+            if d < today():
+                raise ApiError("The function date is in the past. Please check it.")
+            if d > today() + datetime.timedelta(days=400):
+                raise ApiError("The function date is too far away. Please message us on WhatsApp.")
+        notes = text(cust, "notes", "Notes", 0, 500, required=False)
+        pay_pref = cust.get("payPref", "COD")
+        if pay_pref not in payments.PAY_PREFS:
+            raise ApiError("Please choose a payment option.")
+
+        raw = data.get("items")
+        if not isinstance(raw, list) or not raw:
+            raise ApiError("Your gift list is empty.")
+        if len(raw) > 30:
+            raise ApiError("Too many lines in one order. Please contact us on WhatsApp.")
+        wanted = {}  # (pid, variant, custom_text) -> qty
+        for it in raw:
+            if not isinstance(it, dict):
+                raise ApiError("Gift list item is not valid.")
+            pid = integer(it, "id", "Product", 1)
+            qty = integer(it, "qty", "Quantity", 1, MAX_QTY)
+            variant = it.get("variant") or db.NO_VARIANT
+            if not isinstance(variant, str) or len(variant) > 30:
+                raise ApiError("Option is not valid.")
+            custom_text = text(it, "custom", "Name / message", 0, 80, required=False)
+            key = (pid, variant, custom_text)
+            wanted[key] = wanted.get(key, 0) + qty
+
+        ok, wait = throttle_hit("order:" + client_ip(), MAX_ORDERS_PER_HOUR, 3600)
+        if not ok:
+            raise ApiError(f"Too many orders from this connection. Please try again in {wait // 60 + 1} minutes "
+                           "or message us on WhatsApp.", 429)
+
+        c = conn()
+        s = db.get_settings(c)
+        t = db.now()
+        c.execute("BEGIN IMMEDIATE")  # locks stock while we check and reduce it
+        try:
+            products, per_product, per_stock = {}, {}, {}
+            for (pid, variant, custom_text), qty in wanted.items():
+                p = products.get(pid) or c.execute("SELECT * FROM products WHERE id=? AND active=1", (pid,)).fetchone()
+                if not p:
+                    raise ApiError("A gift in your list is no longer available. Please remove it and try again.", 409,
+                                   productId=pid, variant=variant, available=0)
+                products[pid] = p
+                if p["has_variants"] and variant == db.NO_VARIANT:
+                    raise ApiError(f"Please choose a colour / design for {p['name']}.", 409, productId=pid,
+                                   variant=variant, available=0)
+                if custom_text and not p["custom"]:
+                    raise ApiError(f"{p['name']} can't have a printed name or message.")
+                if len(custom_text) > p["custom_max"]:
+                    raise ApiError(f"The name / message for {p['name']} is too long (max {p['custom_max']} characters).")
+                per_product[pid] = per_product.get(pid, 0) + qty
+                per_stock[(pid, variant)] = per_stock.get((pid, variant), 0) + qty
+
+            for (pid, variant), qty in per_stock.items():
+                p = products[pid]
+                st = c.execute("SELECT qty FROM stock WHERE product_id=? AND variant=?", (pid, variant)).fetchone()
+                if not st and variant != db.NO_VARIANT:
+                    raise ApiError(f"{variant} is not available for {p['name']}.", 409, productId=pid, variant=variant, available=0)
+                have = st["qty"] if st else 0
+                if have < qty:
+                    label = p["name"] + ("" if variant == db.NO_VARIANT else f" ({variant})")
+                    msg = (f"Sorry, {label} is out of stock." if have == 0 else
+                           f"Sorry, we have only {have} pieces of {label} right now. Please reduce the quantity "
+                           "or message us on WhatsApp.")
+                    raise ApiError(msg, 409, productId=pid, variant=variant, available=have)
+
+            prices = {}
+            for pid, total_qty in per_product.items():
+                p = products[pid]
+                tiers = json.loads(p["tiers"])
+                price = unit_price(tiers, total_qty)
+                if price is None:
+                    raise ApiError(f"The minimum order for {p['name']} is {tiers[0]['min']} pieces. "
+                                   f"You have {total_qty}.", 409, productId=pid, moq=tiers[0]["min"])
+                prices[pid] = price
+
+            lines, subtotal = [], 0
+            for (pid, variant, custom_text), qty in wanted.items():
+                img = c.execute("SELECT path FROM product_images WHERE product_id=? ORDER BY sort, id LIMIT 1",
+                                (pid,)).fetchone()
+                lines.append((products[pid], variant, custom_text, qty, prices[pid], img["path"] if img else ""))
+                subtotal += prices[pid] * qty
+            min_value = int(s.get("minOrderValue", 0) or 0)
+            if subtotal < min_value:
+                raise ApiError(f"The minimum order value is {rupee(min_value)}. Your gifts come to {rupee(subtotal)}.")
+            shipping = 0 if subtotal >= int(s.get("freeShippingAbove", 0)) else int(s.get("shippingFee", 0))
+            total = subtotal + shipping
+            has_custom = 1 if any(l[2] for l in lines) else 0
+            cur = c.execute(
+                """INSERT INTO orders (status, customer_name, phone, address, city, pincode, occasion, event_date, notes,
+                   has_custom, pay_pref, subtotal, shipping, total, created_at, updated_at)
+                   VALUES ('New',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (name, phone, address, city, pincode, occasion, event_date, notes, has_custom, pay_pref,
+                 subtotal, shipping, total, t, t))
+            oid = cur.lastrowid
+            number = f"{ORDER_PREFIX}{1000 + oid}"
+            c.execute("UPDATE orders SET number=? WHERE id=?", (number, oid))
+            for p, variant, custom_text, qty, price, img in lines:
+                c.execute("""INSERT INTO order_items (order_id, product_id, name, variant, custom_text, price, qty, img)
+                             VALUES (?,?,?,?,?,?,?,?)""", (oid, p["id"], p["name"], variant, custom_text, price, qty, img))
+            for (pid, variant), qty in per_stock.items():
+                c.execute("UPDATE stock SET qty=qty-? WHERE product_id=? AND variant=?", (qty, pid, variant))
+                c.execute("INSERT INTO stock_moves (product_id, variant, change, reason, order_id, created_at) VALUES (?,?,?,?,?,?)",
+                          (pid, variant, -qty, f"Order {number}", oid, t))
+            c.execute("INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)", (oid, "Order placed on the website", t))
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+
+        msg = [f"Hello {s.get('shopName', 'there')}! I placed order {number} on the website:", ""]
+        for p, variant, custom_text, qty, price, _ in lines:
+            msg.append(f"• {line_label(p['name'], variant, custom_text)} × {qty} @ {rupee(price)} = {rupee(price * qty)}")
+        msg += ["", f"Total: {rupee(total)}" + (f" (incl. {rupee(shipping)} delivery)" if shipping else "")]
+        if occasion or event_date:
+            msg.append("Function: " + " on ".join(x for x in (occasion, event_date) if x))
+        msg += [f"Payment: {payments.PAY_PREFS[pay_pref]}", f"Name: {name}", "Please confirm my order."]
+        return {"number": number, "subtotal": subtotal, "shipping": shipping, "total": total, "hasCustom": bool(has_custom),
+                "payment": payments.instructions(pay_pref, s, number, total), "whatsappText": "\n".join(msg)}, 201
+
+    # ---------- admin: login ----------
+
+    @app.post("/api/admin/login")
+    def login():
+        data = body()
+        username = text(data, "username", "Username", 1, 60).lower()
+        password = data.get("password") or ""
+        if not isinstance(password, str):
+            raise ApiError("Password is not valid.")
+        keys = ["login:ip:" + client_ip(), "login:user:" + username]
+        wait = max(throttle_blocked(k, LOGIN_TRIES) for k in keys)
+        if wait:
+            raise ApiError(f"Too many wrong attempts. Please wait {wait // 60 + 1} minutes and try again.", 429)
+        row = conn().execute("SELECT * FROM admins WHERE username=?", (username,)).fetchone()
+        if not row or not check_password_hash(row["pw_hash"], password):
+            for k in keys:
+                throttle_hit(k, LOGIN_TRIES, LOGIN_LOCK_SECONDS)
+            raise ApiError("Wrong username or password.", 401)
+        for k in keys:
+            conn().execute("DELETE FROM throttle WHERE key=?", (k,))
+        session.clear()
+        session.permanent = True
+        session["admin_id"] = row["id"]
+        session["csrf"] = secrets.token_urlsafe(24)
+        return {"username": row["username"], "csrf": session["csrf"]}
+
+    @app.post("/api/admin/logout")
+    def logout():
+        session.clear()
+        return {"ok": True}
+
+    @app.get("/api/admin/me")
+    @admin_required
+    def me():
+        row = conn().execute("SELECT username FROM admins WHERE id=?", (session["admin_id"],)).fetchone()
+        return {"username": row["username"], "csrf": session["csrf"]}
+
+    @app.post("/api/admin/password")
+    @admin_required
+    def change_password():
+        data = body()
+        row = conn().execute("SELECT * FROM admins WHERE id=?", (session["admin_id"],)).fetchone()
+        if not check_password_hash(row["pw_hash"], data.get("current") or ""):
+            raise ApiError("Your current password is wrong.")
+        new = data.get("new") or ""
+        if not isinstance(new, str) or len(new) < 8:
+            raise ApiError("The new password must be at least 8 characters.")
+        conn().execute("UPDATE admins SET pw_hash=? WHERE id=?", (generate_password_hash(new), row["id"]))
+        return {"ok": True}
+
+    # ---------- admin: dashboard ----------
+
+    @app.get("/api/admin/dashboard")
+    @admin_required
+    def dashboard():
+        c = conn()
+        lt = time.localtime()
+        day_start = int(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)))
+        month_start = int(time.mktime((lt.tm_year, lt.tm_mon, 1, 0, 0, 0, 0, 0, -1)))
+        counts = {s: 0 for s in STATUSES}
+        for r in c.execute("SELECT status, COUNT(*) n FROM orders GROUP BY status"):
+            counts[r["status"]] = r["n"]
+
+        def sales(since):
+            r = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status!='Cancelled' AND created_at>=?",
+                          (since,)).fetchone()
+            return {"orders": r["n"], "amount": r["s"]}
+        unpaid = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status NOT IN ('Cancelled') "
+                           "AND payment_status!='Paid'").fetchone()
+        low_at = int(db.get_settings(c).get("lowStockAt", 50))
+        low = [dict(r) for r in c.execute(
+            """SELECT p.id, p.name, s.variant, s.qty FROM stock s JOIN products p ON p.id=s.product_id
+               WHERE p.active=1 AND s.qty<=? ORDER BY s.qty, p.name LIMIT 50""", (low_at,))]
+        marks = ",".join("?" * len(OPEN_STATUSES))
+        soon = (today() + datetime.timedelta(days=14)).isoformat()
+        upcoming = [order_dict(r, items=False) for r in c.execute(
+            f"""SELECT * FROM orders WHERE status IN ({marks}) AND event_date!='' AND event_date<=?
+                ORDER BY event_date, id LIMIT 20""", (*OPEN_STATUSES, soon))]
+        recent = [order_dict(r, items=False) for r in c.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 6")]
+        return {"counts": counts, "today": sales(day_start), "month": sales(month_start),
+                "unpaid": {"orders": unpaid["n"], "amount": unpaid["s"]}, "lowStock": low, "lowStockAt": low_at,
+                "upcoming": upcoming, "recent": recent, "todayDate": today().isoformat()}
+
+    # ---------- admin: orders ----------
+
+    @app.get("/api/admin/orders")
+    @admin_required
+    def orders():
+        status = request.args.get("status", "")
+        q = request.args.get("q", "").strip()
+        where, args = ["1=1"], []
+        if status in STATUSES:
+            where.append("status=?"); args.append(status)
+        elif status == "Unpaid":
+            where.append("status!='Cancelled' AND payment_status!='Paid'")
+        elif status == "Custom":
+            where.append("has_custom=1 AND status NOT IN ('Delivered','Cancelled')")
+        if q:
+            where.append("(number LIKE ? OR customer_name LIKE ? OR phone LIKE ? OR city LIKE ? OR occasion LIKE ?)")
+            args += [f"%{q}%"] * 5
+        rows = conn().execute(f"SELECT * FROM orders WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT 300", args)
+        out = []
+        for r in rows:
+            d = order_dict(r, items=False)
+            d["itemCount"] = conn().execute("SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=?", (r["id"],)).fetchone()[0]
+            out.append(d)
+        return {"orders": out}
+
+    def get_order(oid):
+        o = conn().execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
+        if not o:
+            raise ApiError("Order not found.", 404)
+        return o
+
+    @app.get("/api/admin/orders/<int:oid>")
+    @admin_required
+    def order_detail(oid):
+        return order_dict(get_order(oid), events=True)
+
+    @app.post("/api/admin/orders/<int:oid>/status")
+    @admin_required
+    def order_status(oid):
+        data = body()
+        new = data.get("status")
+        c = conn()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            o = get_order(oid)
+            if new not in NEXT_STATUS.get(o["status"], set()):
+                raise ApiError(f"An order that is {o['status']} can't be changed to {new}.")
+            t = db.now()
+            if new == "Cancelled":  # put the items back in stock
+                for it in c.execute("SELECT * FROM order_items WHERE order_id=?", (oid,)).fetchall():
+                    if c.execute("SELECT 1 FROM stock WHERE product_id=? AND variant=?", (it["product_id"], it["variant"])).fetchone():
+                        c.execute("UPDATE stock SET qty=qty+? WHERE product_id=? AND variant=?", (it["qty"], it["product_id"], it["variant"]))
+                        c.execute("INSERT INTO stock_moves (product_id, variant, change, reason, order_id, created_at) VALUES (?,?,?,?,?,?)",
+                                  (it["product_id"], it["variant"], it["qty"], f"Order {o['number']} cancelled", oid, t))
+            note = text(data, "note", "Note", 0, 300, required=False)
+            c.execute("UPDATE orders SET status=?, updated_at=? WHERE id=?", (new, t, oid))
+            c.execute("INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)",
+                      (oid, f"Status changed to {new}" + (f": {note}" if note else ""), t))
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return order_dict(get_order(oid), events=True)
+
+    @app.post("/api/admin/orders/<int:oid>/payment")
+    @admin_required
+    def order_payment(oid):
+        data = body()
+        o = get_order(oid)
+        ps = data.get("paymentStatus")
+        method = data.get("method") or ""
+        if ps not in ("Pending", "Paid"):
+            raise ApiError("Payment status must be Pending or Paid.")
+        if ps == "Paid" and method not in payments.PAY_METHODS:
+            raise ApiError("Please choose how the customer paid.")
+        ref = text(data, "ref", "Payment reference", 0, 60, required=False) if ps == "Paid" else ""
+        t = db.now()
+        c = conn()
+        c.execute("UPDATE orders SET payment_status=?, payment_method=?, payment_ref=?, updated_at=? WHERE id=?",
+                  (ps, method if ps == "Paid" else "", ref, t, oid))
+        c.execute("INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)",
+                  (oid, (f"Marked as paid ({method}{', ref ' + ref if ref else ''})" if ps == "Paid"
+                         else "Marked as payment pending"), t))
+        return order_dict(get_order(o["id"]), events=True)
+
+    @app.post("/api/admin/orders/<int:oid>/note")
+    @admin_required
+    def order_note(oid):
+        get_order(oid)
+        note = text(body(), "note", "Note", 1, 500)
+        conn().execute("INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)", (oid, "Note: " + note, db.now()))
+        return order_dict(get_order(oid), events=True)
+
+    # ---------- admin: products ----------
+
+    @app.get("/api/admin/categories")
+    @admin_required
+    def categories():
+        return {"categories": [dict(r) for r in conn().execute("SELECT slug, name FROM categories ORDER BY sort")]}
+
+    @app.get("/api/admin/products")
+    @admin_required
+    def admin_products():
+        q = request.args.get("q", "").strip()
+        cat = request.args.get("cat", "")
+        where, args = ["1=1"], []
+        if q:
+            where.append("(name LIKE ? OR material LIKE ? OR description LIKE ?)"); args += [f"%{q}%"] * 3
+        if cat:
+            where.append("cat=?"); args.append(cat)
+        return {"products": product_rows(" AND ".join(where), args)}
+
+    def get_product(pid):
+        p = product_rows("id=?", (pid,))
+        if not p:
+            raise ApiError("Product not found.", 404)
+        return p[0]
+
+    @app.get("/api/admin/products/<int:pid>")
+    @admin_required
+    def admin_product(pid):
+        return get_product(pid)
+
+    def product_fields(data):
+        c = conn()
+        tiers = clean_tiers(data.get("tiers"))
+        f = {
+            "name": text(data, "name", "Product name", 2, 120),
+            "cat": data.get("cat"),
+            "tiers": json.dumps(tiers),
+            "mrp": integer(data, "mrp", "Original price (MRP)", 1, 1_000_000, required=False),
+            "tag": text(data, "tag", "Tag", 0, 20, required=False),
+            "featured": 1 if data.get("featured") else 0,
+            "active": 0 if data.get("active") is False else 1,
+            "material": text(data, "material", "Material", 0, 80, required=False),
+            "size_info": text(data, "sizeInfo", "Size", 0, 80, required=False),
+            "description": text(data, "desc", "Description", 0, 2000, required=False),
+            "custom": 1 if data.get("custom") else 0,
+            "custom_label": text(data, "customLabel", "What the customer types", 0, 60, required=False),
+            "custom_max": integer(data, "customMax", "Longest name / message", 5, 80, required=False) or 40,
+        }
+        if not c.execute("SELECT 1 FROM categories WHERE slug=?", (f["cat"],)).fetchone():
+            raise ApiError("Please choose a category.")
+        if f["mrp"] is not None and f["mrp"] <= tiers[0]["price"]:
+            f["mrp"] = None  # no discount to show
+        if f["custom"] and not f["custom_label"]:
+            f["custom_label"] = "Name or message to print"
+        details = data.get("details") or []
+        if isinstance(details, str):
+            details = details.splitlines()
+        if not isinstance(details, list) or len(details) > 15:
+            raise ApiError("Details are not valid (max 15 lines).")
+        details = [str(d).strip()[:120] for d in details if str(d).strip()]
+        f["details"] = json.dumps(details, ensure_ascii=False)
+
+        stock = data.get("stock")
+        has_variants = bool(data.get("hasVariants"))
+        if not isinstance(stock, dict) or not stock:
+            raise ApiError("Please enter the stock." if not has_variants else "Please add at least one colour / design.")
+        clean = {}
+        for variant, qty in stock.items():
+            variant = re.sub(r"\s+", " ", str(variant)).strip() if has_variants else db.NO_VARIANT
+            if has_variants and (not variant or len(variant) > 30 or variant == db.NO_VARIANT):
+                raise ApiError("Colour / design names must be 1–30 characters, like Red, Gold or Peacock design.")
+            if variant in clean:
+                raise ApiError(f'"{variant}" is listed twice.')
+            clean[variant] = integer({"q": qty}, "q", f"Stock for {variant if has_variants else 'this product'}", 0, 1_000_000)
+            if not has_variants:
+                break
+        f["has_variants"] = 1 if has_variants else 0
+        return f, clean
+
+    def write_stock(pid, clean, reason):
+        c = conn()
+        t = db.now()
+        existing = {r["variant"]: r["qty"] for r in c.execute("SELECT variant, qty FROM stock WHERE product_id=?", (pid,))}
+        for variant in existing.keys() - clean.keys():
+            if existing[variant]:
+                c.execute("INSERT INTO stock_moves (product_id, variant, change, reason, created_at) VALUES (?,?,?,?,?)",
+                          (pid, variant, -existing[variant], "Option removed", t))
+            c.execute("DELETE FROM stock WHERE product_id=? AND variant=?", (pid, variant))
+        for i, (variant, qty) in enumerate(clean.items()):
+            diff = qty - existing.get(variant, 0)
+            c.execute("INSERT INTO stock (product_id, variant, qty, sort) VALUES (?,?,?,?) "
+                      "ON CONFLICT(product_id, variant) DO UPDATE SET qty=excluded.qty, sort=excluded.sort",
+                      (pid, variant, qty, i))
+            if diff:
+                c.execute("INSERT INTO stock_moves (product_id, variant, change, reason, created_at) VALUES (?,?,?,?,?)",
+                          (pid, variant, diff, reason, t))
+
+    @app.post("/api/admin/products")
+    @admin_required
+    def create_product():
+        f, clean = product_fields(body())
+        c = conn()
+        t = db.now()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            cols = list(f.keys())
+            cur = c.execute(f"INSERT INTO products ({','.join(cols)}, created_at, updated_at) VALUES "
+                            f"({','.join('?' * len(cols))},?,?)", [f[k] for k in cols] + [t, t])
+            pid = cur.lastrowid
+            write_stock(pid, clean, "Opening stock")
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return get_product(pid), 201
+
+    @app.put("/api/admin/products/<int:pid>")
+    @admin_required
+    def update_product(pid):
+        get_product(pid)
+        f, clean = product_fields(body())
+        c = conn()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            sets = ",".join(f"{k}=?" for k in f)
+            c.execute(f"UPDATE products SET {sets}, updated_at=? WHERE id=?", list(f.values()) + [db.now(), pid])
+            write_stock(pid, clean, "Stock updated in product form")
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return get_product(pid)
+
+    @app.delete("/api/admin/products/<int:pid>")
+    @admin_required
+    def delete_product(pid):
+        p = get_product(pid)
+        c = conn()
+        if c.execute("SELECT 1 FROM order_items WHERE product_id=? LIMIT 1", (pid,)).fetchone():
+            c.execute("UPDATE products SET active=0, updated_at=? WHERE id=?", (db.now(), pid))
+            return {"deleted": False, "hidden": True,
+                    "message": "This product has orders, so it was hidden from the website instead of deleted."}
+        c.execute("DELETE FROM products WHERE id=?", (pid,))
+        for img in p["images"]:
+            remove_upload(img["path"])
+        return {"deleted": True}
+
+    @app.post("/api/admin/products/<int:pid>/images")
+    @admin_required
+    def add_image(pid):
+        get_product(pid)
+        f = request.files.get("photo")
+        if not f:
+            raise ApiError("Please choose a photo.")
+        c = conn()
+        if c.execute("SELECT COUNT(*) FROM product_images WHERE product_id=?", (pid,)).fetchone()[0] >= 8:
+            raise ApiError("A product can have up to 8 photos.")
+        path = save_photo(f)
+        nxt = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM product_images WHERE product_id=?", (pid,)).fetchone()[0]
+        c.execute("INSERT INTO product_images (product_id, path, sort) VALUES (?,?,?)", (pid, path, nxt))
+        c.execute("UPDATE products SET updated_at=? WHERE id=?", (db.now(), pid))
+        return get_product(pid), 201
+
+    @app.delete("/api/admin/products/<int:pid>/images/<int:iid>")
+    @admin_required
+    def delete_image(pid, iid):
+        c = conn()
+        row = c.execute("SELECT path FROM product_images WHERE id=? AND product_id=?", (iid, pid)).fetchone()
+        if not row:
+            raise ApiError("Photo not found.", 404)
+        c.execute("DELETE FROM product_images WHERE id=?", (iid,))
+        remove_upload(row["path"])
+        return get_product(pid)
+
+    @app.post("/api/admin/products/<int:pid>/images/order")
+    @admin_required
+    def order_images(pid):
+        ids = body().get("ids")
+        p = get_product(pid)
+        have = [i["id"] for i in p["images"]]
+        if not isinstance(ids, list) or sorted(ids) != sorted(have):
+            raise ApiError("Photo order is not valid. Please refresh and try again.")
+        for i, iid in enumerate(ids):
+            conn().execute("UPDATE product_images SET sort=? WHERE id=?", (i, iid))
+        return get_product(pid)
+
+    # ---------- admin: inventory ----------
+
+    @app.post("/api/admin/stock/adjust")
+    @admin_required
+    def adjust_stock():
+        data = body()
+        pid = integer(data, "productId", "Product", 1)
+        variant = str(data.get("variant") or db.NO_VARIANT)
+        change = integer(data, "change", "Change", -1_000_000, 1_000_000)
+        if change == 0:
+            raise ApiError("Change can't be zero.")
+        reason = text(data, "reason", "Reason", 0, 120, required=False) or ("Stock added" if change > 0 else "Stock removed")
+        c = conn()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            row = c.execute("SELECT qty FROM stock WHERE product_id=? AND variant=?", (pid, variant)).fetchone()
+            if not row:
+                raise ApiError("That product option wasn't found.", 404)
+            if row["qty"] + change < 0:
+                raise ApiError(f"Only {row['qty']} in stock, so you can't remove {-change}.")
+            c.execute("UPDATE stock SET qty=qty+? WHERE product_id=? AND variant=?", (change, pid, variant))
+            c.execute("INSERT INTO stock_moves (product_id, variant, change, reason, created_at) VALUES (?,?,?,?,?)",
+                      (pid, variant, change, reason, db.now()))
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return get_product(pid)
+
+    @app.get("/api/admin/stock/moves")
+    @admin_required
+    def stock_moves():
+        pid = request.args.get("productId", type=int)
+        where, args = ("m.product_id=?", (pid,)) if pid else ("1=1", ())
+        rows = conn().execute(
+            f"""SELECT m.*, p.name FROM stock_moves m LEFT JOIN products p ON p.id=m.product_id
+                WHERE {where} ORDER BY m.id DESC LIMIT 200""", args)
+        return {"moves": [dict(r) for r in rows]}
+
+    # ---------- admin: settings ----------
+
+    @app.get("/api/admin/settings")
+    @admin_required
+    def get_settings():
+        return db.get_settings(conn())
+
+    @app.put("/api/admin/settings")
+    @admin_required
+    def put_settings():
+        data = body()
+        s = {
+            "shopName": text(data, "shopName", "Shop name", 2, 60),
+            "tagline": text(data, "tagline", "Tagline", 0, 80, required=False),
+            "whatsapp": re.sub(r"\D", "", text(data, "whatsapp", "WhatsApp number", 10, 20)),
+            "phone": text(data, "phone", "Phone", 0, 40, required=False),
+            "email": text(data, "email", "Email", 0, 100, required=False),
+            "mapQuery": text(data, "mapQuery", "Map location", 0, 150, required=False),
+            "upiId": text(data, "upiId", "UPI ID", 0, 100, required=False).replace(" ", ""),
+            "minOrderValue": integer(data, "minOrderValue", "Minimum order value", 0, 1_000_000),
+            "freeShippingAbove": integer(data, "freeShippingAbove", "Free delivery above", 0, 10_000_000),
+            "shippingFee": integer(data, "shippingFee", "Delivery charge", 0, 100_000),
+            "customDays": integer(data, "customDays", "Extra days for printed gifts", 0, 60),
+            "lowStockAt": integer(data, "lowStockAt", "Low stock warning", 0, 100_000),
+            "instagram": text(data, "instagram", "Instagram link", 0, 200, required=False),
+            "facebook": text(data, "facebook", "Facebook link", 0, 200, required=False),
+        }
+        if not 10 <= len(s["whatsapp"]) <= 13:
+            raise ApiError("WhatsApp number must have 10–13 digits, with the country code (e.g. 919876543210).")
+        if len(s["whatsapp"]) == 10:
+            s["whatsapp"] = "91" + s["whatsapp"]
+        if s["upiId"] and not payments.UPI_ID_RE.match(s["upiId"]):
+            raise ApiError("The UPI ID doesn't look right. It should look like shopname@okaxis.")
+        for k in ("instagram", "facebook"):
+            if s[k] and not re.match(r"https?://", s[k]):
+                raise ApiError(f"The {k.title()} link must start with https://")
+        for k in ("address", "hours"):
+            v = data.get(k) or []
+            if isinstance(v, str):
+                v = v.splitlines()
+            if not isinstance(v, list) or len(v) > 5:
+                raise ApiError(f"{k.title()} is not valid (max 5 lines).")
+            s[k] = [str(x).strip()[:100] for x in v if str(x).strip()]
+        c = conn()
+        for k, v in s.items():
+            c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)", (k, json.dumps(v, ensure_ascii=False)))
+        return db.get_settings(c)
+
+    # ---------- local try-out only: serve the website too ----------
+    if os.environ.get("GIFT_DEV") == "1":
+        @app.get("/uploads/<path:name>")
+        def uploads(name):
+            return send_from_directory(UPLOAD_DIR, name)
+
+        @app.get("/", defaults={"path": "index.html"})
+        @app.get("/<path:path>")
+        def site(path):
+            if path.startswith(("server/", "deploy/")) or "/." in "/" + path:
+                abort(404)
+            full = os.path.join(SITE_DIR, path)
+            if os.path.isdir(full):
+                path = path.rstrip("/") + "/index.html"
+            return send_from_directory(SITE_DIR, path)
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 8002)), debug=False)

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Return Gift</title>
+<meta name="description" content="Return gift details, bulk prices and minimum order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
+<link rel="icon" type="image/png" href="images/brand/icon-64.png">
+<link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
+</head>
+<body>
+<div class="wrap"><div class="crumbs" id="crumbs"></div><div id="pd"></div></div>
+<section class="soft" id="relatedWrap">
+  <div class="wrap">
+    <div class="head"><h2>You may also like</h2></div>
+    <div class="grid" id="related"></div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+loadShop().then(() => {
+  renderChrome("shop");
+  const p = productById(param("id"));
+  if (!p) {
+    document.getElementById("pd").innerHTML = `<p class="empty" style="padding:80px 0">Sorry, we couldn't find that gift.<br><a href="shop.html">See all return gifts →</a></p>`;
+    document.getElementById("relatedWrap").remove();
+    return;
+  }
+  const c = catBySlug(p.cat) || { slug: "", name: "" };
+  const photos = (p.images && p.images.length ? p.images : [p.img]).map(i => typeof i === "string" ? i : i.path);
+  document.title = `${p.name} | ${SETTINGS.shopName}`;
+  document.getElementById("crumbs").innerHTML =
+    `<a href="index.html">Home</a><span>›</span><a href="shop.html">Shop</a><span>›</span><a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a><span>›</span>${esc(p.name)}`;
+  let variant = p.variants ? "" : NO_VARIANT;
+
+  const tierRows = p.tiers.map((t, i) => {
+    const next = p.tiers[i + 1];
+    return `<tr data-min="${t.min}"><td>${t.min}${next ? ` – ${next.min - 1}` : "+"} pieces</td><td>${rupee(t.price)} per piece</td></tr>`;
+  }).join("");
+  document.getElementById("pd").innerHTML = `
+    <div class="pd">
+      <div class="gallery">
+        <div class="pd-img" id="mainImg" style="background-image:url('${esc(photos[0])}')"></div>
+        ${photos.length > 1 ? `<div class="thumbs">${photos.map((ph, i) => `<button class="tb ${i ? "" : "on"}" data-i="${i}" style="background-image:url('${esc(ph)}')" aria-label="Photo ${i + 1}"></button>`).join("")}</div>` : ""}
+      </div>
+      <div class="pd-info">
+        <span class="type">${esc(c.name)}</span>
+        <h1>${esc(p.name)}</h1>
+        <div class="pd-price">${p.tiers.length > 1 ? `<small>from</small> <b>${rupee(p.bestPrice)}</b>` : `<b>${rupee(p.price)}</b>`}<small>per piece</small>
+          ${p.mrp ? `<small><s>${rupee(p.mrp)}</s></small>` : ""}</div>
+        <p class="moq" style="margin-top:6px">Minimum order: ${p.moq} pieces</p>
+        <p class="pd-desc">${esc(p.desc || "")}</p>
+        <table class="tiers" id="tiers"><thead><tr><th>Quantity</th><th>Price</th></tr></thead><tbody>${tierRows}</tbody></table>
+        ${p.soldOut ? `
+          <div class="sold-box">
+            <b>Out of stock right now</b>
+            <p>Message us and we'll tell you when it's back, or suggest something similar.</p>
+            <a class="btn btn-wa" style="margin-top:10px" target="_blank" rel="noopener" href="${waLink(`Hello! Is "${p.name}" available again?`)}">💬 Ask on WhatsApp</a>
+          </div>` : `
+          ${p.variants ? `<div class="opt"><span class="lbl">Colour / design</span><div class="variants" id="variants">${p.variants.map(v =>
+            `<button class="variant" data-v="${esc(v)}" ${stockOf(p, v) ? "" : "disabled title=\"Out of stock\""}>${esc(v)}</button>`).join("")}</div>
+            <p class="err-text" id="varErr">Please choose a colour / design</p></div>` : ""}
+          <div class="opt"><label for="qty">How many pieces?</label>
+            <div class="qty-row"><input class="qty-input" id="qty" type="number" inputmode="numeric" min="1" max="${MAX_QTY}" value="${p.moq}">
+              ${p.tiers.map(t => `<button class="quick" data-q="${t.min}">${t.min}</button>`).join("")}</div></div>
+          ${p.custom ? `<div class="opt custom-box"><label for="custom">✎ ${esc(p.customLabel || "Name or message to print")} <span style="font-weight:400">(optional)</span></label>
+            <input id="custom" maxlength="${p.customMax}" placeholder="e.g. Ravi &amp; Meena · Thank you for coming">
+            <small><span id="cc">0</span>/${p.customMax} letters. We'll send you a sample on WhatsApp before printing.${SETTINGS.customDays ? ` Printed gifts need about ${SETTINGS.customDays} extra days.` : ""}</small></div>` : ""}
+          <div class="line-total" id="lineTotal"></div>
+          <div class="pd-actions">
+            <button class="btn btn-main" id="add">🛒 Add to cart</button>
+            <button class="btn btn-wa" id="buy">${LIVE ? "⚡ Buy now" : "💬 Order on WhatsApp"}</button>
+          </div>`}
+        <dl class="facts">
+          ${p.material ? `<dt>Material</dt><dd>${esc(p.material)}</dd>` : ""}
+          ${p.sizeInfo ? `<dt>Size</dt><dd>${esc(p.sizeInfo)}</dd>` : ""}
+          ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
+        </dl>
+        <ul class="perks">
+          <li>Bigger quantity = lower price per piece</li>
+          <li>Ask for real photos or a video on WhatsApp before you order</li>
+          <li>Packed with care and delivered before your function</li>
+        </ul>
+      </div>
+    </div>`;
+
+  const thumbs = document.querySelector(".thumbs");
+  if (thumbs) thumbs.onclick = e => {
+    const b = e.target.closest(".tb"); if (!b) return;
+    document.getElementById("mainImg").style.backgroundImage = `url('${photos[b.dataset.i]}')`;
+    thumbs.querySelectorAll(".tb").forEach(x => x.classList.toggle("on", x === b));
+  };
+
+  if (!p.soldOut) {
+    const qtyEl = document.getElementById("qty");
+    const customEl = document.getElementById("custom");
+    const qty = () => Math.max(0, Math.floor(Number(qtyEl.value) || 0));
+
+    function update() {
+      const already = inCart(p.id);
+      const combined = qty() + already;
+      const price = unitPrice(p, combined);
+      document.querySelectorAll("#tiers tbody tr").forEach((tr, i) => {
+        const next = p.tiers[i + 1];
+        tr.classList.toggle("on", combined >= p.tiers[i].min && (!next || combined < next.min));
+      });
+      const box = document.getElementById("lineTotal");
+      if (!qty()) { box.innerHTML = `<p class="hint warn">Please enter how many pieces you need.</p>`; return; }
+      const next = nextLevel(p, combined);
+      const left = variant ? stockOf(p, variant) - inCart(p.id, variant) : null;
+      box.innerHTML = (price
+        ? `<div>${qty()} × ${rupee(price)} = <b>${rupee(price * qty())}</b></div>`
+        : `<div>${qty()} pieces</div><p class="hint warn">The minimum order is ${p.moq} pieces${already ? ` (you have ${already} in your cart)` : ""}.</p>`)
+        + (already && price ? `<p class="small" style="margin-top:4px">Price includes the ${already} already in your cart.</p>` : "")
+        + (price && next ? `<p class="hint">Order ${next.min - combined} more to pay ${rupee(next.price)} per piece.</p>` : "")
+        + (left !== null && qty() > left ? `<p class="hint warn">Only ${Math.max(0, left)} pieces${variant !== NO_VARIANT ? ` in ${esc(variant)}` : ""} available right now.</p>` : "");
+    }
+    qtyEl.oninput = update;
+    document.querySelectorAll(".quick").forEach(b => b.onclick = () => { qtyEl.value = b.dataset.q; update(); });
+    if (customEl) customEl.oninput = () => document.getElementById("cc").textContent = customEl.value.length;
+    const varEl = document.getElementById("variants");
+    if (varEl) varEl.onclick = e => {
+      const b = e.target.closest(".variant");
+      if (!b || b.disabled) return;
+      variant = b.dataset.v;
+      varEl.querySelectorAll(".variant").forEach(x => x.classList.toggle("on", x === b));
+      document.getElementById("varErr").style.display = "none";
+      update();
+    };
+
+    const ready = () => {
+      if (!variant) { document.getElementById("varErr").style.display = "block"; return false; }
+      if (!qty()) { toast("Please enter how many pieces you need"); qtyEl.focus(); return false; }
+      return true;
+    };
+    const add = () => {
+      const n = addToCart(p.id, variant, qty(), customEl ? customEl.value : "");
+      if (!n) toast("No more pieces available");
+      else if (n < qty()) toast(`Added ${n} (that's all we have)`);
+      else if (inCart(p.id) < p.moq) toast(`Added. Add ${p.moq - inCart(p.id)} more to reach the minimum of ${p.moq}.`);
+      else toast("Added to your cart ✓");
+      update();
+      return n;
+    };
+    document.getElementById("add").onclick = () => { if (ready()) add(); };
+    document.getElementById("buy").onclick = () => {
+      if (!ready()) return;
+      if (LIVE) { if (add()) toggleCart(true); return; }
+      const price = unitPrice(p, qty());
+      if (!price) { toast(`The minimum order is ${p.moq} pieces`); return; }
+      const line = { p, variant, custom: customEl ? customEl.value.trim() : "", qty: qty(), price };
+      const shipping = price * qty() >= (SETTINGS.freeShippingAbove || 0) ? 0 : (SETTINGS.shippingFee || 0);
+      window.open(waLink(orderText({ lines: [line], shipping, total: price * qty() + shipping })), "_blank");
+    };
+    update();
+  }
+
+  const same = PRODUCTS.filter(x => x.cat === p.cat && x.id !== p.id && !x.soldOut);
+  const others = PRODUCTS.filter(x => x.cat !== p.cat && !x.soldOut);
+  document.getElementById("related").innerHTML = [...same, ...others].slice(0, 4).map(productCard).join("");
+});
+</script>
+</body>
+</html>

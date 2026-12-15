@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<defs><pattern id="d" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="2.2" fill="#f3dba8"/></pattern>
+<radialGradient id="glow" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect width="600" height="600" fill="#fdf1d8"/><rect width="600" height="600" fill="url(#d)"/><rect width="600" height="600" fill="url(#glow)"/>
+<ellipse cx="300" cy="505" rx="190" ry="22" fill="#000" opacity=".08"/>
+
+<ellipse cx="300" cy="440" rx="170" ry="40" fill="#a8761f"/>
+<rect x="130" y="330" width="340" height="110" fill="#d9a441"/>
+<ellipse cx="300" cy="330" rx="170" ry="46" fill="#f3d38a"/>
+<ellipse cx="300" cy="330" rx="150" ry="36" fill="#a8761f"/>
+<path d="M300 296 V366" stroke="#d9a441" stroke-width="10"/>
+<ellipse cx="225" cy="333" rx="62" ry="25" fill="#c62828"/>
+<ellipse cx="375" cy="333" rx="62" ry="25" fill="#f9a825"/>
+<g transform="rotate(-18 300 230)"><ellipse cx="300" cy="250" rx="160" ry="40" fill="#a8761f"/><rect x="140" y="215" width="320" height="35" fill="#d9a441"/>
+<ellipse cx="300" cy="215" rx="160" ry="40" fill="#f3d38a"/><circle cx="300" cy="190" r="22" fill="#d9a441"/><circle cx="300" cy="182" r="10" fill="#f3d38a"/></g>
+<path d="M150 390 H450" stroke="#a8761f" stroke-width="4" stroke-dasharray="8 10"/>
+</svg>

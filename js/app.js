@@ -1,0 +1,251 @@
+// Shared code for every page: shop data, bulk prices, header, footer, cart.
+
+const rupee = n => "₹" + Number(n).toLocaleString("en-IN");
+const param = k => new URLSearchParams(location.search).get(k);
+const catBySlug = s => CATEGORIES.find(c => c.slug === s);
+const productById = id => PRODUCTS.find(p => p.id == id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const waLink = text => `https://wa.me/${SETTINGS.whatsapp}?text=${encodeURIComponent(text)}`;
+const NO_VARIANT = "ONE";
+const MAX_QTY = 100000;
+
+// ---------- Shop data ----------
+// LIVE = products, prices and stock come from the shop server (admin panel).
+// Without a server (a static preview) the site uses js/data.js and orders go by WhatsApp only.
+let LIVE = false;
+let _shopLoading = null;
+function loadShop() {
+  if (_shopLoading) return _shopLoading;
+  _shopLoading = (async () => {
+    if (location.protocol.startsWith("http")) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 6000);
+      try {
+        const r = await fetch("/api/shop", { cache: "no-store", signal: ctl.signal });
+        if (r.ok) {
+          const d = await r.json();
+          Object.assign(SETTINGS, d.settings);
+          Object.assign(PAY_OPTIONS, d.payOptions);
+          CATEGORIES.splice(0, CATEGORIES.length, ...d.categories);
+          PRODUCTS.splice(0, PRODUCTS.length, ...d.products);
+          LIVE = true;
+        }
+      } catch (e) { /* no server: keep the built-in data */ }
+      clearTimeout(timer);
+    }
+    loadCart();
+  })();
+  return _shopLoading;
+}
+
+// ---------- Bulk prices ----------
+// Each product has price levels: [{min: 25, price: 85}, {min: 50, price: 78}, ...].
+// The price per piece depends on how many pieces of that product are in the cart in total (all colours together).
+function unitPrice(p, qty) {
+  let price = null;
+  for (const t of p.tiers) if (qty >= t.min) price = t.price;
+  return price; // null = below the minimum order
+}
+function nextLevel(p, qty) { return p.tiers.find(t => t.min > qty) || null; }
+function stockOf(p, variant) {
+  if (!p.stock) return MAX_QTY;
+  return p.stock[variant || NO_VARIANT] ?? 0;
+}
+
+// ---------- Header / footer ----------
+function renderChrome(active) {
+  const links = [["index.html", "Home", "home"], ["shop.html", "Shop", "shop"], ["about.html", "About", "about"], ["contact.html", "Contact", "contact"]];
+  const strip = SETTINGS.freeShippingAbove
+    ? `🎁 <b>Bulk prices</b>: the more you order, the less you pay &nbsp;|&nbsp; Free delivery above ${rupee(SETTINGS.freeShippingAbove)}`
+    : `🎁 <b>Bulk prices</b>: the more you order, the less you pay per piece`;
+  document.body.insertAdjacentHTML("afterbegin", `
+    <div class="strip">${strip}</div>
+    <header>
+      <div class="wrap nav">
+        <a href="index.html" class="logo"><img src="images/brand/icon.svg" alt="" width="44" height="44"><span>${esc(SETTINGS.shopName)}</span></a>
+        <nav class="links" id="links">
+          ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
+        </nav>
+        <div class="nav-right">
+          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒 <span class="lbl">Cart</span> <em id="count">0</em></button>
+          <button class="menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">☰</button>
+        </div>
+      </div>
+    </header>`);
+
+  const social = [["Instagram", SETTINGS.instagram], ["Facebook", SETTINGS.facebook]].filter(s => s[1]);
+  document.body.insertAdjacentHTML("beforeend", `
+    <footer>
+      <div class="wrap fgrid">
+        <div>
+          <a href="index.html" class="logo"><img src="images/brand/icon.svg" alt="" width="44" height="44"><span>${esc(SETTINGS.shopName)}</span></a>
+          <p>${esc(SETTINGS.tagline)}. Bulk return gifts for weddings, poojas, baby showers, birthdays and every function.</p>
+        </div>
+        <div><h4>Shop by occasion</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
+        <div><h4>Help</h4><a href="about.html">About us</a><a href="contact.html">Contact</a><a href="about.html#faq">Questions</a><a href="${waLink("Hello! I have a question.")}" target="_blank" rel="noopener">WhatsApp us</a>
+          ${social.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
+        <div><h4>Visit us</h4><p>${SETTINGS.address.map(esc).join("<br>")}</p><p>${esc(SETTINGS.phone)}</p></div>
+      </div>
+      <div class="copy">© ${new Date().getFullYear()} ${esc(SETTINGS.shopName)}. All rights reserved.</div>
+    </footer>
+    <a class="float-wa" href="${waLink("Hello " + SETTINGS.shopName + "! I have a question about return gifts.")}" target="_blank" rel="noopener" title="Chat on WhatsApp" aria-label="Chat on WhatsApp">💬</a>
+    <div id="cartRoot">
+      <div class="overlay" onclick="toggleCart(false)"></div>
+      <aside class="drawer" aria-label="Your cart">
+        <div class="dhead"><h3>Your cart</h3><button class="x" onclick="toggleCart(false)" aria-label="Close">×</button></div>
+        <div class="items" id="items"></div>
+        <div class="dfoot">
+          <p class="note" id="cartNote"></p>
+          <div class="total"><span>Total</span><b id="total">₹0</b></div>
+          <button class="btn btn-main" id="checkout" onclick="checkout()">${LIVE ? "Checkout →" : "💬 Order on WhatsApp"}</button>
+        </div>
+      </aside>
+    </div>`);
+  renderCart();
+}
+
+// ---------- Product card ----------
+function productCard(p) {
+  const c = catBySlug(p.cat);
+  const from = p.tiers.length > 1 ? `<small>from</small> <b>${rupee(p.bestPrice)}</b><small>/piece</small>` : `<b>${rupee(p.price)}</b><small>/piece</small>`;
+  return `
+    <a class="card" href="product.html?id=${p.id}">
+      <div class="thumb" style="background-image:url('${esc(p.img)}')">
+        ${p.soldOut ? `<span class="badge sold">Out of stock</span>` : p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ""}
+        ${p.custom ? `<span class="pers">✎ Add your name</span>` : ""}
+      </div>
+      <div class="info">
+        <span class="type">${c ? esc(c.name) : ""}</span>
+        <h3>${esc(p.name)}</h3>
+        <div class="price">${from}</div>
+        <span class="moq">Min. order ${p.moq} pieces</span>
+      </div>
+    </a>`;
+}
+
+// ---------- Cart (kept in the browser, shared across pages) ----------
+// A list of lines: {id, variant, custom, qty}. Same product + colour + printed text = one line.
+let cart = [];
+function loadCart() {
+  try { cart = JSON.parse(localStorage.getItem("rg_cart") || "[]"); } catch (e) { cart = []; }
+  if (!Array.isArray(cart)) cart = [];
+  cart = cart.filter(l => {
+    const p = productById(l.id);
+    if (!p || p.soldOut || !(l.qty > 0)) return false;
+    if (p.variants && !p.variants.includes(l.variant)) return false;
+    if (!p.variants) l.variant = NO_VARIANT;
+    if (!p.custom) l.custom = "";
+    l.qty = Math.min(Math.floor(l.qty), stockOf(p, l.variant));
+    return l.qty > 0;
+  });
+  saveCart(false);
+}
+function saveCart(render = true) {
+  try { localStorage.setItem("rg_cart", JSON.stringify(cart)); } catch (e) { /* private mode */ }
+  if (render) renderCart();
+}
+const sameLine = (a, b) => a.id == b.id && a.variant === b.variant && (a.custom || "") === (b.custom || "");
+// pieces of this product (and colour) already in the cart
+function inCart(id, variant) {
+  return cart.filter(l => l.id == id && (variant === undefined || l.variant === variant)).reduce((s, l) => s + l.qty, 0);
+}
+// Adds up to what's in stock. Returns how many were added.
+function addToCart(id, variant, qty, custom) {
+  const p = productById(id);
+  variant = variant || NO_VARIANT;
+  const room = Math.max(0, stockOf(p, variant) - inCart(id, variant));
+  const add = Math.min(qty, room);
+  if (add <= 0) return 0;
+  const line = { id: p.id, variant, custom: (custom || "").trim(), qty: add };
+  const have = cart.find(l => sameLine(l, line));
+  if (have) have.qty += add; else cart.push(line);
+  saveCart();
+  return add;
+}
+function setLineQty(i, value) {
+  const l = cart[i]; if (!l) return;
+  const p = productById(l.id);
+  let n = Math.floor(Number(value));
+  if (!(n > 0)) { removeLine(i); return; }
+  const room = stockOf(p, l.variant) - (inCart(l.id, l.variant) - l.qty);
+  if (n > room) { n = room; toast(`Only ${room} pieces available`); }
+  l.qty = n; saveCart();
+}
+function removeLine(i) { cart.splice(i, 1); saveCart(); }
+
+// Works out prices for the whole cart, with the bulk price per product and any problems.
+function cartSummary() {
+  const totals = {};
+  cart.forEach(l => totals[l.id] = (totals[l.id] || 0) + l.qty);
+  let subtotal = 0, count = 0, problems = [];
+  const lines = cart.map((l, i) => {
+    const p = productById(l.id);
+    const total = totals[l.id];
+    const price = unitPrice(p, total);
+    count += l.qty;
+    if (price) subtotal += price * l.qty;
+    return { ...l, i, p, price, productTotal: total };
+  });
+  Object.entries(totals).forEach(([id, n]) => {
+    const p = productById(id);
+    if (n < p.moq) problems.push({ id: p.id, text: `${p.name}: minimum ${p.moq} pieces (you have ${n}).` });
+  });
+  const min = SETTINGS.minOrderValue || 0;
+  if (!problems.length && subtotal && subtotal < min)
+    problems.push({ text: `Minimum order value is ${rupee(min)}. Please add ${rupee(min - subtotal)} more.` });
+  const shipping = !subtotal || subtotal >= (SETTINGS.freeShippingAbove || 0) ? 0 : (SETTINGS.shippingFee || 0);
+  return { lines, subtotal, shipping, total: subtotal + shipping, count, problems, hasCustom: lines.some(l => l.custom) };
+}
+function variantLabel(v) { return v && v !== NO_VARIANT ? v : ""; }
+
+function renderCart() {
+  const items = document.getElementById("items");
+  if (!items) return;
+  const s = cartSummary();
+  items.innerHTML = s.lines.length ? s.lines.map(l => {
+    const lowMoq = l.productTotal < l.p.moq;
+    return `
+    <div class="item">
+      <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${esc(l.p.img)}')" aria-label="${esc(l.p.name)}"></a>
+      <div>
+        <div class="t">${esc(l.p.name)}
+          ${variantLabel(l.variant) ? `<small>${esc(l.variant)}</small>` : ""}
+          ${l.custom ? `<small class="print">✎ Print: "${esc(l.custom)}"</small>` : ""}
+          <small>${l.price ? `${rupee(l.price)} per piece` : `${rupee(l.p.price)} per piece`}</small></div>
+        <div class="row"><input type="number" min="1" max="${MAX_QTY}" value="${l.qty}" aria-label="Quantity" onchange="setLineQty(${l.i}, this.value)">
+          <b>${l.price ? rupee(l.price * l.qty) : "–"}</b><button class="rm" onclick="removeLine(${l.i})">Remove</button></div>
+      </div>
+      ${lowMoq ? `<p class="warn">Add ${l.p.moq - l.productTotal} more ${esc(l.p.name)} to reach the minimum of ${l.p.moq}.</p>` : ""}
+    </div>`;
+  }).join("") : `<p class="empty">Your cart is empty.<br><a href="shop.html">Browse return gifts →</a></p>`;
+  document.getElementById("total").textContent = rupee(s.total);
+  document.getElementById("count").textContent = s.count;
+  const note = document.getElementById("cartNote");
+  const minProblem = s.problems.find(p => !p.id);
+  const left = (SETTINGS.freeShippingAbove || 0) - s.subtotal;
+  note.className = "note" + (minProblem ? " warn" : "");
+  note.textContent = !s.lines.length ? "" : minProblem ? minProblem.text :
+    s.shipping ? `Includes ${rupee(s.shipping)} delivery. Add ${rupee(left)} more for free delivery.` : "🎉 Free delivery!";
+  document.getElementById("checkout").disabled = !s.lines.length || s.problems.length > 0;
+}
+function toggleCart(open) { document.getElementById("cartRoot").classList.toggle("open", open); }
+
+function orderText(s) {
+  let msg = `Hello ${SETTINGS.shopName}! I would like to order these return gifts:\n\n`;
+  s.lines.forEach(l => {
+    msg += `• ${l.p.name}${variantLabel(l.variant) ? ` (${l.variant})` : ""}${l.custom ? ` – print: "${l.custom}"` : ""} × ${l.qty}` +
+           (l.price ? ` @ ${rupee(l.price)} = ${rupee(l.price * l.qty)}` : "") + "\n";
+  });
+  return msg + `\nTotal: ${rupee(s.total)}${s.shipping ? ` (incl. ${rupee(s.shipping)} delivery)` : ""}\n\nPlease confirm availability.`;
+}
+function checkout() {
+  if (LIVE) location.href = "checkout.html";
+  else window.open(waLink(orderText(cartSummary())), "_blank");
+}
+
+function toast(text) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = text; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200);
+}

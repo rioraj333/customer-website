@@ -1,0 +1,12 @@
+#!/bin/sh
+# Daily backup of orders, products and photos. Keeps 14 days in /var/backups/returngifts.
+set -e
+DEST=/var/backups/returngifts
+DB=/var/lib/returngifts/data/shop.db
+mkdir -p "$DEST"
+chmod 700 "$DEST"
+[ -f "$DB" ] || exit 0
+STAMP=$(date +%F-%H%M)
+sqlite3 "$DB" ".backup '$DEST/shop-$STAMP.db'"
+tar -czf "$DEST/photos-$STAMP.tar.gz" -C /var/lib/returngifts uploads
+find "$DEST" -type f -mtime +14 -delete

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact Us</title>
+<meta name="description" content="Contact us for bulk return gifts: call, WhatsApp or visit our shop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
+<link rel="icon" type="image/png" href="images/brand/icon-64.png">
+<link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
+</head>
+<body>
+<div class="banner"><h1>Contact us</h1><p>Tell us about your function. We'll help you pick the right gifts.</p></div>
+<section>
+  <div class="wrap">
+    <div class="cgrid">
+      <div class="cbox"><div class="ic">📍</div><h3>Shop address</h3><p id="addr"></p></div>
+      <div class="cbox"><div class="ic">📞</div><h3>Call / WhatsApp</h3><p id="ph"></p></div>
+      <div class="cbox"><div class="ic">🕘</div><h3>Shop hours</h3><p id="hrs"></p></div>
+    </div>
+    <div class="contact-split">
+      <form class="form" id="form">
+        <h3>Ask for gift ideas</h3>
+        <p class="small" style="margin:0">Your message opens in WhatsApp, ready to send.</p>
+        <label>Your name<input id="name" required maxlength="80"></label>
+        <div class="row2">
+          <label>Function<input id="fn" placeholder="e.g. Housewarming" maxlength="60"></label>
+          <label>Number of guests<input id="guests" inputmode="numeric" placeholder="e.g. 150" maxlength="10"></label>
+        </div>
+        <label>Budget per gift<input id="budget" placeholder="e.g. ₹50 – ₹80" maxlength="40"></label>
+        <label>Message<textarea id="msg" rows="3" placeholder="Anything else? Date, colours, names to print…"></textarea></label>
+        <button class="btn btn-wa" type="submit">💬 Send on WhatsApp</button>
+      </form>
+      <div class="map" id="map"></div>
+    </div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+loadShop().then(() => {
+  renderChrome("contact");
+  document.title = "Contact us | " + SETTINGS.shopName;
+  document.getElementById("addr").innerHTML = SETTINGS.address.map(esc).join("<br>");
+  document.getElementById("ph").innerHTML = `${esc(SETTINGS.phone)}<br>${esc(SETTINGS.email)}`;
+  document.getElementById("hrs").innerHTML = SETTINGS.hours.map(esc).join("<br>");
+  document.getElementById("map").innerHTML = SETTINGS.mapQuery
+    ? `<iframe loading="lazy" title="Shop location" src="https://www.google.com/maps?q=${encodeURIComponent(SETTINGS.mapQuery)}&output=embed"></iframe>`
+    : `<div>🗺️<br><b>Map</b><br>The shop's Google map appears here once the address is added.</div>`;
+  document.getElementById("form").onsubmit = e => {
+    e.preventDefault();
+    const v = id => document.getElementById(id).value.trim();
+    const lines = [`Hello ${SETTINGS.shopName}! I need return gifts.`, "", `Name: ${v("name")}`];
+    if (v("fn")) lines.push(`Function: ${v("fn")}`);
+    if (v("guests")) lines.push(`Guests: ${v("guests")}`);
+    if (v("budget")) lines.push(`Budget per gift: ${v("budget")}`);
+    if (v("msg")) lines.push("", v("msg"));
+    window.open(waLink(lines.join("\n")), "_blank");
+  };
+});
+</script>
+</body>
+</html>

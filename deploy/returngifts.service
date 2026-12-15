@@ -1,0 +1,22 @@
+[Unit]
+Description=Return gift shop shop server (orders, products, admin)
+After=network.target
+
+[Service]
+User=returngifts
+Group=returngifts
+WorkingDirectory=/opt/returngifts/app
+EnvironmentFile=/etc/returngifts.env
+ExecStart=/opt/returngifts/venv/bin/gunicorn --preload --workers 2 --bind 127.0.0.1:8002 --access-logfile - --error-logfile - app:app
+Restart=always
+RestartSec=3
+UMask=0022
+# hardening: the app can only write its own data folder
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/returngifts
+
+[Install]
+WantedBy=multi-user.target

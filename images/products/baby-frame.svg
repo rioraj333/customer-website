@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<defs><pattern id="d" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="2.2" fill="#c3e2df"/></pattern>
+<radialGradient id="glow" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect width="600" height="600" fill="#e3f2f1"/><rect width="600" height="600" fill="url(#d)"/><rect width="600" height="600" fill="url(#glow)"/>
+<ellipse cx="300" cy="505" rx="190" ry="22" fill="#000" opacity=".08"/>
+
+<rect x="155" y="130" width="290" height="360" rx="14" fill="#fff" stroke="#e0b07a" stroke-width="22"/>
+<rect x="190" y="165" width="220" height="230" fill="#e1f5fe"/>
+<circle cx="300" cy="255" r="45" fill="#ffe0b2"/><path d="M230 395 C240 320 360 320 370 395 Z" fill="#90caf9"/>
+<circle cx="285" cy="250" r="5" fill="#3b2a1f"/><circle cx="315" cy="250" r="5" fill="#3b2a1f"/><path d="M288 272 Q300 282 312 272" stroke="#3b2a1f" stroke-width="3" fill="none"/>
+<g transform="translate(175 150) rotate(-20)"><ellipse cx="0" cy="0" rx="11" ry="17" fill="#f48fb1"/><circle cx='-9.0' cy='-18' r='3.2' fill='#f48fb1'/><circle cx='-4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='0.0' cy='-22' r='3.2' fill='#f48fb1'/><circle cx='4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='9.0' cy='-18' r='3.2' fill='#f48fb1'/></g><g transform="translate(425 150) rotate(20)"><ellipse cx="0" cy="0" rx="11" ry="17" fill="#f48fb1"/><circle cx='-9.0' cy='-18' r='3.2' fill='#f48fb1'/><circle cx='-4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='0.0' cy='-22' r='3.2' fill='#f48fb1'/><circle cx='4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='9.0' cy='-18' r='3.2' fill='#f48fb1'/></g><g transform="translate(178 470) rotate(200)"><ellipse cx="0" cy="0" rx="11" ry="17" fill="#f48fb1"/><circle cx='-9.0' cy='-18' r='3.2' fill='#f48fb1'/><circle cx='-4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='0.0' cy='-22' r='3.2' fill='#f48fb1'/><circle cx='4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='9.0' cy='-18' r='3.2' fill='#f48fb1'/></g><g transform="translate(422 470) rotate(160)"><ellipse cx="0" cy="0" rx="11" ry="17" fill="#f48fb1"/><circle cx='-9.0' cy='-18' r='3.2' fill='#f48fb1'/><circle cx='-4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='0.0' cy='-22' r='3.2' fill='#f48fb1'/><circle cx='4.5' cy='-20' r='3.2' fill='#f48fb1'/><circle cx='9.0' cy='-18' r='3.2' fill='#f48fb1'/></g>
+<text x="300" y="440" text-anchor="middle" font-family="Georgia,serif" font-size="30" fill="#0f5c5a" font-style="italic">Baby Aarav</text>
+</svg>

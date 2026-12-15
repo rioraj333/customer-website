@@ -1,0 +1,59 @@
+# Return gift shop website
+
+Website, online shop and admin panel for a shop that sells **return gifts in bulk** (weddings, poojas, housewarmings, baby showers, birthdays, festivals).
+
+> **Sample data.** The shop name "Return Gift Studio", the colours, the products, prices and pictures are placeholders.
+> See `CLIENT-DETAILS.md` for what to collect from the client and where each thing goes.
+
+This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. They share no files.
+
+## Parts
+| Folder | What it is |
+|---|---|
+| `index.html`, `shop.html`, `product.html`, `checkout.html`, `about.html`, `contact.html`, `404.html`, `css/`, `js/`, `images/` | the customer website |
+| `admin/` | the owner's admin panel (`/admin/`): orders, products, bulk prices, photos, stock, settings |
+| `server/` | the shop server (Python, Flask + SQLite): saves orders, checks prices and stock |
+| `deploy/` | hosting kit for a VPS (Nginx, gunicorn, systemd, daily backups). See `deploy/DEPLOY.md` |
+| `ADMIN-GUIDE.md` | how the shop owner uses the admin |
+
+## How it works
+- **Bulk prices.** Each product has price levels, e.g. 25+ pieces ₹85, 50+ ₹78, 100+ ₹70. The first level is the **minimum order**.
+  The price per piece depends on the total pieces of that product in the order (all colours together).
+- **Custom name / message.** The owner switches it on per product. The customer types the text; it is saved on the order line,
+  and the order is marked "✎ Print" in the admin.
+- **Function date and occasion** are asked at checkout. The admin dashboard lists functions in the next 14 days.
+- **Minimum order value** (default ₹1,000), delivery charge and free-delivery limit are set in the admin.
+- **Checkout** saves the order (`/api/orders`). Prices, minimums and stock are always checked on the server.
+  Order numbers look like `RG-1001`. The customer then sends the order on WhatsApp with one tap.
+- **Payment:** Cash on delivery or UPI. With a UPI ID set in the admin, the customer sees a UPI QR code (and an "open UPI app" button)
+  with the amount filled in. The owner marks orders as paid in the admin.
+  An online gateway (Razorpay / PhonePe PG) can be added later: see the notes at the top of `server/payments.py`.
+- **Without the shop server** (opening the files directly, or static hosting) the site still works from `js/data.js`,
+  and orders go only by WhatsApp message.
+
+## Run it on your computer
+```bash
+cd server
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python admin_cli.py create-admin owner
+GIFT_DEV=1 .venv/bin/python app.py
+```
+Open http://localhost:8002/ (shop) and http://localhost:8002/admin/.
+Data is kept in `server/data/` (not in git). The first start fills it from `server/seed.json` (10 sample products).
+
+After changing `server/seed.json` or the default settings in `server/db.py`, rebuild the built-in copy: `.venv/bin/python make_data_js.py`.
+
+## Tests
+```bash
+cd server && .venv/bin/pip install pytest && .venv/bin/python -m pytest -q
+```
+
+## Hosting
+Same steps as Sai Boutique: `deploy/DEPLOY.md`. Names used on the server: service `returngifts`, data in `/var/lib/returngifts`,
+command `sudo returngifts-admin`, local port 8002.
+If this shop goes on the **same VPS** as Sai Boutique, set a real `server_name` in both Nginx files and remove `default_server`
+from one of them, otherwise Nginx won't know which site to show.
+
+## Pictures
+The pictures in `images/products/` are simple drawings, for the preview only. Upload real product photos in the admin;
+they are cropped to a square (1200×1200).

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checkout</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
+<link rel="icon" type="image/png" href="images/brand/icon-64.png">
+<link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
+</head>
+<body>
+<div class="banner"><h1>Checkout</h1><p>Almost done! We'll confirm your order on WhatsApp.</p></div>
+<section style="padding-top:40px">
+  <div class="wrap" id="main"></div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const OCCASIONS = ["Wedding", "Engagement", "Baby shower / Seemantham", "Naming ceremony", "Birthday", "Pooja", "Housewarming",
+                   "Varalakshmi / Navratri", "Corporate / Office", "Other"];
+const isoDay = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+loadShop().then(() => {
+  renderChrome("shop");
+  document.title = "Checkout | " + SETTINGS.shopName;
+  const main = document.getElementById("main");
+
+  let done = null;
+  try { done = JSON.parse(sessionStorage.getItem("rg_last_order") || "null"); } catch (e) {}
+  if (done && param("placed")) return showDone(done);
+
+  if (!LIVE) {
+    main.innerHTML = `<div class="notice"><h3>Order on WhatsApp</h3><p>Online checkout isn't available here. Send your cart to us on WhatsApp and we'll confirm it.</p>
+      <button class="btn btn-wa" onclick="checkout()">💬 Order on WhatsApp</button></div>`;
+    return;
+  }
+  if (!cart.length) {
+    main.innerHTML = `<p class="empty">Your cart is empty.<br><a href="shop.html">Browse return gifts →</a></p>`;
+    return;
+  }
+
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("rg_customer") || "{}"); } catch (e) {}
+  const v = k => esc(saved[k] || "");
+  const payOpts = Object.entries(PAY_OPTIONS).map(([k, label], i) => `
+    <label class="pay-opt"><input type="radio" name="pay" value="${esc(k)}" ${i ? "" : "checked"}><span><b>${esc(label)}</b>
+      <small>${k === "COD" ? "Pay when your gifts are delivered" : k === "UPI" ? (SETTINGS.upiId ? "Pay now with a QR code or your UPI app" : "We'll send our UPI ID on WhatsApp") : ""}</small></span></label>`).join("");
+  main.innerHTML = `
+    <div class="co">
+      <form class="form" id="form" novalidate>
+        <h3>Your function</h3>
+        <div class="row2">
+          <label>Occasion<select id="occasion"><option value="">Choose (optional)</option>${OCCASIONS.map(o => `<option>${o}</option>`).join("")}</select></label>
+          <label>Function date <small>so we deliver in time</small><input id="eventDate" type="date" min="${isoDay(new Date())}"></label>
+        </div>
+        <p class="info-box" id="dateNote" style="display:none"></p>
+        <h3 style="margin-top:6px">Delivery details</h3>
+        <div class="row2">
+          <label>Full name<input id="name" autocomplete="name" value="${v("name")}" required maxlength="80"></label>
+          <label>Phone (WhatsApp)<input id="phone" type="tel" autocomplete="tel" inputmode="tel" value="${v("phone")}" placeholder="98765 43210" required maxlength="20"></label>
+        </div>
+        <label>Address<textarea id="address" autocomplete="street-address" required maxlength="300" rows="3" placeholder="House no., street, area, landmark">${v("address")}</textarea></label>
+        <div class="row2">
+          <label>City<input id="city" autocomplete="address-level2" value="${v("city")}" required maxlength="60"></label>
+          <label>PIN code<input id="pincode" inputmode="numeric" autocomplete="postal-code" value="${v("pincode")}" required maxlength="6" placeholder="600017"></label>
+        </div>
+        <label>Notes (optional)<textarea id="notes" maxlength="500" rows="3" placeholder="Packing, delivery time, print colour, anything else…"></textarea></label>
+        <h3 style="margin-top:6px">Payment</h3>
+        <div class="pay">${payOpts}</div>
+        <p class="form-err" id="err" role="alert"></p>
+      </form>
+      <aside class="co-sum">
+        <h3>Your order</h3>
+        <div id="lines"></div>
+        <div class="sum-row"><span>Gifts</span><span id="sub"></span></div>
+        <div class="sum-row"><span>Delivery</span><span id="shipAmt"></span></div>
+        <div class="sum-row total"><span>Total</span><b id="tot"></b></div>
+        <p class="form-err" id="cartErr"></p>
+        <button class="btn btn-main place" id="place" form="form" type="submit">Place order</button>
+        <p class="small">After you place the order, we'll contact you on WhatsApp or phone to confirm it${cartSummary().hasCustom ? " and send a sample of the printed name" : ""}.</p>
+      </aside>
+    </div>`;
+  if (saved.payPref) { const r = document.querySelector(`input[name=pay][value="${saved.payPref}"]`); if (r) r.checked = true; }
+
+  function summary() {
+    const s = cartSummary();
+    if (!s.lines.length) { location.href = "shop.html"; return s; }
+    document.getElementById("lines").innerHTML = s.lines.map(l => `
+      <div class="sum-line"><span class="sw" style="background-image:url('${esc(l.p.img)}')"></span>
+        <span>${esc(l.p.name)}<small>${variantLabel(l.variant) ? esc(l.variant) + " · " : ""}${l.qty} × ${l.price ? rupee(l.price) : "–"}</small>
+          ${l.custom ? `<small style="color:var(--red)">✎ "${esc(l.custom)}"</small>` : ""}</span>
+        <b>${l.price ? rupee(l.price * l.qty) : "–"}</b></div>`).join("");
+    document.getElementById("sub").textContent = rupee(s.subtotal);
+    document.getElementById("shipAmt").textContent = s.shipping ? rupee(s.shipping) : "Free";
+    document.getElementById("tot").textContent = rupee(s.total);
+    document.getElementById("cartErr").innerHTML = s.problems.length
+      ? s.problems.map(p => esc(p.text)).join("<br>") + `<br><a class="link" href="#" onclick="toggleCart(true);return false">Change your cart</a>` : "";
+    document.getElementById("place").disabled = s.problems.length > 0;
+    return s;
+  }
+  summary();
+  // the cart drawer can change quantities on this page too
+  const _render = renderCart;
+  renderCart = () => { _render(); summary(); };
+
+  // warn if printed gifts may not be ready in time
+  document.getElementById("eventDate").onchange = e => {
+    const note = document.getElementById("dateNote");
+    const days = e.target.value ? Math.round((new Date(e.target.value) - new Date(isoDay(new Date()))) / 864e5) : null;
+    const need = (cartSummary().hasCustom ? (SETTINGS.customDays || 0) : 0) + 3;
+    note.style.display = days !== null && days < need ? "block" : "none";
+    note.textContent = `Your function is in ${days} day${days === 1 ? "" : "s"}. That's a short time${cartSummary().hasCustom ? " for printed gifts" : ""}, so please message us on WhatsApp after ordering and we'll do our best.`;
+  };
+
+  const err = document.getElementById("err");
+  const val = id => document.getElementById(id).value.trim();
+  document.getElementById("form").onsubmit = async e => {
+    e.preventDefault();
+    err.textContent = "";
+    const cust = { name: val("name"), phone: val("phone"), address: val("address"), city: val("city"), pincode: val("pincode"),
+                   occasion: val("occasion"), eventDate: val("eventDate"), notes: val("notes"),
+                   payPref: document.querySelector("input[name=pay]:checked").value };
+    const problem =
+      cust.name.length < 2 ? "Please enter your name." :
+      !/^\+?\d{10,13}$/.test(cust.phone.replace(/[\s\-()]/g, "")) ? "Please enter a valid phone number." :
+      cust.address.length < 5 ? "Please enter your full address." :
+      cust.city.length < 2 ? "Please enter your city." :
+      !/^\d{6}$/.test(cust.pincode) ? "Please enter a 6-digit PIN code." : "";
+    if (problem) { err.textContent = problem; return; }
+
+    const btn = document.getElementById("place");
+    btn.disabled = true; btn.textContent = "Placing order…";
+    try {
+      const items = cart.map(l => ({ id: l.id, variant: l.variant === NO_VARIANT ? null : l.variant, custom: l.custom || "", qty: l.qty }));
+      const r = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" },
+                                             body: JSON.stringify({ customer: cust, items }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 409 && d.productId && d.available !== undefined) {
+        // stock changed since the page loaded: update what we know and let the customer fix the cart
+        const p = productById(d.productId);
+        if (p && p.stock) p.stock[d.variant || NO_VARIANT] = d.available;
+        if (d.available === 0) cart = cart.filter(l => !(l.id == d.productId && l.variant === (d.variant || NO_VARIANT)));
+        saveCart();
+        err.textContent = d.error + " Please check your cart and place the order again.";
+        return;
+      }
+      if (!r.ok) { err.textContent = d.error || "Something went wrong. Please try again, or order on WhatsApp."; return; }
+      const { notes, occasion, eventDate, ...remember } = cust;
+      try { localStorage.setItem("rg_customer", JSON.stringify(remember)); sessionStorage.setItem("rg_last_order", JSON.stringify(d)); } catch (x) {}
+      renderCart = _render;  // stop the summary from redirecting once the cart is empty
+      cart = []; saveCart();
+      history.replaceState(null, "", "checkout.html?placed=1");
+      showDone(d);
+      scrollTo(0, 0);
+    } catch (x) {
+      err.textContent = "We couldn't reach the shop. Please check your internet and try again.";
+    } finally {
+      const b = document.getElementById("place");
+      if (b) { b.disabled = false; b.textContent = "Place order"; }
+    }
+  };
+
+  function showDone(d) {
+    document.querySelector(".banner h1").textContent = "Thank you!";
+    document.querySelector(".banner p").textContent = "Your order is placed.";
+    const pay = d.payment || {};
+    main.innerHTML = `
+      <div class="done">
+        <div class="tick">✓</div>
+        <h2>Order ${esc(d.number)} placed</h2>
+        <p>Total <b>${rupee(d.total)}</b>${d.shipping ? ` (incl. ${rupee(d.shipping)} delivery)` : ""}</p>
+        ${pay.upiLink ? `
+          <div class="upi">
+            <h3>Pay ${rupee(d.total)} by UPI</h3>
+            <img src="${esc(pay.qr)}" alt="UPI QR code to pay ${rupee(d.total)}" width="220" height="220">
+            <p>Scan with GPay, PhonePe, Paytm or any UPI app.<br>UPI ID: <code>${esc(pay.upiId)}</code></p>
+            <a class="btn btn-main" href="${esc(pay.upiLink)}">Open my UPI app</a>
+            <p class="small">${esc(pay.text)}</p>
+          </div>` : `<p>${esc(pay.text || "")}</p>`}
+        ${d.hasCustom ? `<p class="info-box">We'll send you a sample of the printed name / message on WhatsApp before we print.</p>` : ""}
+        <p>We'll confirm your order on WhatsApp soon. To get it confirmed faster, send it to us now:</p>
+        <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(d.whatsappText)}">💬 Send order on WhatsApp</a>
+        <p><a href="shop.html" class="link">Continue shopping →</a></p>
+      </div>`;
+  }
+});
+</script>
+</body>
+</html>
