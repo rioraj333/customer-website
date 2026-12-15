@@ -50,7 +50,7 @@ function showLogin(msg) {
   $("#app").innerHTML = `
     <div class="login">
       <form class="card" id="loginForm">
-        <img src="../images/brand/logo-header.svg" alt="Sai Boutique">
+        <img src="../images/brand/logo-round.png" alt="Sai Boutique">
         <h1>Shop admin</h1>
         <label class="field"><span>Username</span><input id="lu" autocomplete="username" value="owner" required></label>
         <label class="field"><span>Password</span><input id="lp" type="password" autocomplete="current-password" required></label>
@@ -86,7 +86,7 @@ function shell(active, html) {
   $("#app").innerHTML = `
     <div class="shell">
       <aside class="side">
-        <a class="brand" href="#/"><img src="../images/brand/logo-header.svg" alt="Sai Boutique"><small>Shop admin</small></a>
+        <a class="brand" href="#/"><img src="../images/brand/logo-round.png" alt="Sai Boutique"><small>Shop admin</small></a>
         <nav class="nav">${NAV.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
         <div class="bottom">
           <a href="../" target="_blank" rel="noopener">↗ View website</a>
@@ -94,7 +94,7 @@ function shell(active, html) {
         </div>
       </aside>
       <div>
-        <div class="mtop"><img src="../images/brand/logo-header.svg" alt="Sai Boutique"><span class="btns"><a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
+        <div class="mtop"><img src="../images/brand/logo-round.png" alt="Sai Boutique"><span class="btns"><a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
         <main id="view">${html}</main>
       </div>
     </div>`;
@@ -317,7 +317,7 @@ async function viewSlip(id) {
     <div class="top no-print"><a class="back" href="#/orders/${o.id}">← Back to order</a><button class="btn" onclick="print()">🖨️ Print</button></div>
     <div class="slip">
       <header>
-        <img src="../images/brand/logo-header.svg" alt="${esc(s.shopName)}">
+        <img src="../images/brand/logo-round.png" alt="${esc(s.shopName)}">
         <div style="text-align:right"><b style="font-size:18px">${o.payment_status === "Paid" ? "INVOICE" : "BILL / PACKING SLIP"}</b>
           <div>Order <b>${esc(o.number)}</b></div><div>${day(o.created_at)}</div></div>
       </header>

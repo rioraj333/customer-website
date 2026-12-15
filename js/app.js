@@ -57,7 +57,7 @@ function renderChrome(active) {
     <div class="strip">${shipNote}Order easily on WhatsApp ✨</div>
     <header>
       <div class="wrap nav">
-        <a href="index.html" class="logo"><img src="images/brand/logo-header.svg" alt="${esc(SETTINGS.shopName)}" width="139" height="60"></a>
+        <a href="index.html" class="logo"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="58" height="58"></a>
         <nav class="links" id="links">
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
@@ -73,7 +73,7 @@ function renderChrome(active) {
     <footer>
       <div class="wrap fgrid">
         <div>
-          <a href="index.html" class="logo"><img src="images/brand/logo-header-light.svg" alt="${esc(SETTINGS.shopName)}" width="186" height="80"></a>
+          <a href="index.html" class="logo"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="80" height="80"></a>
           <p>Silk sarees, cotton sarees, chudithars, salwar suits and more, chosen with care for every occasion.</p>
         </div>
         <div><h4>Shop</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join("")}</div>

@@ -4,25 +4,25 @@
    "slug": "silk-sarees",
    "name": "Silk Sarees",
    "note": "Wedding & festive",
-   "img": "/images/kanchipuram-silk-red.svg"
+   "img": "/images/products/kanchipuram-silk-maroon.jpg"
   },
   {
    "slug": "cotton-sarees",
    "name": "Cotton Sarees",
    "note": "Everyday comfort",
-   "img": "/images/chettinad-cotton.svg"
+   "img": "/images/products/chettinad-cotton-checks.jpg"
   },
   {
    "slug": "chudithar",
    "name": "Chudithar",
    "note": "Ready to wear",
-   "img": "/images/anarkali-chudithar.svg"
+   "img": "/images/products/anarkali-maroon.jpg"
   },
   {
    "slug": "salwar-suits",
    "name": "Salwar Suits",
    "note": "Elegant sets",
-   "img": "/images/embroidered-salwar.svg"
+   "img": "/images/products/patiala-dusty-rose.jpg"
   },
   {
    "slug": "kurtis",
@@ -39,16 +39,16 @@
  ],
  "products": [
   {
-   "name": "Kanchipuram Pure Silk Saree",
+   "name": "Kanchipuram Pure Silk Saree, Maroon",
    "cat": "silk-sarees",
    "price": 8999,
    "mrp": 11500,
    "tag": "Bestseller",
    "featured": true,
-   "img": "/images/kanchipuram-silk-red.svg",
-   "colour": "Red with green border",
-   "fabric": "Pure mulberry silk with zari",
-   "desc": "A classic Kanchipuram silk in rich red with a contrast green border, gold zari temple motifs and a grand pallu. Perfect for weddings and festivals.",
+   "img": "/images/products/kanchipuram-silk-maroon.jpg",
+   "colour": "Maroon red with gold zari temple border",
+   "fabric": "Pure silk with zari",
+   "desc": "A classic Kanchipuram silk in deep maroon red, woven with a rich gold zari border of temple motifs and a grand pallu. Made for weddings and festivals.",
    "details": [
     "Saree length 5.5 m",
     "Blouse piece 0.8 m included",
@@ -56,15 +56,19 @@
    ]
   },
   {
-   "name": "Soft Silk Saree, Bottle Green",
+   "name": "Soft Silk Saree, Peacock Teal",
    "cat": "silk-sarees",
    "price": 3499,
    "mrp": 4200,
    "featured": true,
-   "img": "/images/soft-silk-green.svg",
-   "colour": "Bottle green with maroon border",
+   "img": "/images/products/soft-silk-teal.jpg",
+   "images": [
+    "/images/products/soft-silk-teal.jpg",
+    "/images/products/soft-silk-teal-set.jpg"
+   ],
+   "colour": "Peacock teal with gold zari border",
    "fabric": "Soft silk",
-   "desc": "Lightweight soft silk that drapes beautifully and is easy to carry all day. Zari butta all over with a contrast maroon border.",
+   "desc": "Lightweight soft silk in peacock teal with gold leaf butta all over, a wide floral zari border and a tasselled pallu. Easy to drape and carry all day.",
    "details": [
     "Saree length 5.5 m",
     "Blouse piece included",
@@ -72,32 +76,39 @@
    ]
   },
   {
-   "name": "Banarasi Butta Silk Saree",
-   "cat": "silk-sarees",
-   "price": 5999,
-   "mrp": 7400,
-   "tag": "New",
+   "name": "Mirror Work Patiala Suit, Mustard",
+   "cat": "salwar-suits",
+   "price": 2799,
+   "mrp": 3400,
+   "tag": "Festive",
    "featured": true,
-   "img": "/images/banarasi-silk-blue.svg",
-   "colour": "Royal blue",
-   "fabric": "Banarasi silk",
-   "desc": "Royal blue Banarasi silk with gold butta woven across the body and a rich maroon border.",
+   "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "img": "/images/products/mirror-work-patiala-mustard.jpg",
+   "colour": "Mustard yellow with magenta phulkari dupatta",
+   "fabric": "Cotton silk with mirror work",
+   "desc": "A festive mustard kurta covered in mirror and thread work, with a matching Patiala salwar and a bright magenta phulkari dupatta.",
    "details": [
-    "Saree length 5.5 m",
-    "Blouse piece included",
-    "Dry clean only"
+    "3-piece set: kurta, salwar, dupatta",
+    "Ready to wear",
+    "Dry clean recommended"
    ]
   },
   {
-   "name": "Chettinad Cotton Saree",
+   "name": "Chettinad Cotton Saree, Black Checks",
    "cat": "cotton-sarees",
    "price": 1299,
    "mrp": 1600,
    "featured": true,
-   "img": "/images/chettinad-cotton.svg",
-   "colour": "Cream with rust checks",
+   "img": "/images/products/chettinad-cotton-checks.jpg",
+   "colour": "Black with red checks and copper zari border",
    "fabric": "Pure cotton",
-   "desc": "Traditional Chettinad checks on a breathable cotton base. Comfortable for daily wear and office.",
+   "desc": "Traditional Chettinad checks in black and red on breathable cotton, finished with a copper zari border and a tasselled pallu. Comfortable for daily wear and office.",
    "details": [
     "Saree length 5.5 m",
     "Blouse piece included",
@@ -105,22 +116,23 @@
    ]
   },
   {
-   "name": "Printed Cotton Saree, Mustard",
+   "name": "Floral Linen Saree, Ivory",
    "cat": "cotton-sarees",
-   "price": 899,
-   "mrp": 1150,
-   "img": "/images/printed-cotton-mustard.svg",
-   "colour": "Mustard yellow",
-   "fabric": "Cotton",
-   "desc": "Cheerful mustard cotton saree with a floral print and a contrast purple border.",
+   "price": 1899,
+   "mrp": 2400,
+   "tag": "New",
+   "img": "/images/products/linen-saree-ivory.jpg",
+   "colour": "Ivory with pink peony print",
+   "fabric": "Linen cotton",
+   "desc": "Soft ivory linen saree with painted-style pink peonies and sage leaves. Light, airy and elegant for day functions.",
    "details": [
     "Saree length 5.5 m",
     "Blouse piece included",
-    "Machine wash gentle"
+    "Gentle hand wash"
    ]
   },
   {
-   "name": "Anarkali Chudithar Set",
+   "name": "Anarkali Chudithar Set, Maroon",
    "cat": "chudithar",
    "price": 1899,
    "mrp": 2400,
@@ -133,33 +145,40 @@
     "XL",
     "XXL"
    ],
-   "img": "/images/anarkali-chudithar.svg",
-   "colour": "Rose pink",
-   "fabric": "Rayon with cotton lining",
-   "desc": "Flowing Anarkali-style chudithar with floral print, gold neckline trim, matching bottom and dupatta.",
+   "img": "/images/products/anarkali-maroon.jpg",
+   "colour": "Maroon with gold piping",
+   "fabric": "Silk blend",
+   "desc": "Flared maroon Anarkali with gold piping on every panel, a matching churidar and a sheer net dupatta with a gold border.",
    "details": [
-    "3-piece set: top, bottom, dupatta",
+    "3-piece set: top, churidar, dupatta",
     "Ready to wear",
-    "Hand wash separately"
+    "Dry clean recommended"
    ]
   },
   {
-   "name": "Cotton Chudithar Material",
+   "name": "Floral Cotton Chudithar, Lavender",
    "cat": "chudithar",
-   "price": 999,
-   "mrp": 1300,
-   "img": "/images/cotton-chudithar.svg",
-   "colour": "Lime green",
+   "price": 1299,
+   "mrp": 1600,
+   "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "img": "/images/products/floral-chudithar-lavender.jpg",
+   "colour": "Lavender floral with white churidar",
    "fabric": "Cotton",
-   "desc": "Unstitched cotton chudithar material in fresh lime green with a contrast yellow dupatta. Get it stitched to your fit.",
+   "desc": "Fresh lavender floral chudithar with a pin-tuck yoke, a white churidar and a light checked dupatta.",
    "details": [
-    "Top 2.5 m, bottom 2.5 m, dupatta 2.25 m",
-    "Unstitched",
+    "3-piece set: top, churidar, dupatta",
+    "Ready to wear",
     "Machine wash gentle"
    ]
   },
   {
-   "name": "Embroidered Salwar Suit",
+   "name": "Embroidered Salwar Suit, Navy",
    "cat": "salwar-suits",
    "price": 2499,
    "mrp": 3100,
@@ -172,10 +191,14 @@
     "XL",
     "XXL"
    ],
-   "img": "/images/embroidered-salwar.svg",
-   "colour": "Teal",
+   "img": "/images/products/embroidered-suit-navy.jpg",
+   "images": [
+    "/images/products/embroidered-suit-navy.jpg",
+    "/images/products/embroidered-suit-navy-set.jpg"
+   ],
+   "colour": "Navy blue with ice-blue dupatta",
    "fabric": "Cotton silk",
-   "desc": "Teal salwar suit with gold butta embroidery, a cream salwar and a matching dupatta.",
+   "desc": "Navy suit with silver thread embroidery on the neckline and hem, a matching churidar and an ice-blue embroidered dupatta.",
    "details": [
     "3-piece set",
     "Ready to wear",
@@ -183,7 +206,7 @@
    ]
   },
   {
-   "name": "Patiala Salwar Set, Peach",
+   "name": "Patiala Salwar Set, Dusty Rose",
    "cat": "salwar-suits",
    "price": 1799,
    "mrp": 2200,
@@ -194,10 +217,14 @@
     "XL",
     "XXL"
    ],
-   "img": "/images/patiala-salwar-peach.svg",
-   "colour": "Peach",
+   "img": "/images/products/patiala-dusty-rose.jpg",
+   "images": [
+    "/images/products/patiala-dusty-rose.jpg",
+    "/images/products/patiala-dusty-rose-set.jpg"
+   ],
+   "colour": "Dusty rose",
    "fabric": "Cotton",
-   "desc": "Comfortable peach kurta with a coral Patiala salwar and a light dupatta.",
+   "desc": "Dusty rose kurta with floral embroidery, a full Patiala salwar with embroidered cuffs and a sheer matching dupatta.",
    "details": [
     "3-piece set",
     "Ready to wear",
@@ -252,17 +279,25 @@
    ]
   },
   {
-   "name": "Silk Cotton Saree, Maroon",
-   "cat": "silk-sarees",
-   "price": 2199,
-   "mrp": 2700,
-   "img": "/images/silk-cotton-maroon.svg",
-   "colour": "Maroon with orange border",
-   "fabric": "Silk cotton",
-   "desc": "The sheen of silk with the comfort of cotton. Deep maroon body with gold butta and an orange border.",
+   "name": "Chikankari Patiala Suit, Mint Green",
+   "cat": "salwar-suits",
+   "price": 2299,
+   "mrp": 2800,
+   "tag": "New",
+   "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "img": "/images/products/chikankari-patiala-mint.jpg",
+   "colour": "Mint green with ivory salwar",
+   "fabric": "Georgette with thread embroidery",
+   "desc": "Mint green kurta with fine ivory floral embroidery, an ivory Patiala salwar and a matching embroidered dupatta.",
    "details": [
-    "Saree length 5.5 m",
-    "Blouse piece included",
+    "3-piece set",
+    "Ready to wear",
     "Dry clean recommended"
    ]
   }

@@ -178,7 +178,8 @@ def load_seed(conn):
              p.get("colour", ""), p.get("fabric", ""), p.get("desc", ""), json.dumps(p.get("details", [])),
              1 if sizes else 0, t, t))
         pid = cur.lastrowid
-        conn.execute("INSERT INTO product_images (product_id, path, sort) VALUES (?,?,0)", (pid, p["img"]))
+        for j, img in enumerate(p.get("images") or [p["img"]]):
+            conn.execute("INSERT INTO product_images (product_id, path, sort) VALUES (?,?,?)", (pid, img, j))
         for j, s in enumerate(sizes or [NO_SIZE]):
             conn.execute("INSERT INTO stock (product_id, size, qty, sort) VALUES (?,?,5,?)", (pid, s, j))
             conn.execute("INSERT INTO stock_moves (product_id, size, change, reason, created_at) VALUES (?,?,5,?,?)",
