@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sujatha Collections | Sarees, Chudithars & Salwar Suits</title>
+<meta name="description" content="Sujatha Collections: silk sarees, cotton sarees, chudithars, salwar suits and more. Order easily on WhatsApp.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --maroon:#7a1f2b; --maroon-dark:#5a1520; --gold:#c9a24a; --gold-soft:#f3e6c4;
+    --cream:#fffaf2; --ink:#2b1d1a; --muted:#7a6a63; --line:#eadfcf;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Poppins',sans-serif;color:var(--ink);background:var(--cream);line-height:1.6}
+  h1,h2,h3{font-family:'Playfair Display',serif;font-weight:700}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+  /* Top strip + header */
+  .strip{background:var(--maroon-dark);color:var(--gold-soft);font-size:13px;text-align:center;padding:7px 10px}
+  header{position:sticky;top:0;z-index:50;background:rgba(255,250,242,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:70px}
+  .logo{display:flex;flex-direction:column;line-height:1}
+  .logo b{font-family:'Playfair Display',serif;font-size:26px;color:var(--maroon)}
+  .logo span{font-size:11px;letter-spacing:4px;color:var(--gold);text-transform:uppercase;margin-top:4px}
+  .links{display:flex;gap:28px;font-size:15px}
+  .links a:hover{color:var(--maroon)}
+  .cart-btn{background:var(--maroon);color:#fff;border:none;border-radius:30px;padding:9px 18px;font:500 14px 'Poppins';cursor:pointer;display:flex;gap:8px;align-items:center}
+  .cart-btn em{background:var(--gold);color:var(--maroon-dark);font-style:normal;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:12px;font-weight:600}
+  .menu-toggle{display:none;background:none;border:none;font-size:26px;cursor:pointer;color:var(--maroon)}
+
+  /* Hero */
+  .hero{position:relative;overflow:hidden;background:
+      radial-gradient(circle at 85% 20%, rgba(201,162,74,.35), transparent 40%),
+      linear-gradient(120deg,var(--maroon-dark),var(--maroon) 60%,#9b2c3a);color:#fff}
+  .hero::after{content:"";position:absolute;inset:0;opacity:.12;background-image:
+      radial-gradient(circle at 20px 20px,var(--gold) 2px,transparent 3px);background-size:40px 40px}
+  .hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-top:80px;padding-bottom:80px}
+  .eyebrow{color:var(--gold);letter-spacing:4px;text-transform:uppercase;font-size:13px}
+  .hero h1{font-size:54px;line-height:1.1;margin:14px 0 18px}
+  .hero p{color:#f5e9e9;max-width:480px;font-size:17px}
+  .btns{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+  .btn{display:inline-block;padding:13px 28px;border-radius:30px;font-weight:500;font-size:15px;transition:.2s;cursor:pointer;border:none;font-family:inherit}
+  .btn-gold{background:var(--gold);color:var(--maroon-dark)}
+  .btn-gold:hover{background:#ddb65a}
+  .btn-ghost{border:1px solid rgba(255,255,255,.6);color:#fff}
+  .btn-ghost:hover{background:rgba(255,255,255,.1)}
+  .hero-art{position:relative;height:400px}
+  .drape{position:absolute;border-radius:200px 200px 16px 16px;box-shadow:0 20px 50px rgba(0,0,0,.35);border:3px solid var(--gold)}
+  .drape.a{width:200px;height:340px;left:10%;top:30px;background:url(images/kanchipuram-silk-red.svg) center/cover,#f7efe3}
+  .drape.b{width:200px;height:340px;right:8%;top:0;background:url(images/anarkali-chudithar.svg) center/cover,#f7efe3}
+
+  /* Fabric patterns used as product art (replace with real photos) */
+  :root{
+    --p-silk:repeating-linear-gradient(45deg,#b0263a 0 14px,#c33246 14px 28px),#b0263a;
+    --p-cotton:repeating-linear-gradient(90deg,#f1e3c3 0 10px,#e7d2a6 10px 12px),#f1e3c3;
+  }
+
+  /* Sections */
+  section{padding:80px 0}
+  .head{text-align:center;margin-bottom:46px}
+  .head h2{font-size:38px;color:var(--maroon)}
+  .head p{color:var(--muted);margin-top:8px}
+  .divider{width:70px;height:3px;background:var(--gold);margin:14px auto 0;border-radius:3px}
+
+  /* Categories */
+  .cats{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+  .cat{cursor:pointer;text-align:center}
+  .cat .ring{aspect-ratio:1;border-radius:50%;border:3px solid var(--gold);padding:5px;transition:.25s}
+  .cat .ring div{width:100%;height:100%;border-radius:50%}
+  .cat:hover .ring{transform:translateY(-5px);box-shadow:0 10px 25px rgba(122,31,43,.2)}
+  .cat h3{font-size:17px;margin-top:12px}
+  .cat small{color:var(--muted)}
+
+  /* Products */
+  .filters{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:36px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:30px;padding:8px 18px;cursor:pointer;font:400 14px 'Poppins';color:var(--ink)}
+  .chip.on{background:var(--maroon);color:#fff;border-color:var(--maroon)}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+  .card{background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line);transition:.25s;display:flex;flex-direction:column}
+  .card:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(43,29,26,.12)}
+  .thumb{aspect-ratio:3/4;position:relative}
+  .thumb .tag{position:absolute;top:12px;left:12px;background:var(--gold);color:var(--maroon-dark);font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:1px}
+  .thumb .label{position:absolute;bottom:0;left:0;right:0;padding:30px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.45));color:#fff;font-size:12px}
+  .info{padding:16px;display:flex;flex-direction:column;gap:4px;flex:1}
+  .info .type{font-size:12px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;font-weight:500}
+  .info h3{font-size:17px;font-family:'Poppins';font-weight:500}
+  .price{margin-top:auto;padding-top:8px;display:flex;align-items:baseline;gap:8px}
+  .price b{color:var(--maroon);font-size:18px}
+  .price s{color:var(--muted);font-size:13px}
+  .add{margin-top:12px;width:100%;background:none;border:1px solid var(--maroon);color:var(--maroon);padding:9px;border-radius:8px;cursor:pointer;font:500 14px 'Poppins';transition:.2s}
+  .add:hover,.add.done{background:var(--maroon);color:#fff}
+
+  /* Why us */
+  .why{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .feats{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;text-align:center}
+  .feat .ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:var(--gold-soft);display:grid;place-items:center;font-size:28px}
+  .feat h3{font-size:18px;margin-bottom:6px}
+  .feat p{color:var(--muted);font-size:14px}
+
+  /* About */
+  .about .wrap{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+  .about-art{height:380px;border-radius:16px;background:url(images/festive-lehenga.svg) center/cover,#f7efe3;border:6px solid #fff;box-shadow:0 0 0 2px var(--gold),0 20px 40px rgba(0,0,0,.15)}
+  .about h2{font-size:38px;color:var(--maroon);margin-bottom:16px}
+  .about p{color:var(--muted);margin-bottom:14px}
+
+  /* Contact */
+  .contact{background:linear-gradient(120deg,var(--maroon-dark),var(--maroon));color:#fff}
+  .contact .head h2{color:#fff}
+  .contact .head p{color:#f0dede}
+  .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+  .cbox{background:rgba(255,255,255,.08);border:1px solid rgba(201,162,74,.4);border-radius:14px;padding:28px;text-align:center}
+  .cbox .ic{font-size:30px}
+  .cbox h3{margin:8px 0;color:var(--gold)}
+  .cbox p{color:#f5e9e9;font-size:15px}
+  footer{background:#2b1012;color:#cdb9b9;text-align:center;padding:22px;font-size:13px}
+
+  /* Cart drawer */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:.25s;z-index:90}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(400px,100%);background:#fff;z-index:100;transform:translateX(100%);transition:.3s;display:flex;flex-direction:column}
+  .open .overlay{opacity:1;pointer-events:auto}
+  .open .drawer{transform:none}
+  .dhead{padding:20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .dhead h3{color:var(--maroon)}
+  .x{background:none;border:none;font-size:26px;cursor:pointer;color:var(--muted)}
+  .items{flex:1;overflow:auto;padding:10px 20px}
+  .item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+  .item .sw{width:54px;height:70px;border-radius:6px;flex-shrink:0}
+  .item .t{flex:1;font-size:14px}
+  .item .t b{display:block;color:var(--maroon)}
+  .qty{display:flex;align-items:center;gap:8px}
+  .qty button{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer}
+  .empty{color:var(--muted);text-align:center;padding:40px 0}
+  .dfoot{padding:20px;border-top:1px solid var(--line)}
+  .total{display:flex;justify-content:space-between;font-size:18px;margin-bottom:14px}
+  .total b{color:var(--maroon)}
+  .wa{width:100%;background:#25d366;color:#fff;border:none;border-radius:10px;padding:14px;font:600 15px 'Poppins';cursor:pointer}
+  .wa:disabled{opacity:.5;cursor:not-allowed}
+  .float-wa{position:fixed;bottom:22px;right:22px;width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.25);z-index:40;color:#fff;font-size:28px}
+
+  /* Responsive */
+  @media (max-width:960px){
+    .hero .wrap,.about .wrap{grid-template-columns:1fr}
+    .hero-art{height:300px}
+    .hero h1{font-size:40px}
+    .cats{grid-template-columns:repeat(3,1fr)}
+    .grid,.feats{grid-template-columns:repeat(2,1fr)}
+    .cgrid{grid-template-columns:1fr}
+    .links{display:none;position:absolute;top:70px;left:0;right:0;background:var(--cream);flex-direction:column;padding:20px;gap:14px;border-bottom:1px solid var(--line)}
+    .links.show{display:flex}
+    .menu-toggle{display:block}
+  }
+  @media (max-width:520px){
+    .grid{gap:14px}
+    .info h3{font-size:15px}
+    .hero h1{font-size:34px}
+    .drape{width:150px!important;height:260px!important}
+  }
+</style>
+</head>
+<body>
+
+<div class="strip">✨ Free shipping on orders above ₹1,999 &nbsp;|&nbsp; Order easily on WhatsApp ✨</div>
+
+<header>
+  <div class="wrap nav">
+    <a href="#" class="logo"><b>Sujatha</b><span>Collections</span></a>
+    <nav class="links" id="links">
+      <a href="#home">Home</a>
+      <a href="#categories">Categories</a>
+      <a href="#shop">Shop</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="cart-btn" onclick="toggleCart(true)">🛍️ Bag <em id="count">0</em></button>
+      <button class="menu-toggle" onclick="document.getElementById('links').classList.toggle('show')">☰</button>
+    </div>
+  </div>
+</header>
+
+<section class="hero" id="home" style="padding:0">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Tradition · Elegance · Grace</div>
+      <h1>Drape yourself in timeless beauty</h1>
+      <p>Silk sarees, everyday cotton sarees, chudithars and salwar suits, chosen with care for every occasion: weddings, festivals and every day.</p>
+      <div class="btns">
+        <a href="#shop" class="btn btn-gold">Shop the collection</a>
+        <a href="#contact" class="btn btn-ghost">Visit our store</a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <div class="drape a"></div>
+      <div class="drape b"></div>
+    </div>
+  </div>
+</section>
+
+<section id="categories">
+  <div class="wrap">
+    <div class="head"><h2>Shop by category</h2><p>Find the right outfit for every moment</p><div class="divider"></div></div>
+    <div class="cats" id="cats"></div>
+  </div>
+</section>
+
+<section id="shop" style="padding-top:0">
+  <div class="wrap">
+    <div class="head"><h2>Our collection</h2><p>New arrivals, picked by hand</p><div class="divider"></div></div>
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section class="why">
+  <div class="wrap feats">
+    <div class="feat"><div class="ic">🧵</div><h3>Quality fabrics</h3><p>Pure silks and breathable cottons, checked piece by piece.</p></div>
+    <div class="feat"><div class="ic">💰</div><h3>Fair prices</h3><p>Fair, honest prices for every budget.</p></div>
+    <div class="feat"><div class="ic">🚚</div><h3>Fast delivery</h3><p>Shipped across India, carefully packed.</p></div>
+    <div class="feat"><div class="ic">💬</div><h3>WhatsApp support</h3><p>Ask for more photos, colours or sizes any time.</p></div>
+  </div>
+</section>
+
+<section class="about" id="about">
+  <div class="wrap">
+    <div class="about-art"></div>
+    <div>
+      <div class="eyebrow">Our story</div>
+      <h2>Welcome to Sujatha Collections</h2>
+      <p>[Add the store's story here: when it started, who runs it, and what makes it special. For example: "Started in 20XX, Sujatha Collections brings handpicked sarees and ethnic wear straight from weavers to your wardrobe."]</p>
+      <p>From grand Kanchipuram silks for weddings to soft cottons for daily wear and ready-to-wear chudithars, every piece is chosen to make you feel beautiful.</p>
+      <a href="#contact" class="btn btn-gold" style="margin-top:10px">Get in touch</a>
+    </div>
+  </div>
+</section>
+
+<section class="contact" id="contact">
+  <div class="wrap">
+    <div class="head"><h2>Visit or contact us</h2><p>We would love to help you find your perfect outfit</p><div class="divider"></div></div>
+    <div class="cgrid">
+      <div class="cbox"><div class="ic">📍</div><h3>Store address</h3><p>[Shop number, street]<br>[Area, city, PIN code]</p></div>
+      <div class="cbox"><div class="ic">📞</div><h3>Call / WhatsApp</h3><p>+91 [phone number]<br>[email address]</p></div>
+      <div class="cbox"><div class="ic">🕘</div><h3>Store hours</h3><p>Mon–Sat: 10:00 AM – 9:00 PM<br>Sunday: 11:00 AM – 7:00 PM</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>© <span id="yr"></span> Sujatha Collections. All rights reserved.</footer>
+
+<a class="float-wa" id="floatWa" target="_blank" title="Chat on WhatsApp">💬</a>
+
+<div id="cartRoot">
+  <div class="overlay" onclick="toggleCart(false)"></div>
+  <aside class="drawer">
+    <div class="dhead"><h3>Your bag</h3><button class="x" onclick="toggleCart(false)">×</button></div>
+    <div class="items" id="items"></div>
+    <div class="dfoot">
+      <div class="total"><span>Total</span><b id="total">₹0</b></div>
+      <button class="wa" id="checkout" onclick="checkout()">Order on WhatsApp</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+  // ===== Shop settings: change these for the client =====
+  const WHATSAPP_NUMBER = "919999999999"; // country code + number, digits only
+
+  // Fabric-style swatches stand in for product photos.
+  // To use real photos, set `img: "images/xyz.jpg"` on a product.
+  const P = {
+    redSilk:  "repeating-linear-gradient(45deg,#b0263a 0 14px,#c33246 14px 28px)",
+    greenSilk:"repeating-linear-gradient(135deg,#1f6b4a 0 12px,#257a55 12px 24px),#1f6b4a",
+    blueSilk: "radial-gradient(circle at 50% 50%,#d6b35a 2px,transparent 3px) 0 0/22px 22px,#22407a",
+    pinkCot:  "radial-gradient(circle at 50% 50%,#fff 2px,transparent 3px) 0 0/18px 18px,#e07a9a",
+    mustard:  "repeating-linear-gradient(90deg,#d9a52b 0 10px,#c8941f 10px 12px)",
+    teal:     "repeating-linear-gradient(0deg,#227c84 0 16px,#1c6a71 16px 18px)",
+    purple:   "radial-gradient(circle at 25% 25%,#e2c06a 3px,transparent 4px) 0 0/26px 26px,#5b2a74",
+    peach:    "repeating-linear-gradient(60deg,#f3b89a 0 12px,#eca784 12px 24px)",
+    cream:    "repeating-linear-gradient(90deg,#f1e3c3 0 10px,#e7d2a6 10px 12px)",
+    black:    "radial-gradient(circle at 50% 50%,#c9a24a 1.5px,transparent 2.5px) 0 0/16px 16px,#1f1a1c",
+    lime:     "repeating-linear-gradient(45deg,#9bbf3a 0 10px,#8aad2e 10px 20px)",
+    maroon:   "repeating-linear-gradient(135deg,#6d1a28 0 18px,#7f2232 18px 20px)",
+  };
+
+  const CATEGORIES = [
+    {name:"Silk Sarees", note:"Wedding & festive", bg:P.redSilk},
+    {name:"Cotton Sarees", note:"Everyday comfort", bg:P.cream},
+    {name:"Chudithar", note:"Ready to wear", bg:P.pinkCot},
+    {name:"Salwar Suits", note:"Elegant sets", bg:P.teal},
+    {name:"Kurtis", note:"Casual & office", bg:P.mustard},
+    {name:"Lehenga", note:"Party wear", bg:P.purple},
+  ];
+
+  // Sample products: replace with the client's actual stock and prices.
+  // Sample photos live in images/. Put the real photo in images/ and update `img`.
+  const PRODUCTS = [
+    {id:1, name:"Kanchipuram Pure Silk Saree", cat:"Silk Sarees", price:8999, mrp:11500, tag:"Bestseller", img:"images/kanchipuram-silk-red.svg", bg:P.redSilk},
+    {id:2, name:"Soft Silk Saree, Bottle Green", cat:"Silk Sarees", price:3499, mrp:4200, img:"images/soft-silk-green.svg", bg:P.greenSilk},
+    {id:3, name:"Banarasi Butta Silk Saree", cat:"Silk Sarees", price:5999, mrp:7400, tag:"New", img:"images/banarasi-silk-blue.svg", bg:P.blueSilk},
+    {id:4, name:"Chettinad Cotton Saree", cat:"Cotton Sarees", price:1299, mrp:1600, img:"images/chettinad-cotton.svg", bg:P.cream},
+    {id:5, name:"Printed Cotton Saree, Mustard", cat:"Cotton Sarees", price:899, mrp:1150, img:"images/printed-cotton-mustard.svg", bg:P.mustard},
+    {id:6, name:"Anarkali Chudithar Set", cat:"Chudithar", price:1899, mrp:2400, tag:"New", img:"images/anarkali-chudithar.svg", bg:P.pinkCot},
+    {id:7, name:"Cotton Chudithar Material", cat:"Chudithar", price:999, mrp:1300, img:"images/cotton-chudithar.svg", bg:P.lime},
+    {id:8, name:"Embroidered Salwar Suit", cat:"Salwar Suits", price:2499, mrp:3100, tag:"Trending", img:"images/embroidered-salwar.svg", bg:P.teal},
+    {id:9, name:"Patiala Salwar Set, Peach", cat:"Salwar Suits", price:1799, mrp:2200, img:"images/patiala-salwar-peach.svg", bg:P.peach},
+    {id:10, name:"Straight Cut Kurti, Black", cat:"Kurtis", price:749, mrp:999, img:"images/kurti-black.svg", bg:P.black},
+    {id:11, name:"Festive Lehenga Choli", cat:"Lehenga", price:4999, mrp:6200, tag:"Festive", img:"images/festive-lehenga.svg", bg:P.purple},
+    {id:12, name:"Silk Cotton Saree, Maroon", cat:"Silk Sarees", price:2199, mrp:2700, img:"images/silk-cotton-maroon.svg", bg:P.maroon},
+  ];
+
+  const rupee = n => "₹" + n.toLocaleString("en-IN");
+  const art = p => p.img ? `url('${p.img}') center/cover` : p.bg;
+  let filter = "All";
+  let cart = JSON.parse(localStorage.getItem("sc_cart") || "{}");
+
+  function renderCats(){
+    document.getElementById("cats").innerHTML = CATEGORIES.map(c => `
+      <div class="cat" onclick="setFilter('${c.name}', true)">
+        <div class="ring"><div style="background:${c.bg}"></div></div>
+        <h3>${c.name}</h3><small>${c.note}</small>
+      </div>`).join("");
+  }
+  function renderFilters(){
+    const names = ["All", ...CATEGORIES.map(c => c.name)];
+    document.getElementById("filters").innerHTML = names.map(n =>
+      `<button class="chip ${n===filter?'on':''}" onclick="setFilter('${n}')">${n}</button>`).join("");
+  }
+  function renderGrid(){
+    const list = PRODUCTS.filter(p => filter==="All" || p.cat===filter);
+    document.getElementById("grid").innerHTML = list.length ? list.map(p => `
+      <div class="card">
+        <div class="thumb" style="background:${art(p)}">
+          ${p.tag ? `<span class="tag">${p.tag}</span>` : ""}
+          ${p.img ? "" : `<span class="label">Photo coming soon</span>`}
+        </div>
+        <div class="info">
+          <span class="type">${p.cat}</span>
+          <h3>${p.name}</h3>
+          <div class="price"><b>${rupee(p.price)}</b>${p.mrp ? `<s>${rupee(p.mrp)}</s>` : ""}</div>
+          <button class="add" onclick="add(${p.id}, this)">Add to bag</button>
+        </div>
+      </div>`).join("") : `<p class="empty" style="grid-column:1/-1">New stock arriving soon in this category.</p>`;
+  }
+  function setFilter(n, scroll){
+    filter = n; renderFilters(); renderGrid();
+    if(scroll) document.getElementById("shop").scrollIntoView({behavior:"smooth"});
+  }
+
+  function save(){ localStorage.setItem("sc_cart", JSON.stringify(cart)); renderCart(); }
+  function add(id, btn){
+    cart[id] = (cart[id]||0) + 1; save();
+    btn.textContent = "Added ✓"; btn.classList.add("done");
+    setTimeout(()=>{ btn.textContent = "Add to bag"; btn.classList.remove("done"); }, 1200);
+  }
+  function qty(id, d){ cart[id] += d; if(cart[id] <= 0) delete cart[id]; save(); }
+  function renderCart(){
+    const ids = Object.keys(cart);
+    let total = 0, count = 0;
+    document.getElementById("items").innerHTML = ids.length ? ids.map(id => {
+      const p = PRODUCTS.find(x => x.id == id); const q = cart[id];
+      total += p.price*q; count += q;
+      return `<div class="item"><div class="sw" style="background:${art(p)}"></div>
+        <div class="t">${p.name}<b>${rupee(p.price)}</b></div>
+        <div class="qty"><button onclick="qty(${id},-1)">−</button>${q}<button onclick="qty(${id},1)">+</button></div></div>`;
+    }).join("") : `<p class="empty">Your bag is empty.</p>`;
+    document.getElementById("total").textContent = rupee(total);
+    document.getElementById("count").textContent = count;
+    document.getElementById("checkout").disabled = !ids.length;
+  }
+  function toggleCart(open){ document.getElementById("cartRoot").classList.toggle("open", open); }
+  function checkout(){
+    let msg = "Hello Sujatha Collections! I would like to order:\n\n", total = 0;
+    for(const id in cart){
+      const p = PRODUCTS.find(x => x.id == id);
+      msg += `• ${p.name} × ${cart[id]} = ${rupee(p.price*cart[id])}\n`;
+      total += p.price*cart[id];
+    }
+    msg += `\nTotal: ${rupee(total)}\n\nPlease confirm availability.`;
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank");
+  }
+
+  document.getElementById("floatWa").href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hello Sujatha Collections! I have a question.")}`;
+  document.getElementById("yr").textContent = new Date().getFullYear();
+  document.querySelectorAll(".links a").forEach(a => a.onclick = () => document.getElementById("links").classList.remove("show"));
+  renderCats(); renderFilters(); renderGrid(); renderCart();
+</script>
+</body>
+</html>
