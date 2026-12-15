@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product | Sujatha Collections</title>
+<meta name="description" content="Product details at Sujatha Collections.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%237a1f2b'/><text x='50' y='68' font-size='56' text-anchor='middle' fill='%23c9a24a' font-family='serif'>S</text></svg>">
+</head>
+<body>
+<div class="wrap"><div class="crumbs" id="crumbs"></div><div id="pd"></div></div>
+<section class="why" id="relatedWrap">
+  <div class="wrap">
+    <div class="head"><h2>You may also like</h2><div class="divider"></div></div>
+    <div class="grid" id="related"></div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderChrome("shop");
+  const p = productById(param("id"));
+  if (!p) {
+    document.getElementById("pd").innerHTML = `<p class="empty" style="padding:80px 0">Sorry, we couldn't find that product.<br><a href="shop.html">Browse the collection →</a></p>`;
+    document.getElementById("relatedWrap").remove();
+  } else {
+    const c = catBySlug(p.cat);
+    document.title = `${p.name} | Sujatha Collections`;
+    document.getElementById("crumbs").innerHTML =
+      `<a href="index.html">Home</a><span>›</span><a href="shop.html">Shop</a><span>›</span><a href="shop.html?cat=${c.slug}">${c.name}</a><span>›</span>${esc(p.name)}`;
+    let size = "", qty = 1;
+    document.getElementById("pd").innerHTML = `
+      <div class="pd">
+        <div class="pd-img" style="background-image:url('${p.img}')"></div>
+        <div class="pd-info">
+          <span class="type">${c.name}</span>
+          <h1>${esc(p.name)}</h1>
+          <div class="pd-price"><b>${rupee(p.price)}</b>${p.mrp ? `<s>${rupee(p.mrp)}</s><span class="save">Save ${rupee(p.mrp - p.price)} (${off(p)}%)</span>` : ""}</div>
+          <p class="tax">Inclusive of all taxes</p>
+          <p class="pd-desc">${esc(p.desc || "")}</p>
+          <dl class="facts">
+            ${p.colour ? `<dt>Colour</dt><dd>${esc(p.colour)}</dd>` : ""}
+            ${p.fabric ? `<dt>Fabric</dt><dd>${esc(p.fabric)}</dd>` : ""}
+            ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
+          </dl>
+          ${p.sizes ? `<div class="opt"><label>Select size</label><div class="sizes" id="sizes">${p.sizes.map(s => `<button class="size" data-s="${s}">${s}</button>`).join("")}</div><p class="size-err" id="sizeErr">Please choose a size</p></div>` : ""}
+          <div class="opt"><label>Quantity</label><div class="stepper"><button id="minus" aria-label="Less">−</button><span id="qty">1</span><button id="plus" aria-label="More">+</button></div></div>
+          <div class="pd-actions">
+            <button class="btn btn-maroon" id="add">🛍️ Add to bag</button>
+            <button class="btn btn-wa" id="buy">💬 Buy on WhatsApp</button>
+          </div>
+          <ul class="perks">
+            <li>Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)}</li>
+            <li>Ask for more photos or a video on WhatsApp before you buy</li>
+            <li>Carefully packed and shipped across India</li>
+          </ul>
+        </div>
+      </div>`;
+
+    const sizesEl = document.getElementById("sizes");
+    if (sizesEl) sizesEl.onclick = e => {
+      if (!e.target.dataset.s) return;
+      size = e.target.dataset.s;
+      sizesEl.querySelectorAll(".size").forEach(b => b.classList.toggle("on", b === e.target));
+      document.getElementById("sizeErr").style.display = "none";
+    };
+    const setQty = n => { qty = Math.max(1, Math.min(10, n)); document.getElementById("qty").textContent = qty; };
+    document.getElementById("minus").onclick = () => setQty(qty - 1);
+    document.getElementById("plus").onclick = () => setQty(qty + 1);
+    const ready = () => { if (p.sizes && !size) { document.getElementById("sizeErr").style.display = "block"; return false; } return true; };
+    document.getElementById("add").onclick = () => { if (!ready()) return; addToCart(p.id, size, qty); toast("Added to your bag ✓"); };
+    document.getElementById("buy").onclick = () => { if (!ready()) return; window.open(waLink(orderText([{ p, size, qty }])), "_blank"); };
+
+    const same = PRODUCTS.filter(x => x.cat === p.cat && x.id !== p.id);
+    const others = PRODUCTS.filter(x => x.cat !== p.cat);
+    document.getElementById("related").innerHTML = [...same, ...others].slice(0, 4).map(productCard).join("");
+  }
+</script>
+</body>
+</html>

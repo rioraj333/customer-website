@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact | Sujatha Collections</title>
+<meta name="description" content="Visit or contact Sujatha Collections.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%237a1f2b'/><text x='50' y='68' font-size='56' text-anchor='middle' fill='%23c9a24a' font-family='serif'>S</text></svg>">
+</head>
+<body>
+<div class="banner"><h1>Contact us</h1><p>We would love to help you find your perfect outfit</p></div>
+<section>
+  <div class="wrap">
+    <div class="cgrid">
+      <div class="cbox"><div class="ic">📍</div><h3>Store address</h3><p id="addr"></p></div>
+      <div class="cbox"><div class="ic">📞</div><h3>Call / WhatsApp</h3><p id="ph"></p></div>
+      <div class="cbox"><div class="ic">🕘</div><h3>Store hours</h3><p id="hrs"></p></div>
+    </div>
+    <div class="contact-split">
+      <form class="form" id="form">
+        <h3>Send us a message</h3>
+        <p>Your message opens in WhatsApp, ready to send.</p>
+        <input id="name" placeholder="Your name" required>
+        <input id="phone" placeholder="Your phone number" type="tel">
+        <textarea id="msg" placeholder="What are you looking for? (e.g. red silk saree for a wedding, under ₹8,000)" required></textarea>
+        <button class="btn btn-wa" type="submit">💬 Send on WhatsApp</button>
+      </form>
+      <div class="map" id="map"></div>
+    </div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderChrome("contact");
+  document.getElementById("addr").innerHTML = SETTINGS.address.join("<br>");
+  document.getElementById("ph").innerHTML = `${SETTINGS.phone}<br>${SETTINGS.email}`;
+  document.getElementById("hrs").innerHTML = SETTINGS.hours.join("<br>");
+  document.getElementById("map").innerHTML = SETTINGS.mapQuery
+    ? `<iframe loading="lazy" title="Store location" src="https://www.google.com/maps?q=${encodeURIComponent(SETTINGS.mapQuery)}&output=embed"></iframe>`
+    : `<div>🗺️<br><b>Map</b><br>The store's Google map appears here once the address is added.</div>`;
+  document.getElementById("form").onsubmit = e => {
+    e.preventDefault();
+    const v = id => document.getElementById(id).value.trim();
+    window.open(waLink(`Hello ${SETTINGS.shopName}!\n\nName: ${v("name")}${v("phone") ? `\nPhone: ${v("phone")}` : ""}\n\n${v("msg")}`), "_blank");
+  };
+</script>
+</body>
+</html>
