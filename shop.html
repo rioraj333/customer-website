@@ -31,6 +31,7 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
+loadShop().then(() => {
   renderChrome("shop");
   let cat = catBySlug(param("cat")) ? param("cat") : "";
   const q = document.getElementById("q"), sort = document.getElementById("sort");
@@ -55,15 +56,16 @@
 
     document.getElementById("count2").textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
     document.getElementById("grid").innerHTML = list.length ? list.map(productCard).join("") :
-      `<p class="empty">No products match. <a href="#" onclick="q.value='';setCat('');return false">Show everything</a> or <a href="${waLink("Hello! I'm looking for: " + q.value)}" target="_blank" rel="noopener">ask us on WhatsApp</a>.</p>`;
+      `<p class="empty">No products match. <a href="#" onclick="document.getElementById('q').value='';setCat('');return false">Show everything</a> or <a href="${waLink("Hello! I'm looking for: " + q.value)}" target="_blank" rel="noopener">ask us on WhatsApp</a>.</p>`;
 
     const u = new URLSearchParams(); if (cat) u.set("cat", cat); if (q.value) u.set("q", q.value);
     history.replaceState(null, "", "shop.html" + (u.toString() ? "?" + u : ""));
   }
-  function setCat(s) { cat = s; render(); }
+  window.setCat = s => { cat = s; render(); };
   q.addEventListener("input", render);
   sort.addEventListener("change", render);
   render();
+});
 </script>
 </body>
 </html>

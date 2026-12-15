@@ -21,63 +21,115 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
+loadShop().then(() => {
   renderChrome("shop");
   const p = productById(param("id"));
   if (!p) {
     document.getElementById("pd").innerHTML = `<p class="empty" style="padding:80px 0">Sorry, we couldn't find that product.<br><a href="shop.html">Browse the collection →</a></p>`;
     document.getElementById("relatedWrap").remove();
-  } else {
-    const c = catBySlug(p.cat);
-    document.title = `${p.name} | Sai Boutique`;
-    document.getElementById("crumbs").innerHTML =
-      `<a href="index.html">Home</a><span>›</span><a href="shop.html">Shop</a><span>›</span><a href="shop.html?cat=${c.slug}">${c.name}</a><span>›</span>${esc(p.name)}`;
-    let size = "", qty = 1;
-    document.getElementById("pd").innerHTML = `
-      <div class="pd">
-        <div class="pd-img" style="background-image:url('${p.img}')"></div>
-        <div class="pd-info">
-          <span class="type">${c.name}</span>
-          <h1>${esc(p.name)}</h1>
-          <div class="pd-price"><b>${rupee(p.price)}</b>${p.mrp ? `<s>${rupee(p.mrp)}</s><span class="save">Save ${rupee(p.mrp - p.price)} (${off(p)}%)</span>` : ""}</div>
-          <p class="tax">Inclusive of all taxes</p>
-          <p class="pd-desc">${esc(p.desc || "")}</p>
-          <dl class="facts">
-            ${p.colour ? `<dt>Colour</dt><dd>${esc(p.colour)}</dd>` : ""}
-            ${p.fabric ? `<dt>Fabric</dt><dd>${esc(p.fabric)}</dd>` : ""}
-            ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
-          </dl>
-          ${p.sizes ? `<div class="opt"><label>Select size</label><div class="sizes" id="sizes">${p.sizes.map(s => `<button class="size" data-s="${s}">${s}</button>`).join("")}</div><p class="size-err" id="sizeErr">Please choose a size</p></div>` : ""}
+    return;
+  }
+  const c = catBySlug(p.cat) || { slug: "", name: "" };
+  const photos = (p.images && p.images.length ? p.images : [p.img]).map(i => typeof i === "string" ? i : i.path);
+  document.title = `${p.name} | ${SETTINGS.shopName}`;
+  document.getElementById("crumbs").innerHTML =
+    `<a href="index.html">Home</a><span>›</span><a href="shop.html">Shop</a><span>›</span><a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a><span>›</span>${esc(p.name)}`;
+  let size = "", qty = 1;
+
+  const sizeBtn = s => {
+    const out = stockOf(p, s) === 0;
+    return `<button class="size ${out ? "out" : ""}" data-s="${esc(s)}" ${out ? "disabled title=\"Sold out\"" : ""}>${esc(s)}</button>`;
+  };
+  document.getElementById("pd").innerHTML = `
+    <div class="pd">
+      <div class="gallery">
+        <div class="pd-img" id="mainImg" style="background-image:url('${esc(photos[0])}')">${p.soldOut ? `<span class="soldout big">Sold out</span>` : ""}</div>
+        ${photos.length > 1 ? `<div class="thumbs">${photos.map((ph, i) => `<button class="tb ${i ? "" : "on"}" data-i="${i}" style="background-image:url('${esc(ph)}')" aria-label="Photo ${i + 1}"></button>`).join("")}</div>` : ""}
+      </div>
+      <div class="pd-info">
+        <span class="type">${esc(c.name)}</span>
+        <h1>${esc(p.name)}</h1>
+        <div class="pd-price"><b>${rupee(p.price)}</b>${p.mrp ? `<s>${rupee(p.mrp)}</s><span class="save">Save ${rupee(p.mrp - p.price)} (${off(p)}%)</span>` : ""}</div>
+        <p class="tax">Inclusive of all taxes</p>
+        <p class="pd-desc">${esc(p.desc || "")}</p>
+        <dl class="facts">
+          ${p.colour ? `<dt>Colour</dt><dd>${esc(p.colour)}</dd>` : ""}
+          ${p.fabric ? `<dt>Fabric</dt><dd>${esc(p.fabric)}</dd>` : ""}
+          ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
+        </dl>
+        ${p.soldOut ? `
+          <div class="sold-box">
+            <b>Sold out</b>
+            <p>This piece is sold out right now. Message us and we'll tell you when it's back, or suggest something similar.</p>
+            <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(`Hello! Is "${p.name}" coming back in stock?`)}">💬 Ask on WhatsApp</a>
+          </div>` : `
+          ${p.sizes ? `<div class="opt"><label>Select size</label><div class="sizes" id="sizes">${p.sizes.map(sizeBtn).join("")}</div><p class="size-err" id="sizeErr">Please choose a size</p></div>` : ""}
+          <p class="stock-note" id="stockNote"></p>
           <div class="opt"><label>Quantity</label><div class="stepper"><button id="minus" aria-label="Less">−</button><span id="qty">1</span><button id="plus" aria-label="More">+</button></div></div>
           <div class="pd-actions">
             <button class="btn btn-rose" id="add">🛍️ Add to bag</button>
-            <button class="btn btn-wa" id="buy">💬 Buy on WhatsApp</button>
-          </div>
-          <ul class="perks">
-            <li>Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)}</li>
-            <li>Ask for more photos or a video on WhatsApp before you buy</li>
-            <li>Carefully packed and shipped across India</li>
-          </ul>
-        </div>
-      </div>`;
+            <button class="btn btn-wa" id="buy">${LIVE ? "⚡ Buy now" : "💬 Buy on WhatsApp"}</button>
+          </div>`}
+        <ul class="perks">
+          ${SETTINGS.freeShippingAbove ? `<li>Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)}</li>` : ""}
+          <li>Ask for more photos or a video on WhatsApp before you buy</li>
+          <li>Carefully packed and shipped across India</li>
+        </ul>
+      </div>
+    </div>`;
 
+  const thumbs = document.querySelector(".thumbs");
+  if (thumbs) thumbs.onclick = e => {
+    const b = e.target.closest(".tb"); if (!b) return;
+    document.getElementById("mainImg").style.backgroundImage = `url('${photos[b.dataset.i]}')`;
+    thumbs.querySelectorAll(".tb").forEach(x => x.classList.toggle("on", x === b));
+  };
+
+  if (!p.soldOut) {
+    // how many more can go in the bag for the chosen size
+    const room = () => (p.sizes && !size) ? 10 : Math.max(0, Math.min(10, stockOf(p, size) - inCart(p.id, size)));
+    const note = () => {
+      const el = document.getElementById("stockNote");
+      if (!LIVE || (p.sizes && !size)) { el.textContent = ""; return; }
+      const left = stockOf(p, size);
+      el.textContent = left <= 3 ? `Hurry, only ${left} left${size ? ` in size ${size}` : ""}!` : "In stock";
+      el.className = "stock-note " + (left <= 3 ? "low" : "ok");
+    };
+    const setQty = n => { qty = Math.max(1, Math.min(Math.max(1, room()), n)); document.getElementById("qty").textContent = qty; };
     const sizesEl = document.getElementById("sizes");
     if (sizesEl) sizesEl.onclick = e => {
-      if (!e.target.dataset.s) return;
-      size = e.target.dataset.s;
-      sizesEl.querySelectorAll(".size").forEach(b => b.classList.toggle("on", b === e.target));
+      const b = e.target.closest(".size");
+      if (!b || b.disabled) return;
+      size = b.dataset.s;
+      sizesEl.querySelectorAll(".size").forEach(x => x.classList.toggle("on", x === b));
       document.getElementById("sizeErr").style.display = "none";
+      setQty(qty); note();
     };
-    const setQty = n => { qty = Math.max(1, Math.min(10, n)); document.getElementById("qty").textContent = qty; };
     document.getElementById("minus").onclick = () => setQty(qty - 1);
-    document.getElementById("plus").onclick = () => setQty(qty + 1);
-    const ready = () => { if (p.sizes && !size) { document.getElementById("sizeErr").style.display = "block"; return false; } return true; };
-    document.getElementById("add").onclick = () => { if (!ready()) return; addToCart(p.id, size, qty); toast("Added to your bag ✓"); };
-    document.getElementById("buy").onclick = () => { if (!ready()) return; window.open(waLink(orderText([{ p, size, qty }])), "_blank"); };
-
-    const same = PRODUCTS.filter(x => x.cat === p.cat && x.id !== p.id);
-    const others = PRODUCTS.filter(x => x.cat !== p.cat);
-    document.getElementById("related").innerHTML = [...same, ...others].slice(0, 4).map(productCard).join("");
+    document.getElementById("plus").onclick = () => { if (qty >= room()) toast(room() ? `Only ${room()} available` : "No more in stock"); setQty(qty + 1); };
+    const ready = () => {
+      if (p.sizes && !size) { document.getElementById("sizeErr").style.display = "block"; return false; }
+      if (room() < 1) { toast("You already have all the available pieces in your bag"); return false; }
+      return true;
+    };
+    document.getElementById("add").onclick = () => {
+      if (!ready()) return;
+      const added = addToCart(p.id, size, qty);
+      toast(added < qty ? `Added ${added} (that's all we have)` : "Added to your bag ✓");
+      setQty(1); note();
+    };
+    document.getElementById("buy").onclick = () => {
+      if (!ready()) return;
+      if (LIVE) { addToCart(p.id, size, qty); location.href = "checkout.html"; }
+      else window.open(waLink(orderText([{ p, size, qty }])), "_blank");
+    };
+    note();
   }
+
+  const same = PRODUCTS.filter(x => x.cat === p.cat && x.id !== p.id && !x.soldOut);
+  const others = PRODUCTS.filter(x => x.cat !== p.cat && !x.soldOut);
+  document.getElementById("related").innerHTML = [...same, ...others].slice(0, 4).map(productCard).join("");
+});
 </script>
 </body>
 </html>

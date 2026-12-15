@@ -1,21 +1,63 @@
-// Shared code for every page: header, footer, bag, product cards.
+// Shared code for every page: shop data, header, footer, bag, product cards.
 
-const rupee = n => "₹" + n.toLocaleString("en-IN");
+const rupee = n => "₹" + Number(n).toLocaleString("en-IN");
 const param = k => new URLSearchParams(location.search).get(k);
 const catBySlug = s => CATEGORIES.find(c => c.slug === s);
 const productById = id => PRODUCTS.find(p => p.id == id);
 const off = p => p.mrp ? Math.round((1 - p.price / p.mrp) * 100) : 0;
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const waLink = text => `https://wa.me/${SETTINGS.whatsapp}?text=${encodeURIComponent(text)}`;
+
+// ---------- Shop data ----------
+// LIVE = products, prices and stock come from the shop server (admin panel).
+// Without a server (a static preview, GitHub Pages) the site uses js/data.js and orders go by WhatsApp only.
+let LIVE = false;
+let _shopLoading = null;
+function loadShop() {
+  if (_shopLoading) return _shopLoading;
+  _shopLoading = (async () => {
+    if (location.protocol.startsWith("http")) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 6000);
+      try {
+        const r = await fetch("/api/shop", { cache: "no-store", signal: ctl.signal });
+        if (r.ok) {
+          const d = await r.json();
+          Object.assign(SETTINGS, d.settings);
+          CATEGORIES.splice(0, CATEGORIES.length, ...d.categories);
+          PRODUCTS.splice(0, PRODUCTS.length, ...d.products);
+          LIVE = true;
+        }
+      } catch (e) { /* no server: keep the built-in data */ }
+      clearTimeout(timer);
+    }
+    cart = JSON.parse(localStorage.getItem("sc_bag") || "{}");
+    for (const k in cart) {
+      const [id, size] = k.split("|");
+      const p = productById(id);
+      if (!p || (p.sizes && !size) || stockOf(p, size) === 0) delete cart[k];
+      else cart[k] = Math.min(cart[k], stockOf(p, size));
+    }
+    localStorage.setItem("sc_bag", JSON.stringify(cart));
+  })();
+  return _shopLoading;
+}
+
+// How many are in stock (no stock info = not tracked, treat as available)
+function stockOf(p, size) {
+  if (!p.stock) return 99;
+  return p.stock[size || "ONE"] ?? 0;
+}
 
 // ---------- Header / footer ----------
 function renderChrome(active) {
   const links = [["index.html", "Home", "home"], ["shop.html", "Shop", "shop"], ["about.html", "About", "about"], ["contact.html", "Contact", "contact"]];
+  const shipNote = SETTINGS.freeShippingAbove ? `✨ Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)} &nbsp;|&nbsp; ` : "✨ ";
   document.body.insertAdjacentHTML("afterbegin", `
-    <div class="strip">✨ Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)} &nbsp;|&nbsp; Order easily on WhatsApp ✨</div>
+    <div class="strip">${shipNote}Order easily on WhatsApp ✨</div>
     <header>
       <div class="wrap nav">
-        <a href="index.html" class="logo"><img src="images/brand/logo-header.svg" alt="Sai Boutique" width="139" height="60"></a>
+        <a href="index.html" class="logo"><img src="images/brand/logo-header.svg" alt="${esc(SETTINGS.shopName)}" width="139" height="60"></a>
         <nav class="links" id="links">
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
@@ -31,15 +73,15 @@ function renderChrome(active) {
     <footer>
       <div class="wrap fgrid">
         <div>
-          <a href="index.html" class="logo"><img src="images/brand/logo-header-light.svg" alt="Sai Boutique" width="186" height="80"></a>
+          <a href="index.html" class="logo"><img src="images/brand/logo-header-light.svg" alt="${esc(SETTINGS.shopName)}" width="186" height="80"></a>
           <p>Silk sarees, cotton sarees, chudithars, salwar suits and more, chosen with care for every occasion.</p>
         </div>
-        <div><h4>Shop</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${c.slug}">${c.name}</a>`).join("")}</div>
+        <div><h4>Shop</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
         <div><h4>Help</h4><a href="about.html">About us</a><a href="contact.html">Contact</a><a href="${waLink("Hello! I have a question.")}" target="_blank" rel="noopener">WhatsApp us</a>
-          ${social.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
-        <div><h4>Visit us</h4><p>${SETTINGS.address.join("<br>")}</p><p>${SETTINGS.phone}</p></div>
+          ${social.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
+        <div><h4>Visit us</h4><p>${SETTINGS.address.map(esc).join("<br>")}</p><p>${esc(SETTINGS.phone)}</p></div>
       </div>
-      <div class="copy">© ${new Date().getFullYear()} ${SETTINGS.shopName}. All rights reserved.</div>
+      <div class="copy">© ${new Date().getFullYear()} ${esc(SETTINGS.shopName)}. All rights reserved.</div>
     </footer>
     <a class="float-wa" href="${waLink("Hello " + SETTINGS.shopName + "! I have a question.")}" target="_blank" rel="noopener" title="Chat on WhatsApp">💬</a>
     <div id="cartRoot">
@@ -50,7 +92,7 @@ function renderChrome(active) {
         <div class="dfoot">
           <p class="ship" id="ship"></p>
           <div class="total"><span>Total</span><b id="total">₹0</b></div>
-          <button class="wa" id="checkout" onclick="checkout()">Order on WhatsApp</button>
+          <button class="wa ${LIVE ? "go" : ""}" id="checkout" onclick="checkout()">${LIVE ? "Checkout →" : "Order on WhatsApp"}</button>
         </div>
       </aside>
     </div>`);
@@ -61,13 +103,13 @@ function renderChrome(active) {
 function productCard(p) {
   const c = catBySlug(p.cat);
   return `
-    <a class="card" href="product.html?id=${p.id}">
-      <div class="thumb" style="background-image:url('${p.img}')">
-        ${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ""}
-        ${off(p) ? `<span class="off">${off(p)}% off</span>` : ""}
+    <a class="card ${p.soldOut ? "sold" : ""}" href="product.html?id=${p.id}">
+      <div class="thumb" style="background-image:url('${esc(p.img)}')">
+        ${p.soldOut ? `<span class="soldout">Sold out</span>` : p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ""}
+        ${off(p) && !p.soldOut ? `<span class="off">${off(p)}% off</span>` : ""}
       </div>
       <div class="info">
-        <span class="type">${c ? c.name : ""}</span>
+        <span class="type">${c ? esc(c.name) : ""}</span>
         <h3>${esc(p.name)}</h3>
         <div class="price"><b>${rupee(p.price)}</b>${p.mrp ? `<s>${rupee(p.mrp)}</s>` : ""}</div>
         <span class="view">View details →</span>
@@ -77,21 +119,32 @@ function productCard(p) {
 
 // ---------- Bag (stored in the browser, shared across pages) ----------
 // key: "id" or "id|size"
-let cart = JSON.parse(localStorage.getItem("sc_bag") || "{}");
-for (const k in cart) if (!productById(k.split("|")[0])) delete cart[k];
+let cart = {};
 
 function saveCart() { localStorage.setItem("sc_bag", JSON.stringify(cart)); renderCart(); }
+function inCart(id, size) { return cart[size ? `${id}|${size}` : `${id}`] || 0; }
+// Adds up to what's in stock. Returns how many were added.
 function addToCart(id, size, qty = 1) {
+  const p = productById(id);
   const key = size ? `${id}|${size}` : `${id}`;
-  cart[key] = (cart[key] || 0) + qty;
-  saveCart();
+  const room = Math.max(0, stockOf(p, size) - (cart[key] || 0));
+  const add = Math.min(qty, room);
+  if (add > 0) { cart[key] = (cart[key] || 0) + add; saveCart(); }
+  return add;
 }
-function changeQty(key, d) { cart[key] += d; if (cart[key] <= 0) delete cart[key]; saveCart(); }
+function changeQty(key, d) {
+  const [id, size] = key.split("|");
+  if (d > 0 && cart[key] >= stockOf(productById(id), size)) { toast("No more in stock"); return; }
+  cart[key] += d; if (cart[key] <= 0) delete cart[key]; saveCart();
+}
 function cartLines() {
   return Object.entries(cart).map(([key, qty]) => {
     const [id, size] = key.split("|");
     return { key, qty, size, p: productById(id) };
-  });
+  }).filter(l => l.p);
+}
+function shippingFor(subtotal) {
+  return !subtotal || subtotal >= (SETTINGS.freeShippingAbove || 0) ? 0 : (SETTINGS.shippingFee || 0);
 }
 function renderCart() {
   const lines = cartLines();
@@ -101,16 +154,17 @@ function renderCart() {
   if (!items) return;
   items.innerHTML = lines.length ? lines.map(l => `
     <div class="item">
-      <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${l.p.img}')"></a>
-      <div class="t">${esc(l.p.name)}${l.size ? `<small>Size: ${l.size}</small>` : ""}<b>${rupee(l.p.price)}</b></div>
+      <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${esc(l.p.img)}')"></a>
+      <div class="t">${esc(l.p.name)}${l.size ? `<small>Size: ${esc(l.size)}</small>` : ""}<b>${rupee(l.p.price)}</b></div>
       <div class="qty"><button onclick="changeQty('${l.key}',-1)" aria-label="Less">−</button>${l.qty}<button onclick="changeQty('${l.key}',1)" aria-label="More">+</button></div>
     </div>`).join("") : `<p class="empty">Your bag is empty.<br><a href="shop.html">Start shopping →</a></p>`;
   document.getElementById("total").textContent = rupee(total);
   document.getElementById("count").textContent = count;
   document.getElementById("checkout").disabled = !lines.length;
-  const left = SETTINGS.freeShippingAbove - total;
+  const left = (SETTINGS.freeShippingAbove || 0) - total;
   document.getElementById("ship").textContent = !lines.length ? "" :
-    left > 0 ? `Add ${rupee(left)} more for free shipping` : "🎉 You get free shipping!";
+    left > 0 ? `Add ${rupee(left)} more for free shipping` + (SETTINGS.shippingFee ? ` (shipping ${rupee(SETTINGS.shippingFee)})` : "")
+             : "🎉 You get free shipping!";
 }
 function toggleCart(open) { document.getElementById("cartRoot").classList.toggle("open", open); }
 function orderText(lines) {
@@ -121,7 +175,10 @@ function orderText(lines) {
   });
   return msg + `\nTotal: ${rupee(total)}\n\nPlease confirm availability.`;
 }
-function checkout() { window.open(waLink(orderText(cartLines())), "_blank"); }
+function checkout() {
+  if (LIVE) location.href = "checkout.html";
+  else window.open(waLink(orderText(cartLines())), "_blank");
+}
 
 function toast(text) {
   let t = document.getElementById("toast");

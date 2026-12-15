@@ -1,0 +1,22 @@
+[Unit]
+Description=Sai Boutique shop server (orders, products, admin)
+After=network.target
+
+[Service]
+User=saiboutique
+Group=saiboutique
+WorkingDirectory=/opt/saiboutique/app
+EnvironmentFile=/etc/saiboutique.env
+ExecStart=/opt/saiboutique/venv/bin/gunicorn --preload --workers 2 --bind 127.0.0.1:8001 --access-logfile - --error-logfile - app:app
+Restart=always
+RestartSec=3
+UMask=0022
+# hardening: the app can only write its own data folder
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/saiboutique
+
+[Install]
+WantedBy=multi-user.target

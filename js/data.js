@@ -5,6 +5,7 @@
 
 const SETTINGS = {
   shopName: "Sai Boutique",
+  tagline: "Style that speaks you",
   whatsapp: "919999999999",          // country code + number, digits only
   phone: "+91 [phone number]",
   email: "[email address]",
@@ -12,6 +13,7 @@ const SETTINGS = {
   hours: ["Mon–Sat: 10:00 AM – 9:00 PM", "Sunday: 11:00 AM – 7:00 PM"],
   mapQuery: "",                      // e.g. "Sai Boutique, T Nagar, Chennai" to show a Google map
   freeShippingAbove: 1999,
+  shippingFee: 99,                   // charged when the order is below freeShippingAbove
   instagram: "",                     // full link, e.g. "https://instagram.com/..."
   facebook: "",
 };

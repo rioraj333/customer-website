@@ -1,23 +1,41 @@
 # Sai Boutique website
 
-A static website for Sai Boutique (sarees, chudithars, salwar suits, kurtis, lehengas). No server or database is needed, so it can be hosted on GitHub Pages, Netlify or any web host.
+Website, online shop and admin panel for Sai Boutique (sarees, chudithars, salwar suits, kurtis, lehengas).
 
-## Pages
-- `index.html`: Home (banner, categories, featured products)
-- `shop.html`: all products with search, category filter and price sort (`shop.html?cat=silk-sarees`)
-- `product.html?id=1`: product details, size, quantity, Add to bag, Buy on WhatsApp
-- `about.html`: the store's story
-- `contact.html`: address, hours, WhatsApp enquiry form, Google map
+## Parts
+| Folder | What it is |
+|---|---|
+| `index.html`, `shop.html`, `product.html`, `checkout.html`, `about.html`, `contact.html`, `404.html`, `css/`, `js/`, `images/` | the customer website |
+| `admin/` | the owner's admin panel (`/admin/`): orders, products, photos, stock, settings |
+| `server/` | the shop server (Python, Flask + SQLite): saves orders, keeps stock, serves products to the site |
+| `deploy/` | hosting kit for a VPS. See `deploy/DEPLOY.md` |
+| `ADMIN-GUIDE.md` | how the shop owner uses the admin |
 
-The bag is shared across pages. Orders are sent to the shop's WhatsApp with the items, sizes and total.
+## How it works
+- The website asks the shop server (`/api/shop`) for products, stock and settings.
+- **Checkout** saves the order (`/api/orders`). Prices and stock are always checked on the server. The customer then gets a button to send the order on WhatsApp. Payment is COD, UPI or bank transfer, marked as paid by hand in the admin.
+- **Without the shop server** (opening the files directly, or plain static hosting), the site still works from the sample data in `js/data.js`, and orders go only by WhatsApp message.
 
-## Updating the site
-Almost everything is in **`js/data.js`**:
-- `SETTINGS`: WhatsApp number, phone, email, address, hours, map, free-shipping amount, Instagram and Facebook links
-- `CATEGORIES`: the six categories and their pictures
-- `PRODUCTS`: name, category, price, original price, tag, photo, colour, fabric, description, details, sizes
+## Run it on your computer
+```bash
+cd server
+```
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+```bash
+SAI_DEV=1 .venv/bin/python app.py
+```
+Open http://localhost:8001/ (shop) and http://localhost:8001/admin/. Create a login first with:
+```bash
+.venv/bin/python admin_cli.py create-admin owner
+```
+Data is kept in `server/data/` (not in git). The first start fills it from `server/seed.json`, the 12 sample products.
 
-The story text is in `about.html` (replace the text in square brackets).
+## Tests
+```bash
+cd server && .venv/bin/pip install pytest && .venv/bin/python -m pytest -q
+```
 
 ## Photos
-Put photos in `images/` and set each product's `img` to the file path. Portrait photos (3:4, at least 600×800) fit best. The current images are sample illustrations.
+Upload product photos in the admin; they are cropped to 3:4 (1200×1600). The pictures in `images/` are sample illustrations.

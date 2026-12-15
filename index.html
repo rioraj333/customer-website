@@ -72,6 +72,7 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
+loadShop().then(() => {
   renderChrome("home");
   document.getElementById("cats").innerHTML = CATEGORIES.map(c => `
     <a class="cat" href="shop.html?cat=${c.slug}">
@@ -80,6 +81,7 @@
     </a>`).join("");
   document.getElementById("featured").innerHTML = PRODUCTS.filter(p => p.featured).slice(0, 8).map(productCard).join("");
   document.getElementById("ctaWa").href = waLink(`Hello ${SETTINGS.shopName}! I need help choosing an outfit.`);
+});
 </script>
 </body>
 </html>

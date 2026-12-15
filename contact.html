@@ -35,10 +35,11 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
+loadShop().then(() => {
   renderChrome("contact");
-  document.getElementById("addr").innerHTML = SETTINGS.address.join("<br>");
-  document.getElementById("ph").innerHTML = `${SETTINGS.phone}<br>${SETTINGS.email}`;
-  document.getElementById("hrs").innerHTML = SETTINGS.hours.join("<br>");
+  document.getElementById("addr").innerHTML = SETTINGS.address.map(esc).join("<br>");
+  document.getElementById("ph").innerHTML = `${esc(SETTINGS.phone)}<br>${esc(SETTINGS.email)}`;
+  document.getElementById("hrs").innerHTML = SETTINGS.hours.map(esc).join("<br>");
   document.getElementById("map").innerHTML = SETTINGS.mapQuery
     ? `<iframe loading="lazy" title="Store location" src="https://www.google.com/maps?q=${encodeURIComponent(SETTINGS.mapQuery)}&output=embed"></iframe>`
     : `<div>🗺️<br><b>Map</b><br>The store's Google map appears here once the address is added.</div>`;
@@ -47,6 +48,7 @@
     const v = id => document.getElementById(id).value.trim();
     window.open(waLink(`Hello ${SETTINGS.shopName}!\n\nName: ${v("name")}${v("phone") ? `\nPhone: ${v("phone")}` : ""}\n\n${v("msg")}`), "_blank");
   };
+});
 </script>
 </body>
 </html>

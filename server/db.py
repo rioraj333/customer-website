@@ -1,0 +1,189 @@
+"""SQLite database: connection, schema and first-run sample data."""
+import json
+import os
+import sqlite3
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NO_SIZE = "ONE"  # stock key for products without sizes (sarees, materials)
+
+SCHEMA_V1 = """
+CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL                -- JSON
+);
+CREATE TABLE categories (
+    slug TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    img  TEXT NOT NULL DEFAULT '',
+    sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE products (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL,
+    cat         TEXT NOT NULL REFERENCES categories(slug),
+    price       INTEGER NOT NULL,
+    mrp         INTEGER,
+    tag         TEXT NOT NULL DEFAULT '',
+    featured    INTEGER NOT NULL DEFAULT 0,
+    active      INTEGER NOT NULL DEFAULT 1,
+    colour      TEXT NOT NULL DEFAULT '',
+    fabric      TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    details     TEXT NOT NULL DEFAULT '[]',  -- JSON list of strings
+    sized       INTEGER NOT NULL DEFAULT 0,  -- 1 = sold in sizes (S, M, L...)
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+CREATE TABLE product_images (
+    id         INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    path       TEXT NOT NULL,
+    sort       INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE stock (
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    size       TEXT NOT NULL,
+    qty        INTEGER NOT NULL DEFAULT 0 CHECK (qty >= 0),
+    sort       INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (product_id, size)
+);
+CREATE TABLE stock_moves (
+    id         INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL,
+    size       TEXT NOT NULL,
+    change     INTEGER NOT NULL,
+    reason     TEXT NOT NULL,
+    order_id   INTEGER,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE orders (
+    id              INTEGER PRIMARY KEY,
+    number          TEXT UNIQUE,
+    status          TEXT NOT NULL DEFAULT 'New',
+    customer_name   TEXT NOT NULL,
+    phone           TEXT NOT NULL,
+    address         TEXT NOT NULL,
+    city            TEXT NOT NULL,
+    pincode         TEXT NOT NULL,
+    notes           TEXT NOT NULL DEFAULT '',
+    pay_pref        TEXT NOT NULL DEFAULT 'COD',
+    payment_status  TEXT NOT NULL DEFAULT 'Pending',
+    payment_method  TEXT NOT NULL DEFAULT '',
+    subtotal        INTEGER NOT NULL,
+    shipping        INTEGER NOT NULL,
+    total           INTEGER NOT NULL,
+    created_at      INTEGER NOT NULL,
+    updated_at      INTEGER NOT NULL
+);
+CREATE TABLE order_items (
+    id         INTEGER PRIMARY KEY,
+    order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL,
+    name       TEXT NOT NULL,
+    size       TEXT NOT NULL,
+    price      INTEGER NOT NULL,
+    qty        INTEGER NOT NULL,
+    img        TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE order_events (
+    id         INTEGER PRIMARY KEY,
+    order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    text       TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE admins (
+    id         INTEGER PRIMARY KEY,
+    username   TEXT NOT NULL UNIQUE,
+    pw_hash    TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE throttle (
+    key      TEXT PRIMARY KEY,
+    count    INTEGER NOT NULL,
+    reset_at INTEGER NOT NULL
+);
+CREATE INDEX idx_orders_status ON orders(status, created_at);
+CREATE INDEX idx_moves_product ON stock_moves(product_id, created_at);
+CREATE INDEX idx_images_product ON product_images(product_id, sort);
+"""
+
+MIGRATIONS = [SCHEMA_V1]  # add new SQL strings here for future changes; never edit old ones
+
+DEFAULT_SETTINGS = {
+    "shopName": "Sai Boutique",
+    "tagline": "Style that speaks you",
+    "whatsapp": "919999999999",
+    "phone": "+91 [phone number]",
+    "email": "[email address]",
+    "address": ["[Shop number, street]", "[Area, city, PIN code]"],
+    "hours": ["Mon–Sat: 10:00 AM – 9:00 PM", "Sunday: 11:00 AM – 7:00 PM"],
+    "mapQuery": "",
+    "freeShippingAbove": 1999,
+    "shippingFee": 99,
+    "lowStockAt": 2,
+    "instagram": "",
+    "facebook": "",
+}
+
+
+def now():
+    return int(time.time())
+
+
+def connect(path):
+    conn = sqlite3.connect(path, timeout=15, isolation_level=None)  # autocommit; explicit BEGIN for transactions
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 15000")
+    return conn
+
+
+def migrate(conn, seed=True):
+    """Bring the database up to date. Safe to run any number of times, even from two processes at once."""
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("BEGIN IMMEDIATE")  # one process at a time; the version is read inside the lock
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        for i, sql in enumerate(MIGRATIONS[version:], start=version + 1):
+            for stmt in [s.strip() for s in sql.split(";") if s.strip()]:
+                conn.execute(stmt)
+            conn.execute(f"PRAGMA user_version = {i}")
+        # settings added in later versions get their default
+        for k, v in DEFAULT_SETTINGS.items():
+            conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, json.dumps(v)))
+        if seed and conn.execute("SELECT COUNT(*) FROM categories").fetchone()[0] == 0:
+            load_seed(conn)
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+
+
+def load_seed(conn):
+    """First run: the six categories and the sample products, 5 in stock per size. Runs inside migrate's transaction."""
+    with open(os.path.join(HERE, "seed.json"), encoding="utf-8") as f:
+        seed = json.load(f)
+    for i, c in enumerate(seed["categories"]):
+        conn.execute("INSERT INTO categories (slug, name, note, img, sort) VALUES (?,?,?,?,?)",
+                     (c["slug"], c["name"], c["note"], c["img"], i))
+    t = now()
+    for p in seed["products"]:
+        sizes = p.get("sizes") or []
+        cur = conn.execute(
+            """INSERT INTO products (name, cat, price, mrp, tag, featured, active, colour, fabric,
+               description, details, sized, created_at, updated_at) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?)""",
+            (p["name"], p["cat"], p["price"], p.get("mrp"), p.get("tag", ""), int(p.get("featured", False)),
+             p.get("colour", ""), p.get("fabric", ""), p.get("desc", ""), json.dumps(p.get("details", [])),
+             1 if sizes else 0, t, t))
+        pid = cur.lastrowid
+        conn.execute("INSERT INTO product_images (product_id, path, sort) VALUES (?,?,0)", (pid, p["img"]))
+        for j, s in enumerate(sizes or [NO_SIZE]):
+            conn.execute("INSERT INTO stock (product_id, size, qty, sort) VALUES (?,?,5,?)", (pid, s, j))
+            conn.execute("INSERT INTO stock_moves (product_id, size, change, reason, created_at) VALUES (?,?,5,?,?)",
+                         (pid, s, "Opening stock", t))
+
+
+def get_settings(conn):
+    return {r["key"]: json.loads(r["value"]) for r in conn.execute("SELECT key, value FROM settings")}

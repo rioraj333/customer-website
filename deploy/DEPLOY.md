@@ -1,82 +1,91 @@
-# Hosting the Sai Boutique website on a VPS
+# Hosting Sai Boutique on a VPS
 
-The website is plain files (HTML, CSS, JavaScript, images), so the server only needs **Nginx**. No database, PHP or Node is required. Any small VPS works: 1 CPU and 512 MB–1 GB RAM is plenty.
+The site has two parts, and both run on one server:
+- **the website and admin panel**: plain files served by **Nginx**
+- **the shop server**: a small Python program that saves orders, products, stock and photos in a database (SQLite, a single file, so no separate database server is needed)
+
+Any small VPS works: 1 CPU and 1 GB RAM is plenty.
 
 **You need:**
 - a VPS running **Ubuntu 22.04/24.04** or **Debian 12**, with its **IP address** and a user that can run `sudo` (or `root`)
-- these 4 files on your computer, in one folder:
-  - `saiboutique-site.zip` (the website)
-  - `setup-server.sh`
-  - `deploy.sh`
-  - `nginx-saiboutique.conf`
+- the **hosting kit folder** on your computer: `saiboutique-site.zip`, `setup-server.sh`, `deploy.sh`, `nginx-saiboutique.conf`, `saiboutique.service`, `saiboutique-backup`, `saiboutique-admin`
 
 In the commands below, replace `SERVER-IP` with your server's IP (e.g. `139.59.12.34`) and `root` with your username if it's different.
+
+> ⚠️ **Before the shop owner uses the admin for real, add a domain and HTTPS (section 3).** On plain `http://SERVER-IP` the admin password travels unencrypted. Testing on the IP is fine.
 
 ---
 
 ## 1. First-time setup (once)
 
-### a) Open a terminal on your computer, in the folder with the 4 files
+### a) Open a terminal on your computer, in the hosting kit folder
 - **Windows 10/11:** open the folder in File Explorer, click the address bar, type `powershell` and press Enter.
 - **Mac/Linux:** open Terminal and `cd` into the folder.
 
-### b) Upload the files to the server
+### b) Upload the kit to the server
 ```bash
-scp saiboutique-site.zip setup-server.sh deploy.sh nginx-saiboutique.conf root@SERVER-IP:~/
+scp -r ./* root@SERVER-IP:~/saiboutique-kit/
 ```
-Type `yes` if asked about the fingerprint, then the server password. If you'd rather drag and drop, **WinSCP** (Windows) or **FileZilla** work too, using the SFTP protocol.
+Type `yes` if asked about the fingerprint, then the server password. **WinSCP** (Windows) or **FileZilla** (SFTP) also work: upload all 7 files into a folder `saiboutique-kit`.
 
-### c) Log in to the server
+### c) Log in to the server and go to the kit
 ```bash
 ssh root@SERVER-IP
 ```
+```bash
+cd ~/saiboutique-kit
+```
 
-### d) Install and configure Nginx
+### d) Set up the server
 ```bash
 sudo bash setup-server.sh
 ```
-This installs Nginx, creates `/var/www/saiboutique`, turns on the website config and opens the firewall for web traffic. At the end it prints the site address.
+This installs Nginx and Python, creates the shop service, a daily backup and the `saiboutique-admin` command, and opens the firewall for web traffic. It takes 1–3 minutes.
 
-### e) Publish the website
+### e) Publish the website and shop
 ```bash
 sudo bash deploy.sh saiboutique-site.zip
 ```
+The first time, the shop is filled with the 12 sample products (5 of each size in stock) so you can try it. Replace them in the admin later.
 
-### f) Open the site
-Go to **`http://SERVER-IP/`** in a browser. 🎉
+### f) Create the owner's admin login
+```bash
+sudo saiboutique-admin create-admin owner
+```
+Type a password (at least 8 characters) twice. Give the username and password to the shop owner.
 
-> **Page doesn't load?** Most VPS providers have a separate **cloud firewall**: AWS "Security Group", DigitalOcean "Cloud Firewall", Oracle "Security List" and so on. Allow **inbound TCP port 80** (and **443** for later) there.
+### g) Open the site
+- Shop: **`http://SERVER-IP/`**
+- Admin: **`http://SERVER-IP/admin/`**
+
+> **Page doesn't load?** Most VPS providers have a separate **cloud firewall**: AWS "Security Group", DigitalOcean "Cloud Firewall", Oracle "Security List" and so on. Allow **inbound TCP ports 80 and 443** there.
 
 ---
 
-## 2. Updating the site later (new products, prices, photos)
+## 2. Updating the site later
 
-1. On your computer, edit the files in the `sai-boutique` folder:
-   - products, prices, WhatsApp number, address, hours: **`js/data.js`**
-   - photos: add them to **`images/`** and set the product's `img` in `js/data.js`
-   - the store's story: **`about.html`**
-2. Make a new zip of the site:
-   - **Windows:** select `index.html`, `shop.html`, `product.html`, `about.html`, `contact.html`, `404.html` and the folders `css`, `js`, `images`. Right-click, then **Send to → Compressed (zipped) folder**, and name it `saiboutique-site.zip`.
-   - **Mac/Linux:**
-     ```bash
-     zip -r saiboutique-site.zip index.html shop.html product.html about.html contact.html 404.html css js images
-     ```
-   - Zipping the whole folder also works. `deploy.sh` finds the site inside and leaves out `deploy/` and `README.md`.
-3. Upload and publish:
+**Products, prices, stock, photos, WhatsApp number, address and orders are all managed in the admin**, at `/admin/`. No upload is needed for those (see `ADMIN-GUIDE.md`).
+
+Only design or code changes (page layout, colours, the About text) need a new zip:
+1. Zip the whole `sai-boutique` folder as `saiboutique-site.zip`. `deploy.sh` finds the site inside, and never publishes `server/`, `deploy/` or `README.md`.
+2. Upload and publish:
    ```bash
-   scp saiboutique-site.zip root@SERVER-IP:~/
-   ssh root@SERVER-IP "sudo bash deploy.sh saiboutique-site.zip"
+   scp saiboutique-site.zip root@SERVER-IP:~/saiboutique-kit/
    ```
-Changes show immediately. If a phone still shows old prices, pull down to refresh.
+   ```bash
+   ssh root@SERVER-IP "cd ~/saiboutique-kit && sudo bash deploy.sh saiboutique-site.zip"
+   ```
 
-**Undo a bad update:** the previous version is kept, so restore it with:
+An update never touches orders, products, stock or photos. Before each update `deploy.sh` makes a backup, updates the database if needed, restarts the shop and checks that it answers. **If the new version doesn't start, it goes back to the previous one automatically.**
+
+**Undo an update by hand:**
 ```bash
-sudo rm -rf /var/www/saiboutique && sudo mv /var/www/saiboutique.previous /var/www/saiboutique
+sudo bash deploy.sh --rollback
 ```
 
 ---
 
-## 3. Adding a domain and HTTPS later
+## 3. Domain and HTTPS (needed before real use)
 
 1. **Buy a domain**, e.g. `saiboutique.in`, from GoDaddy, Hostinger, BigRock, Namecheap or similar.
 2. In the domain's **DNS settings**, add two **A records** pointing to your server IP:
@@ -98,24 +107,84 @@ sudo rm -rf /var/www/saiboutique && sudo mv /var/www/saiboutique.previous /var/w
 4. **Free HTTPS (padlock) with Let's Encrypt:**
    ```bash
    sudo apt install -y certbot python3-certbot-nginx
+   ```
+   ```bash
    sudo certbot --nginx -d saiboutique.in -d www.saiboutique.in
    ```
    Enter an email address and accept the terms. Certbot sets up HTTPS, redirects http to https, and renews the certificate automatically.
+5. **Lock the admin login to HTTPS:** open the settings file,
+   ```bash
+   sudo nano /etc/saiboutique.env
+   ```
+   change `SAI_SECURE_COOKIES=0` to `SAI_SECURE_COOKIES=1`, save, and restart the shop:
+   ```bash
+   sudo systemctl restart saiboutique
+   ```
+   After this the admin only works on `https://`.
+
+> Running `setup-server.sh` again later overwrites the Nginx config: if you do, run the `certbot` command again afterwards.
 
 ---
 
-## 4. Troubleshooting
+## 4. Admin logins
+
+| Task | Command |
+|---|---|
+| Create a login | `sudo saiboutique-admin create-admin NAME` |
+| Forgotten password | `sudo saiboutique-admin reset-password owner` |
+| List logins | `sudo saiboutique-admin list-admins` |
+
+After 5 wrong passwords, a login is locked for 15 minutes.
+
+---
+
+## 5. Backups
+
+A backup runs **every night at 02:30** and also before every update. It keeps 14 days, in `/var/backups/saiboutique`:
+- `shop-DATE.db`: orders, products, stock, settings, logins
+- `photos-DATE.tar.gz`: product photos
+
+Run one now: `sudo saiboutique-backup`
+
+**Copy backups off the server now and then** (if the VPS is lost, so are its backups). From your computer:
+```bash
+scp -r root@SERVER-IP:/var/backups/saiboutique ./saiboutique-backups
+```
+
+**Restore a backup** (replace DATE with the one you want):
+```bash
+sudo systemctl stop saiboutique
+```
+```bash
+sudo cp /var/backups/saiboutique/shop-DATE.db /var/lib/saiboutique/data/shop.db && sudo chown saiboutique: /var/lib/saiboutique/data/shop.db && sudo rm -f /var/lib/saiboutique/data/shop.db-wal /var/lib/saiboutique/data/shop.db-shm
+```
+```bash
+sudo tar -xzf /var/backups/saiboutique/photos-DATE.tar.gz -C /var/lib/saiboutique
+```
+```bash
+sudo systemctl start saiboutique
+```
+
+---
+
+## 6. Troubleshooting
 
 | Problem | What to check |
 |---|---|
 | Browser can't connect | Allow ports 80/443 in the provider's cloud firewall. On the server: `sudo ufw status` |
 | "Welcome to nginx" page | `setup-server.sh` didn't finish. Run it again |
 | "Website coming soon" page | Run `sudo bash deploy.sh saiboutique-site.zip` |
-| Is Nginx running? | `sudo systemctl status nginx` (start it with `sudo systemctl start nginx`) |
-| Error messages | `sudo tail -50 /var/log/nginx/error.log` |
+| Shop shows but orders fail / admin says "can't reach the server" | `sudo systemctl status saiboutique`, then `sudo journalctl -u saiboutique -n 50` |
+| Restart the shop server | `sudo systemctl restart saiboutique` |
+| Admin login works on IP but not after HTTPS | Expected if `SAI_SECURE_COOKIES=1`: use the `https://` address |
+| Website errors | `sudo tail -50 /var/log/nginx/error.log` |
 | Config check | `sudo nginx -t` |
 
 **Where things are on the server:**
-- Website files: `/var/www/saiboutique`
-- Previous version: `/var/www/saiboutique.previous`
+- Website and admin pages: `/var/www/saiboutique` (previous version: `/var/www/saiboutique.previous`)
+- Shop server code: `/opt/saiboutique/app` (Python packages: `/opt/saiboutique/venv`)
+- Database: `/var/lib/saiboutique/data/shop.db`
+- Product photos: `/var/lib/saiboutique/uploads`
+- Backups: `/var/backups/saiboutique`
+- Settings: `/etc/saiboutique.env`
 - Nginx config: `/etc/nginx/sites-available/saiboutique`
