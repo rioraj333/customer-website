@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 PASSWORD = "secret-pass-1"
 # sample products from seed.json (ids in file order)
+# 1-11 keep the old prices and rules; 12-20 are extra photo products
 JUTE_BAG, POTLI, KUMKUM, DIYA, PLATE, SWEET_BOX, FRAME, STATIONERY, BOTTLE, FESTIVE, COMBO = range(1, 12)
 
 
@@ -67,12 +68,12 @@ def set_settings(client, h, **changes):
 def test_shop_lists_seeded_products(client):
     d = client.get("/api/shop").get_json()
     assert len(d["categories"]) == 6
-    assert len(d["products"]) == 11
+    assert len(d["products"]) == 20
     combo = d["products"][COMBO - 1]
     assert combo["cat"] == "combos" and combo["festival"] and combo["assorted"] and combo["makeDays"] == 2
     bag = d["products"][0]
     assert bag["moq"] == 50 and bag["price"] == 45 and bag["bestPrice"] == 36
-    assert bag["variants"] == ["Red", "Green", "Mixed colours"]
+    assert bag["variants"] == ["Natural", "Brown", "Mixed colours"]
     assert bag["custom"] is True and bag["customMax"] == 40
     assert d["products"][KUMKUM - 1]["variants"] is None
     assert "lowStockAt" not in d["settings"]
@@ -107,20 +108,20 @@ def test_bigger_quantity_gets_lower_price(client):
 
 
 def test_price_level_counts_all_colours_together(client):
-    # 60 red + 50 green = 110 bags, so every bag gets the 100+ price
-    r = order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 60}, {"id": JUTE_BAG, "variant": "Green", "qty": 50}])
+    # 60 natural + 50 brown = 110 bags, so every bag gets the 100+ price
+    r = order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 60}, {"id": JUTE_BAG, "variant": "Brown", "qty": 50}])
     assert r.status_code == 201, r.get_json()
     assert r.get_json()["subtotal"] == 110 * 40
-    assert stock_of(client, JUTE_BAG, "Red") == 440
-    assert stock_of(client, JUTE_BAG, "Green") == 450
+    assert stock_of(client, JUTE_BAG, "Natural") == 440
+    assert stock_of(client, JUTE_BAG, "Brown") == 450
 
 
 def test_below_minimum_order_quantity_is_refused(client):
-    r = order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 30}])
+    r = order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 30}])
     assert r.status_code == 409
     d = r.get_json()
     assert d["moq"] == 50 and "minimum order" in d["error"]
-    assert stock_of(client, JUTE_BAG, "Red") == 500  # nothing was taken
+    assert stock_of(client, JUTE_BAG, "Natural") == 500  # nothing was taken
 
 
 def test_minimum_order_value(client):
@@ -232,15 +233,15 @@ def test_wrong_password_locks_after_tries(client):
 
 
 def test_status_flow_and_cancel_restores_stock(client):
-    order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 60}])
+    order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 60}])
     h = login(client)
     assert client.post("/api/admin/orders/1/status", json={"status": "Shipped"}, headers=h).status_code == 400
     for st in ("Confirmed", "Making", "Packed"):
         r = client.post("/api/admin/orders/1/status", json={"status": st}, headers=h)
         assert r.status_code == 200 and r.get_json()["status"] == st
-    assert stock_of(client, JUTE_BAG, "Red") == 440
+    assert stock_of(client, JUTE_BAG, "Natural") == 440
     client.post("/api/admin/orders/1/status", json={"status": "Cancelled"}, headers=h)
-    assert stock_of(client, JUTE_BAG, "Red") == 500
+    assert stock_of(client, JUTE_BAG, "Natural") == 500
 
 
 def product_body(**kw):
@@ -298,9 +299,9 @@ def test_photo_upload_is_made_square(client, app_mod):
 
 def test_stock_adjust(client):
     h = login(client)
-    r = client.post("/api/admin/stock/adjust", json={"productId": BOTTLE, "variant": "Pink", "change": -20, "reason": "Damaged"}, headers=h)
-    assert r.get_json()["stock"]["Pink"] == 480
-    assert client.post("/api/admin/stock/adjust", json={"productId": BOTTLE, "variant": "Pink", "change": -1000}, headers=h).status_code == 400
+    r = client.post("/api/admin/stock/adjust", json={"productId": BOTTLE, "variant": "Rose gold", "change": -20, "reason": "Damaged"}, headers=h)
+    assert r.get_json()["stock"]["Rose gold"] == 480
+    assert client.post("/api/admin/stock/adjust", json={"productId": BOTTLE, "variant": "Rose gold", "change": -1000}, headers=h).status_code == 400
 
 
 def test_settings_validation(client):
@@ -317,8 +318,8 @@ def test_settings_validation(client):
 
 def test_printing_adds_extra_price_per_piece(client):
     # jute bag: 120 pieces reach the 100+ price (₹40); printed pieces cost ₹3 more
-    r = order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 100, "custom": "Ravi & Meena"},
-                       {"id": JUTE_BAG, "variant": "Green", "qty": 20}])
+    r = order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 100, "custom": "Ravi & Meena"},
+                       {"id": JUTE_BAG, "variant": "Brown", "qty": 20}])
     assert r.status_code == 201, r.get_json()
     d = r.get_json()
     assert d["subtotal"] == 100 * 43 + 20 * 40
@@ -327,14 +328,14 @@ def test_printing_adds_extra_price_per_piece(client):
 
 def test_printing_minimum(client):
     # jute bag needs 100 printed pieces; 60 printed + 60 plain reaches the normal minimum but not the printing one
-    r = order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 60, "custom": "Ravi & Meena"},
-                       {"id": JUTE_BAG, "variant": "Green", "qty": 60}])
+    r = order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 60, "custom": "Ravi & Meena"},
+                       {"id": JUTE_BAG, "variant": "Brown", "qty": 60}])
     assert r.status_code == 409
     d = r.get_json()
     assert d["customMoq"] == 100 and "at least 100" in d["error"]
-    assert stock_of(client, JUTE_BAG, "Red") == 500
+    assert stock_of(client, JUTE_BAG, "Natural") == 500
     # the same pieces without printing are fine
-    assert order(client, [{"id": JUTE_BAG, "variant": "Red", "qty": 60}]).status_code == 201
+    assert order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 60}]).status_code == 201
 
 
 def test_product_print_and_festival_fields(client):

@@ -6,31 +6,19 @@
 <title>Return Gifts in Bulk | Weddings, Poojas, Baby Showers, Birthdays</title>
 <meta name="description" content="Return gifts in bulk for weddings, poojas, housewarmings, baby showers and birthdays. Bulk prices, custom names, delivery and easy WhatsApp ordering.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
 <link rel="icon" type="image/png" href="images/brand/icon-64.png">
 <link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
 </head>
 <body>
-<section class="hero" style="padding:0">
-  <div class="wrap">
-    <div>
-      <div class="eyebrow" id="tagline">Return gifts for every function</div>
-      <h1>Return gifts your guests will <em>remember</em></h1>
-      <p>Thamboolam bags, brass, pooja items, sweet boxes and kids' gifts, at bulk prices. Add a name or message, and we'll deliver before your function.</p>
-      <div class="btns">
-        <a href="shop.html" class="btn btn-accent">Shop return gifts</a>
-        <a id="heroWa" class="btn btn-ghost" target="_blank" rel="noopener">💬 Ask on WhatsApp</a>
-      </div>
-      <div class="hero-points"><span>Bulk prices</span><span>Custom names</span><span>COD &amp; UPI</span></div>
-    </div>
-    <div class="hero-art" aria-hidden="true">
-      <div style="background-image:url('images/products/thamboolam-bag.svg')"></div>
-      <div style="background-image:url('images/products/brass-diya.svg')"></div>
-      <div style="background-image:url('images/products/sweet-box.svg')"></div>
-      <div style="background-image:url('images/products/stationery-kit.svg')"></div>
-    </div>
+<section class="cover" aria-roledescription="carousel" aria-label="Featured return gifts">
+  <div class="slides" id="slides"></div>
+  <div class="cover-ctrl">
+    <button type="button" id="prevSlide" aria-label="Previous picture">&#8249;</button>
+    <span id="slideNo" aria-live="polite">1/1</span>
+    <button type="button" id="nextSlide" aria-label="Next picture">&#8250;</button>
   </div>
 </section>
 
@@ -79,9 +67,46 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
+// Cover pictures. To use real photos, add one like:
+//   { href: "shop.html?cat=wedding", alt: "Wedding thamboolam bags", photo: "images/banners/wedding.jpg" }
+// (wide photo, about 2400 x 1000). "pics" slides show product pictures side by side.
+const COVER = [
+  { href: "shop.html?cat=wedding", alt: "Wedding return gifts: velvet potlis, jute potlis and succulent pots", bg: "#f4ede6",
+    pics: ["images/products/velvet-potli.jpg", "images/products/jute-potli-thank-you.jpg", "images/products/succulent-pot.jpg"] },
+  { href: "shop.html?cat=pooja", alt: "Pooja and housewarming gifts: candle jars, brass tealight holders and incense", bg: "#f6efe4",
+    pics: ["images/products/scented-candle-jar.jpg", "images/products/brass-tealight-holder.jpg", "images/products/incense-sticks.jpg"] },
+  { href: "shop.html?cat=festive", alt: "Sweet boxes, flower seed gift boxes and chocolate gift boxes", bg: "#f7ece9",
+    pics: ["images/products/floral-sweet-box.jpg", "images/products/flower-seed-gift-box.jpg", "images/products/chocolate-gift-box.jpg"] },
+];
+function renderCover() {
+  const box = document.getElementById("slides");
+  box.innerHTML = COVER.map((c, i) => `
+    <a class="slide${i ? "" : " on"}" href="${esc(c.href)}" style="background:${esc(c.bg || "#fff")}" aria-label="${esc(c.alt)}" ${i ? 'tabindex="-1"' : ""}>
+      ${c.photo ? `<img class="photo" src="${esc(c.photo)}" alt="${esc(c.alt)}">`
+                : `<div class="scene">${c.pics.map(src => `<img src="${esc(src)}" alt="">`).join("")}</div>`}
+    </a>`).join("");
+  const slides = [...box.children], no = document.getElementById("slideNo");
+  let at = 0, timer;
+  const show = n => {
+    at = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => { s.classList.toggle("on", i === at); s.tabIndex = i === at ? 0 : -1; });
+    no.textContent = `${at + 1}/${slides.length}`;
+  };
+  const auto = () => { clearInterval(timer); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(() => show(at + 1), 5000); };
+  document.getElementById("prevSlide").onclick = () => { show(at - 1); auto(); };
+  document.getElementById("nextSlide").onclick = () => { show(at + 1); auto(); };
+  let x0 = null;
+  box.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener("touchend", e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) { show(at + (dx < 0 ? 1 : -1)); auto(); }
+  });
+  show(0); auto();
+}
 loadShop().then(() => {
   renderChrome("home");
-  document.getElementById("tagline").textContent = SETTINGS.tagline || "Return gifts for every function";
+  renderCover();
   document.getElementById("cats").innerHTML = CATEGORIES.map(c => `
     <a class="cat" href="shop.html?cat=${encodeURIComponent(c.slug)}">
       <div class="pic" style="background-image:url('${esc(c.img)}')"></div>
@@ -98,7 +123,6 @@ loadShop().then(() => {
   document.getElementById("featured").innerHTML = (feat.length ? feat : PRODUCTS).slice(0, 8).map(productCard).join("");
   const wa = waLink(`Hello ${SETTINGS.shopName}! I need return gifts.\nFunction: \nNumber of guests: \nBudget per gift: `);
   document.getElementById("ctaWa").href = wa;
-  document.getElementById("heroWa").href = wa;
 });
 </script>
 </body>

@@ -2,7 +2,7 @@
 
 Website, online shop and admin panel for a shop that sells **return gifts in bulk** (weddings, poojas, housewarmings, baby showers, birthdays, festivals).
 
-> **Sample data.** The shop name "Return Gift Studio", the colours, the products, prices and pictures are placeholders.
+> **Sample data.** The shop name "Nellai Return Gifts", the colours, the products, prices and pictures are placeholders.
 > See `CLIENT-DETAILS.md` for what to collect from the client and where each thing goes.
 
 This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. They share no files.
@@ -60,5 +60,5 @@ If this shop goes on the **same VPS** as Sai Boutique, set a real `server_name` 
 from one of them, otherwise Nginx won't know which site to show.
 
 ## Pictures
-The pictures in `images/products/` are simple drawings, for the preview only. Upload real product photos in the admin;
+The pictures in `images/products/` are sample photos (small, about 640 px). Upload the client's own full-size photos in the admin;
 they are cropped to a square (1200×1200).

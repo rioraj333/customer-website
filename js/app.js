@@ -63,23 +63,37 @@ function stockOf(p, variant) {
 // ---------- Header / footer ----------
 function renderChrome(active) {
   const links = [["index.html", "Home", "home"], ["shop.html", "Shop", "shop"], ["about.html", "About", "about"], ["contact.html", "Contact", "contact"]];
-  const strip = SETTINGS.freeShippingAbove
-    ? `🎁 <b>Bulk prices</b>: the more you order, the less you pay &nbsp;|&nbsp; Free delivery above ${rupee(SETTINGS.freeShippingAbove)}`
-    : `🎁 <b>Bulk prices</b>: the more you order, the less you pay per piece`;
+  const icon = d => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONS = {
+    menu: icon('<path d="M3 6h18M3 12h18M3 18h18"/>'),
+    search: icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),
+    chat: icon('<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12Z"/>'),
+    bag: icon('<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+    close: icon('<path d="M6 6l12 12M18 6 6 18"/>'),
+    heart: icon('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>'),
+  };
   document.body.insertAdjacentHTML("afterbegin", `
-    <div class="strip">${strip}</div>
     <header>
       <div class="wrap nav">
-        <a href="index.html" class="logo"><img src="images/brand/icon.svg" alt="" width="44" height="44"><span>${esc(SETTINGS.shopName)}</span></a>
+        <button class="icon-btn menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">${ICONS.menu}</button>
+        <a href="index.html" class="logo"><span>${esc(SETTINGS.shopName)}</span></a>
         <nav class="links" id="links">
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
         <div class="nav-right">
-          <a class="wish-btn ${active === "wishlist" ? "on" : ""}" href="wishlist.html" aria-label="Your wishlist" title="Your wishlist">♥ <em id="wishCount" hidden>0</em></a>
-          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒 <span class="lbl">Cart</span> <em id="count">0</em></button>
-          <button class="menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">☰</button>
+          <button class="icon-btn" aria-label="Search" onclick="toggleSearch()">${ICONS.search}</button>
+          <a class="icon-btn wish-btn ${active === "wishlist" ? "on" : ""}" href="wishlist.html" aria-label="Your wishlist" title="Your wishlist">${ICONS.heart}<em id="wishCount" hidden>0</em></a>
+          <a class="icon-btn hide-sm" href="${waLink("Hello " + SETTINGS.shopName + "! I have a question about return gifts.")}" target="_blank" rel="noopener" aria-label="WhatsApp us">${ICONS.chat}</a>
+          <button class="icon-btn cart-btn" onclick="toggleCart(true)" aria-label="Open cart">${ICONS.bag}<em id="count">0</em></button>
         </div>
       </div>
+      <form class="search-bar" id="searchBar" action="shop.html" hidden>
+        <div class="wrap">
+          <input type="search" name="q" placeholder="Search gifts: brass, potli, kids, sweet box…" aria-label="Search gifts">
+          <button type="submit" class="icon-btn" aria-label="Search">${ICONS.search}</button>
+          <button type="button" class="icon-btn" aria-label="Close search" onclick="toggleSearch(false)">${ICONS.close}</button>
+        </div>
+      </form>
     </header>`);
 
   const social = [["Instagram", SETTINGS.instagram], ["Facebook", SETTINGS.facebook]].filter(s => s[1]);
@@ -287,7 +301,9 @@ function renderCart() {
     </div>`;
   }).join("") : `<p class="empty">Your cart is empty.<br><a href="shop.html">Browse return gifts →</a></p>`;
   document.getElementById("total").textContent = rupee(s.total);
-  document.getElementById("count").textContent = s.count;
+  const count = document.getElementById("count");
+  count.textContent = s.count > 999 ? "999+" : s.count;
+  count.hidden = !s.count;
   const note = document.getElementById("cartNote");
   const minProblem = s.problems.find(p => !p.id);
   const left = (SETTINGS.freeShippingAbove || 0) - s.subtotal;
@@ -297,6 +313,11 @@ function renderCart() {
   document.getElementById("checkout").disabled = !s.lines.length || s.problems.length > 0;
 }
 function toggleCart(open) { document.getElementById("cartRoot").classList.toggle("open", open); }
+function toggleSearch(open) {
+  const bar = document.getElementById("searchBar");
+  bar.hidden = open === undefined ? !bar.hidden : !open;
+  if (!bar.hidden) bar.querySelector("input").focus();
+}
 
 function orderText(s) {
   let msg = `Hello ${SETTINGS.shopName}! I would like to order these return gifts:\n\n`;

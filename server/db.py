@@ -130,7 +130,7 @@ MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]  # add new SQL strings here for future chang
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
-    "shopName": "Return Gift Studio",
+    "shopName": "Nellai Return Gifts",
     "tagline": "Thoughtful return gifts for every function",
     "whatsapp": "919999999999",
     "phone": "+91 [phone number]",
