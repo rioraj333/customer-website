@@ -79,6 +79,7 @@ loadShop().then(() => {
             <button class="btn btn-main" id="add">🛒 Add to cart</button>
             <button class="btn btn-wa" id="buy">${LIVE ? "⚡ Buy now" : "💬 Order on WhatsApp"}</button>
           </div>`}
+        ${heartButton(p.id, true)}
         <dl class="facts">
           ${p.material ? `<dt>Material</dt><dd>${esc(p.material)}</dd>` : ""}
           ${p.sizeInfo ? `<dt>Size</dt><dd>${esc(p.sizeInfo)}</dd>` : ""}

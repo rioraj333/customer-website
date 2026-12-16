@@ -34,6 +34,7 @@ function loadShop() {
       clearTimeout(timer);
     }
     loadCart();
+    loadWish();
   })();
   return _shopLoading;
 }
@@ -74,6 +75,7 @@ function renderChrome(active) {
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
         <div class="nav-right">
+          <a class="wish-btn ${active === "wishlist" ? "on" : ""}" href="wishlist.html" aria-label="Your wishlist" title="Your wishlist">♥ <em id="wishCount" hidden>0</em></a>
           <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒 <span class="lbl">Cart</span> <em id="count">0</em></button>
           <button class="menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">☰</button>
         </div>
@@ -89,7 +91,7 @@ function renderChrome(active) {
           <p>${esc(SETTINGS.tagline)}. Bulk return gifts for weddings, poojas, baby showers, birthdays and every function.</p>
         </div>
         <div><h4>Shop by occasion</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
-        <div><h4>Help</h4><a href="about.html">About us</a><a href="contact.html">Contact</a><a href="about.html#faq">Questions</a><a href="${waLink("Hello! I have a question.")}" target="_blank" rel="noopener">WhatsApp us</a>
+        <div><h4>Help</h4><a href="about.html">About us</a><a href="contact.html">Contact</a><a href="about.html#faq">Questions</a><a href="wishlist.html">Your wishlist</a><a href="${waLink("Hello! I have a question.")}" target="_blank" rel="noopener">WhatsApp us</a>
           ${social.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
         <div><h4>Visit us</h4><p>${SETTINGS.address.map(esc).join("<br>")}</p><p>${esc(SETTINGS.phone)}</p></div>
       </div>
@@ -109,6 +111,7 @@ function renderChrome(active) {
       </aside>
     </div>`);
   renderCart();
+  renderWishCount();
 }
 
 // ---------- Product card ----------
@@ -116,6 +119,7 @@ function productCard(p) {
   const c = catBySlug(p.cat);
   const from = p.tiers.length > 1 ? `<small>from</small> <b>${rupee(p.bestPrice)}</b><small>/piece</small>` : `<b>${rupee(p.price)}</b><small>/piece</small>`;
   return `
+    <div class="card-wrap">
     <a class="card" href="product.html?id=${p.id}">
       <div class="thumb" style="background-image:url('${esc(p.img)}')">
         ${p.soldOut ? `<span class="badge sold">Out of stock</span>` : p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ""}
@@ -128,8 +132,56 @@ function productCard(p) {
         <div class="price">${from}</div>
         <span class="moq">Min. order ${p.moq} pieces</span>
       </div>
-    </a>`;
+    </a>
+    ${heartButton(p.id)}
+    </div>`;
 }
+
+// ---------- Wishlist (kept in the browser, no sign-up) ----------
+// A list of product ids. Customers can share it as a link: wishlist.html?ids=3,7,11
+let wish = [];
+function loadWish() {
+  try { wish = JSON.parse(localStorage.getItem("rg_wish") || "[]"); } catch (e) { wish = []; }
+  if (!Array.isArray(wish)) wish = [];
+  wish = [...new Set(wish.map(Number))].filter(id => productById(id));
+  saveWish();
+}
+function saveWish() {
+  try { localStorage.setItem("rg_wish", JSON.stringify(wish)); } catch (e) { /* private mode */ }
+  renderWishCount();
+}
+const inWish = id => wish.includes(Number(id));
+function heartButton(id, big) {
+  const on = inWish(id);
+  return `<button type="button" class="${big ? "save-btn" : "heart"} ${on ? "on" : ""}" data-wish="${id}" ${big ? 'data-big="1"' : ""}
+    aria-pressed="${on}" aria-label="${on ? "Remove from wishlist" : "Save to wishlist"}">${heartText(on, big)}</button>`;
+}
+const heartText = (on, big) => big ? (on ? "♥ Saved to wishlist" : "♡ Save to wishlist") : (on ? "♥" : "♡");
+function setWish(id, on) {
+  id = Number(id);
+  wish = on ? (inWish(id) ? wish : [...wish, id]) : wish.filter(x => x !== id);
+  saveWish();
+  document.querySelectorAll(`[data-wish="${id}"]`).forEach(b => {
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+    b.setAttribute("aria-label", on ? "Remove from wishlist" : "Save to wishlist");
+    b.textContent = heartText(on, b.dataset.big);
+  });
+  document.dispatchEvent(new CustomEvent("wishchange"));
+}
+function renderWishCount() {
+  const el = document.getElementById("wishCount");
+  if (el) { el.textContent = wish.length; el.hidden = !wish.length; }
+}
+// one click handler for every heart on every page
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-wish]");
+  if (!b) return;
+  e.preventDefault();
+  const on = !inWish(b.dataset.wish);
+  setWish(b.dataset.wish, on);
+  toast(on ? "Saved to your wishlist ♥" : "Removed from your wishlist");
+});
 
 // ---------- Cart (kept in the browser, shared across pages) ----------
 // A list of lines: {id, variant, custom, qty}. Same product + colour + printed text = one line.

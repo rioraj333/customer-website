@@ -10,7 +10,7 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 ## Parts
 | Folder | What it is |
 |---|---|
-| `index.html`, `shop.html`, `product.html`, `checkout.html`, `about.html`, `contact.html`, `404.html`, `css/`, `js/`, `images/` | the customer website |
+| `index.html`, `shop.html`, `product.html`, `wishlist.html`, `checkout.html`, `about.html`, `contact.html`, `404.html`, `css/`, `js/`, `images/` | the customer website |
 | `admin/` | the owner's admin panel (`/admin/`): orders, products, bulk prices, photos, stock, settings |
 | `server/` | the shop server (Python, Flask + SQLite): saves orders, checks prices and stock |
 | `deploy/` | hosting kit for a VPS (Nginx, gunicorn, systemd, daily backups). See `deploy/DEPLOY.md` |
@@ -24,6 +24,8 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 - **Printing rules per product:** an optional extra price per printed piece, and an optional higher minimum for printed pieces.
 - **Days to make / pack per product**, an **assorted designs** note, and a **festival section** on the home page
   (title in Settings, gifts picked per product). Combos are normal products in the "Combos & Hampers" category.
+- **Wishlist:** customers tap a heart to save gifts (kept in their browser, no sign-up), and share the list on WhatsApp
+  as a link (`wishlist.html?ids=3,7,11`) that family can open and save. Gifts without colours go to the cart at the minimum in one tap.
 - **Function date and occasion** are asked at checkout. The admin dashboard lists functions in the next 14 days.
 - **Minimum order value** (default ₹1,000), delivery charge and free-delivery limit are set in the admin.
 - **Checkout** saves the order (`/api/orders`). Prices, minimums and stock are always checked on the server.

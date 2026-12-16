@@ -95,7 +95,27 @@ header{background:rgba(255,250,242,.95);backdrop-filter:blur(6px);position:stick
 .badge{position:absolute;top:12px;left:12px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:800;padding:3px 10px;border-radius:20px}
 .badge.sold{background:#555;color:#fff}
 .pers{position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,.95);color:var(--red);font-size:12px;font-weight:800;padding:3px 10px;border-radius:20px}
-.fest{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;font-size:16px}
+.card-wrap{position:relative;display:flex}
+.card-wrap .card{flex:1}
+.heart{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:none;background:rgba(255,255,255,.95);color:var(--red);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12);display:grid;place-items:center;transition:.15s}
+.heart:hover{transform:scale(1.08)}
+.heart.on{background:var(--red);color:#fff}
+.save-btn{background:none;border:1.5px solid var(--line);border-radius:30px;padding:9px 18px;font-weight:700;color:var(--red);cursor:pointer;margin-top:12px}
+.save-btn:hover{border-color:var(--red)}
+.save-btn.on{background:#fde8ec;border-color:#f3c3cc}
+.wish-btn{display:flex;align-items:center;gap:6px;color:var(--red);font-size:20px;padding:6px 10px;border-radius:30px;border:1.5px solid var(--line);background:#fff;line-height:1}
+.wish-btn:hover,.wish-btn.on{border-color:var(--red)}
+.wish-btn em{font-style:normal;font-size:13px;font-weight:800;background:var(--red);color:#fff;border-radius:20px;min-width:22px;padding:2px 6px;text-align:center}
+.wish-btn em[hidden]{display:none}
+.wlist{display:grid;gap:14px;max-width:860px;margin:0 auto}
+.witem{display:grid;grid-template-columns:96px 1fr auto;gap:16px;align-items:center;background:#fff;border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.witem .sw{width:96px;height:96px;border-radius:12px;background:#f5ecdf center/cover}
+.witem h3{font-family:var(--body);font-weight:700;font-size:17px;color:var(--ink)}
+.witem .acts{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.witem .acts .btn{padding:10px 18px;font-size:14px}
+.witem .rm{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}
+.wbar{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:0 auto 26px;max-width:860px}
+.fest{position:absolute;bottom:10px;right:10px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;font-size:16px}
 .note-line{font-size:14px;color:var(--muted);margin-top:6px}
 .note-line b{color:var(--ink)}
 .festival{background:linear-gradient(135deg,#fff1d2,#ffe3a3)}
@@ -288,10 +308,17 @@ footer p{margin-top:10px;opacity:.85}
   .card h3{font-size:14px}
   .price b{font-size:17px}
   .steps,.fgrid,.row2{grid-template-columns:1fr}
-  .logo span{font-size:18px}
+  .logo span{font-size:16px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .logo img{width:38px;height:38px}
+  .nav{gap:8px}
+  .nav-right{gap:6px}
   .cart-btn{padding:8px 12px}
   .cart-btn .lbl{display:none}
   .pd{gap:24px}
+  .witem{grid-template-columns:72px 1fr;gap:12px}
+  .witem .sw{width:72px;height:72px}
+  .witem .acts{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .wish-btn{padding:6px 8px}
   .form{padding:18px}
   .facts{grid-template-columns:100px 1fr}
 }

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wishlist</title>
+<meta name="description" content="Your saved return gift ideas. Share the list with family on WhatsApp.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/brand/icon.svg">
+<link rel="icon" type="image/png" href="images/brand/icon-64.png">
+<link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
+</head>
+<body>
+<div class="banner"><h1 id="title">Your wishlist</h1><p id="sub">Gifts you saved. Share them with family and decide together.</p></div>
+<section style="padding-top:36px">
+  <div class="wrap">
+    <div class="wbar" id="bar"></div>
+    <div class="wlist" id="list"></div>
+  </div>
+</section>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+loadShop().then(() => {
+  renderChrome("wishlist");
+  document.title = "Wishlist | " + SETTINGS.shopName;
+  // a list someone shared: wishlist.html?ids=3,7,11
+  const sharedIds = (param("ids") || "").split(",").map(Number).filter((id, i, a) => productById(id) && a.indexOf(id) === i);
+  const shared = sharedIds.length > 0;
+  if (shared) {
+    document.getElementById("title").textContent = "A wishlist shared with you";
+    document.getElementById("sub").textContent = "Return gift ideas someone saved for a function. Save the ones you like to your own wishlist.";
+  }
+  const ids = () => shared ? sharedIds : wish;
+
+  function shareText() {
+    const list = wish.map(productById).filter(Boolean);
+    const link = location.protocol.startsWith("http") ? `${location.origin}${location.pathname}?ids=${wish.join(",")}` : "";
+    return `Return gift ideas from ${SETTINGS.shopName}:\n\n` +
+      list.map(p => `• ${p.name}: ${p.tiers.length > 1 ? "from " : ""}${rupee(p.bestPrice)} per piece (min. ${p.moq})`).join("\n") +
+      (link ? `\n\nSee the list: ${link}` : "") + "\n\nWhich ones do you like?";
+  }
+
+  function render() {
+    const list = ids().map(productById).filter(Boolean);
+    const bar = document.getElementById("bar");
+    if (shared) {
+      const missing = sharedIds.filter(id => !inWish(id)).length;
+      bar.innerHTML = (missing ? `<button class="btn btn-main" id="saveAll">♥ Save all ${missing} to my wishlist</button>` : `<span class="small">All of these are in your wishlist.</span>`) +
+        `<a class="btn btn-line" href="wishlist.html">Open my wishlist</a>`;
+      const sa = document.getElementById("saveAll");
+      if (sa) sa.onclick = () => { sharedIds.forEach(id => setWish(id, true)); toast("Saved to your wishlist ♥"); render(); };
+    } else {
+      bar.innerHTML = list.length ? `<a class="btn btn-wa" id="share" target="_blank" rel="noopener">💬 Share on WhatsApp</a>
+        <button class="btn btn-line" id="clear">Clear wishlist</button>` : "";
+      if (list.length) {
+        document.getElementById("share").href = `https://wa.me/?text=${encodeURIComponent(shareText())}`;
+        document.getElementById("clear").onclick = () => {
+          if (!confirm("Remove all gifts from your wishlist?")) return;
+          [...wish].forEach(id => setWish(id, false)); render();
+        };
+      }
+    }
+    document.getElementById("list").innerHTML = list.length ? list.map(p => {
+      const c = catBySlug(p.cat);
+      const quick = !p.soldOut && !p.variants;  // one tap adds the minimum; gifts with colours need a choice
+      return `
+      <div class="witem">
+        <a class="sw" href="product.html?id=${p.id}" style="background-image:url('${esc(p.img)}')" aria-label="${esc(p.name)}"></a>
+        <div>
+          <span class="type">${c ? esc(c.name) : ""}</span>
+          <h3><a href="product.html?id=${p.id}">${esc(p.name)}</a></h3>
+          <div class="price">${p.tiers.length > 1 ? "<small>from</small> " : ""}<b>${rupee(p.bestPrice)}</b><small>/piece</small></div>
+          <span class="moq">${p.soldOut ? "Out of stock right now" : `Min. order ${p.moq} pieces`}</span>
+        </div>
+        <div class="acts">
+          ${quick ? `<button class="btn btn-main" data-add="${p.id}">🛒 Add ${p.moq} to cart</button>` :
+            `<a class="btn btn-main" href="product.html?id=${p.id}">${p.soldOut ? "See details" : "Choose colour →"}</a>`}
+          ${shared ? heartButton(p.id, true) : `<button class="rm" data-remove="${p.id}">Remove</button>`}
+        </div>
+      </div>`;
+    }).join("") : `<p class="empty">${shared ? "The gifts in this list are no longer available." : "Your wishlist is empty. Tap the ♡ on any gift to save it here."}<br><a href="shop.html">Browse return gifts →</a></p>`;
+
+    document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
+      const p = productById(b.dataset.add);
+      const n = addToCart(p.id, NO_VARIANT, p.moq, "");
+      toast(n ? `Added ${n} to your cart ✓ Change the number in the cart.` : "No more pieces available");
+      if (n) toggleCart(true);
+    });
+    document.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { setWish(b.dataset.remove, false); render(); });
+  }
+  document.addEventListener("wishchange", () => { if (shared) render(); });
+  render();
+});
+</script>
+</body>
+</html>
