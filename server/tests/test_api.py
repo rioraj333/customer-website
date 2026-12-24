@@ -448,23 +448,45 @@ def slide_body(**kw):
     return s
 
 
-def test_slides_show_only_between_their_dates(client):
+def picture(colour="orange", size=(1000, 1000)):
+    buf = io.BytesIO()
+    Image.new("RGB", size, colour).save(buf, "PNG")
+    buf.seek(0)
+    return buf
+
+
+def add_picture(client, h, sid, colour="orange"):
+    r = client.post(f"/api/admin/slides/{sid}/images", data={"photo": (picture(colour), "p.png")}, headers=h,
+                    content_type="multipart/form-data")
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()
+
+
+def new_show(client, h, **kw):
+    sid = client.post("/api/admin/slides", json=slide_body(**kw), headers=h).get_json()["id"]
+    add_picture(client, h, sid)
+    return sid
+
+
+def test_seasonal_slideshows_show_only_between_their_dates(client):
     h = login(client)
     day = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
     for s in client.get("/api/admin/slides", headers=h).get_json()["slides"]:  # start clean
         client.delete(f"/api/admin/slides/{s['id']}", headers=h)
-    client.post("/api/admin/slides", json=slide_body(title="Now", startDate=day(-2), endDate=day(5)), headers=h)
-    client.post("/api/admin/slides", json=slide_body(title="Later", startDate=day(10)), headers=h)
-    client.post("/api/admin/slides", json=slide_body(title="Past", endDate=day(-1)), headers=h)
-    client.post("/api/admin/slides", json=slide_body(title="Off", active=False), headers=h)
-    client.post("/api/admin/slides", json=slide_body(title="Always"), headers=h)
+    new_show(client, h, title="Now", startDate=day(-2), endDate=day(5))
+    new_show(client, h, title="Later", startDate=day(10))
+    new_show(client, h, title="Past", endDate=day(-1))
+    new_show(client, h, title="Off", active=False)
+    new_show(client, h, title="Always")
+    client.post("/api/admin/slides", json=slide_body(title="No pictures"), headers=h)
     assert [s["title"] for s in client.get("/api/shop").get_json()["slides"]] == ["Now", "Always"]
     status = {s["title"]: s["status"] for s in client.get("/api/admin/slides", headers=h).get_json()["slides"]}
-    assert status == {"Now": "Showing", "Later": "Scheduled", "Past": "Ended", "Off": "Hidden", "Always": "Showing"}
+    assert status == {"Now": "Showing", "Later": "Scheduled", "Past": "Ended", "Off": "Hidden", "Always": "Showing",
+                      "No pictures": "Showing"}
 
 
 @pytest.mark.parametrize("changes,msg", [
-    ({"title": ""}, "slide title"),
+    ({"title": ""}, "slideshow title"),
     ({"link": "javascript:alert(1)"}, "button link"),
     ({"link": "http://example.com"}, "button link"),
     ({"link": ""}, "where the button goes"),
@@ -483,22 +505,57 @@ def test_slide_links_allowed(client):
         assert client.post("/api/admin/slides", json=slide_body(link=link), headers=h).status_code == 201, link
 
 
-def test_slide_picture_order_and_delete(client, app_mod):
+def test_one_slideshow_has_many_pictures(client, app_mod):
+    h = login(client)
+    sid = client.post("/api/admin/slides", json=slide_body(title="Diwali"), headers=h).get_json()["id"]
+    for colour in ("red", "gold", "green"):
+        d = add_picture(client, h, sid, colour)
+    show = next(s for s in d["slides"] if s["id"] == sid)
+    assert len(show["images"]) == 3
+    paths = [os.path.join(app_mod.UPLOAD_DIR, os.path.basename(i["path"])) for i in show["images"]]
+    with Image.open(paths[0]) as im:
+        assert im.size == (1600, 640)
+    # on the website: one slideshow, three pictures, each shown with its words
+    live = next(s for s in client.get("/api/shop").get_json()["slides"] if s["title"] == "Diwali")
+    assert len(live["images"]) == 3 and live["buttonText"] == "Shop now"
+    # move the last picture first, delete one, then delete the slideshow (its files go too)
+    ids = [i["id"] for i in show["images"]]
+    r = client.post(f"/api/admin/slides/{sid}/images/order", json={"ids": ids[::-1]}, headers=h)
+    assert [i["id"] for i in next(s for s in r.get_json()["slides"] if s["id"] == sid)["images"]] == ids[::-1]
+    client.delete(f"/api/admin/slides/{sid}/images/{ids[0]}", headers=h)
+    assert not os.path.exists(paths[0])
+    client.delete(f"/api/admin/slides/{sid}", headers=h)
+    assert not any(os.path.exists(p) for p in paths)
+
+
+def test_slideshow_picture_limit(client, app_mod):
     h = login(client)
     sid = client.post("/api/admin/slides", json=slide_body(), headers=h).get_json()["id"]
-    buf = io.BytesIO()
-    Image.new("RGB", (1000, 1000), "orange").save(buf, "PNG")
-    buf.seek(0)
-    r = client.post(f"/api/admin/slides/{sid}/image", data={"photo": (buf, "s.png")}, headers=h, content_type="multipart/form-data")
-    img = next(s for s in r.get_json()["slides"] if s["id"] == sid)["img"]
-    path = os.path.join(app_mod.UPLOAD_DIR, os.path.basename(img))
-    with Image.open(path) as im:
-        assert im.size == (1600, 640)
-    ids = [s["id"] for s in client.get("/api/admin/slides", headers=h).get_json()["slides"]]
-    r = client.post("/api/admin/slides/order", json={"ids": ids[::-1]}, headers=h)
-    assert [s["id"] for s in r.get_json()["slides"]] == ids[::-1]
-    client.delete(f"/api/admin/slides/{sid}", headers=h)
-    assert not os.path.exists(path)  # the picture file is removed too
+    for _ in range(app_mod.MAX_SLIDE_IMAGES):
+        add_picture(client, h, sid)
+    r = client.post(f"/api/admin/slides/{sid}/images", data={"photo": (picture(), "p.png")}, headers=h,
+                    content_type="multipart/form-data")
+    assert r.status_code == 400 and "up to 10 pictures" in r.get_json()["error"]
+
+
+def test_default_slideshow(client):
+    h = login(client)
+    d = client.get("/api/admin/slides", headers=h).get_json()
+    default = d["default"]
+    assert default["kind"] == "default" and len(default["images"]) == 3   # the sample pictures
+    assert all(s["kind"] == "season" for s in d["slides"])
+    shop = client.get("/api/shop").get_json()
+    assert len(shop["defaultSlides"]["images"]) == 3
+    # words are optional, dates are not used, and it can't be deleted
+    r = client.put(f"/api/admin/slides/{default['id']}", json={"title": "", "buttonText": "", "link": "shop.html"}, headers=h)
+    assert r.status_code == 200
+    assert client.delete(f"/api/admin/slides/{default['id']}", headers=h).status_code == 400
+    # the owner swaps in a new picture of the latest gifts
+    add_picture(client, h, default["id"], "pink")
+    assert len(client.get("/api/shop").get_json()["defaultSlides"]["images"]) == 4
+    # the default slideshow never appears among the seasonal ones, and can't be re-ordered with them
+    ids = [s["id"] for s in d["slides"]]
+    assert client.post("/api/admin/slides/order", json={"ids": ids + [default["id"]]}, headers=h).status_code == 400
 
 
 def test_v2_database_upgrades_to_slides(tmp_path):
@@ -512,15 +569,31 @@ def test_v2_database_upgrades_to_slides(tmp_path):
     c.execute("INSERT INTO categories (slug, name) VALUES ('pooja', 'Pooja')")
     db.migrate(c)
     assert c.execute("SELECT active FROM categories").fetchone()[0] == 1
-    assert c.execute("SELECT COUNT(*) FROM slides").fetchone()[0] == 0  # no sample slides added to a live shop
+    assert c.execute("SELECT COUNT(*) FROM slides WHERE kind='season'").fetchone()[0] == 0  # no samples added to a live shop
+    assert c.execute("SELECT COUNT(*) FROM slides WHERE kind='default'").fetchone()[0] == 1
     c.close()
 
 
-def test_admin_can_add_many_slides(client):
-    """No limit on slides: the owner can add 4, 5 or more, and all live ones show on the website."""
+def test_v3_single_picture_slides_keep_their_picture(tmp_path):
+    import db
+    importlib.reload(db)
+    c = db.connect(str(tmp_path / "v3.db"))
+    for sql in db.MIGRATIONS[:3]:
+        for stmt in [s.strip() for s in sql.split(";") if s.strip()]:
+            c.execute(stmt)
+    c.execute("PRAGMA user_version = 3")
+    c.execute("INSERT INTO categories (slug, name) VALUES ('pooja', 'Pooja')")
+    c.execute("INSERT INTO slides (title, img, created_at, updated_at) VALUES ('Diwali', '/uploads/abc.jpg', 0, 0)")
+    db.migrate(c)
+    row = c.execute("SELECT s.kind, i.path FROM slides s JOIN slide_images i ON i.slide_id=s.id WHERE s.title='Diwali'").fetchone()
+    assert tuple(row) == ("season", "/uploads/abc.jpg")
+    c.close()
+
+
+def test_admin_can_add_many_slideshows(client):
+    """No limit on seasonal slideshows: the owner can add 4, 5 or more, and all live ones show on the website."""
     h = login(client)
     for i in range(1, 6):
-        r = client.post("/api/admin/slides", json=slide_body(title=f"Festival slide {i}"), headers=h)
-        assert r.status_code == 201, r.get_json()
+        new_show(client, h, title=f"Festival slide {i}")
     titles = [s["title"] for s in client.get("/api/shop").get_json()["slides"]]
     assert [t for t in titles if t.startswith("Festival slide")] == [f"Festival slide {i}" for i in range(1, 6)]

@@ -45,8 +45,11 @@ const PAY_OPTIONS = {{ "COD": "Cash on delivery", "UPI": "UPI (GPay, PhonePe, Pa
 
 const CATEGORIES = {dump(seed["categories"])};
 
-// Home page slides. Each shows only between its startDate and endDate (empty = no limit).
+// Home page seasonal slideshows: each shows its pictures only between its startDate and endDate (empty = no limit).
 const SLIDES = {dump([dict(s, id=i + 1) for i, s in enumerate(seed.get("slides", []))])};
+
+// The slideshow shown when no seasonal one is on.
+const DEFAULT_SLIDES = {dump(seed.get("defaultSlides") or {"images": []})};
 
 const PRODUCTS = {dump(products)};
 """

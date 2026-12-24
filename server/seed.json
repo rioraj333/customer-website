@@ -1,8 +1,10 @@
 {
   "_note": "SAMPLE DATA ONLY. Loaded into the database on the very first start. Replace with the client's real products in the admin panel. Also used to build js/data.js (run: python make_data_js.py).",
+  "defaultSlides": { "title": "", "subtitle": "", "buttonText": "", "link": "shop.html",
+    "images": ["images/slides/default-1.jpg", "images/slides/default-2.jpg", "images/slides/default-3.jpg"] },
   "slides": [
     { "title": "Pongal & Sankranti return gifts", "subtitle": "Brass, pooja sets and festive boxes. Order by 10 January for delivery before Bhogi.",
-      "buttonText": "Shop festival gifts", "link": "shop.html?budget=festival", "img": "images/slides/pongal.svg",
+      "buttonText": "Shop festival gifts", "link": "shop.html?budget=festival", "images": ["images/slides/pongal.svg"],
       "startDate": "2026-12-15", "endDate": "2027-01-16" }
   ],
   "categories": [

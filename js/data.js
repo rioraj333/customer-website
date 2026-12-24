@@ -71,19 +71,34 @@ const CATEGORIES = [
  }
 ];
 
-// Home page slides. Each shows only between its startDate and endDate (empty = no limit).
+// Home page seasonal slideshows: each shows its pictures only between its startDate and endDate (empty = no limit).
 const SLIDES = [
  {
   "title": "Pongal & Sankranti return gifts",
   "subtitle": "Brass, pooja sets and festive boxes. Order by 10 January for delivery before Bhogi.",
   "buttonText": "Shop festival gifts",
   "link": "shop.html?budget=festival",
-  "img": "images/slides/pongal.svg",
+  "images": [
+   "images/slides/pongal.svg"
+  ],
   "startDate": "2026-12-15",
   "endDate": "2027-01-16",
   "id": 1
  }
 ];
+
+// The slideshow shown when no seasonal one is on.
+const DEFAULT_SLIDES = {
+ "title": "",
+ "subtitle": "",
+ "buttonText": "",
+ "link": "shop.html",
+ "images": [
+  "images/slides/default-1.jpg",
+  "images/slides/default-2.jpg",
+  "images/slides/default-3.jpg"
+ ]
+};
 
 const PRODUCTS = [
  {

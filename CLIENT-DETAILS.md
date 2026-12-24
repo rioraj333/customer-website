@@ -12,7 +12,8 @@ Everything below is sample data right now. Tick each one when the real details a
 
 ## Selling rules
 - [ ] Occasions and a photo for each: admin **Occasions**
-- [ ] Festival slides for the year (picture, words, dates): admin **Slides** (the two sample slides can be deleted)
+- [ ] Latest shop pictures for the default slideshow: admin **Slides** → Default slideshow
+- [ ] Festival slideshows for the year (words, dates, pictures): admin **Slides** (the sample Pongal one can be deleted)
 - [ ] Products: name, photos, price for 1 piece, bulk discounts (e.g. 50+ at ₹75 each), colours, can a name be printed?: admin **Products**
 - [ ] Minimum order value (now ₹1,000): admin **Settings**
 - [ ] Delivery charge (now ₹150), free delivery above (now ₹5,000), delivery areas: admin **Settings** + About page questions

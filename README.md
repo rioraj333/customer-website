@@ -28,7 +28,8 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 - **Wishlist:** customers tap a heart to save gifts (kept in their browser, no sign-up), and share the list on WhatsApp
   as a link (`wishlist.html?ids=3,7,11`) that family can open and save. Gifts without colours go to the cart in one tap.
 - **Occasions** (categories) are added, renamed, ordered, hidden and deleted in the admin (Occasions).
-- **Home page slides** are set in the admin (Slides), each with a picture and start / end dates; only today's slides show.
+- **Home page slideshows** are set in the admin (Slides): seasonal slideshows (title, button, start / end dates, up to 10 pictures)
+  play between their dates; a default slideshow, whose pictures the owner can change, plays when none is on.
 - **Function date and occasion** are asked at checkout. The admin dashboard lists functions in the next 14 days.
 - **Minimum order value** (default ₹1,000), delivery charge and free-delivery limit are set in the admin.
 - **Checkout** saves the order (`/api/orders`). Prices, the printing minimum, the minimum order value and stock are always checked on the server.

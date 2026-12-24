@@ -47,16 +47,24 @@ in the shop filters and in the footer.
 - **Delete** works only when no gift uses the occasion: move those gifts to another occasion first.
 - Choose the occasion for each gift on the product's page.
 
-## Home page slides
-**Slides** are the big moving banners at the top of the home page.
-1. **+ Add slide**: write the title, a second line and the button words, and choose where the button goes
-   (an occasion, festival gifts, all gifts, or another page).
-2. Set the **start and end dates**. The slide appears and disappears by itself, so you can prepare a Diwali slide in September.
-   Leave the dates empty for a slide that always shows.
-3. Save, then **add a wide picture** (it is cropped to 1600 × 640). Keep the left part plain: the words sit there.
-4. **▲ ▼** set the order. Each slide shows for 5 seconds.
+## Home page slideshows (Slides)
+The cover at the top of the home page plays pictures one after another. They come from **Slides**:
 
-The list shows each slide as *Showing now*, *Scheduled*, *Ended* or *Hidden*. With no slide showing, the cover shows its built-in gift pictures.
+**Seasonal slideshows** (top of the page), for example Diwali or Pongal:
+1. **+ Add seasonal slideshow**: write the title, a second line and the button words, and choose where the button goes.
+   These words show on every picture of the slideshow.
+2. Set the **start and end dates**. It starts and stops by itself, so you can prepare Diwali in September.
+   Leave the dates empty for a slideshow that is always on.
+3. Save, then **add pictures**: choose several at once, up to 10. Use ◀ ▶ to change their order, 🗑 to delete one.
+   Wide pictures work best (cropped to 1600 × 640). Keep the left side plain: the words sit there.
+4. If two seasonal slideshows are on at the same time, both play, in the order set with ▲ ▼.
+
+**Default slideshow** (bottom of the page): plays whenever no seasonal slideshow is on.
+Change its pictures any time to show your latest gifts: add new ones, delete old ones, change the order.
+Words on these pictures are optional: leave the title empty for pictures only. It can't be deleted.
+
+The list shows each seasonal slideshow as *Showing now*, *Scheduled*, *Ended* or *Hidden*, and the default one as
+*Playing now* or *Waiting*.
 
 ## Stock
 Orders take pieces out of stock automatically. Use **Add / remove…** when new stock arrives or pieces are damaged.

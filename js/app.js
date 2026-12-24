@@ -29,6 +29,7 @@ function loadShop() {
           CATEGORIES.splice(0, CATEGORIES.length, ...d.categories);
           PRODUCTS.splice(0, PRODUCTS.length, ...d.products);
           SLIDES.splice(0, SLIDES.length, ...(d.slides || []));
+          if (d.defaultSlides) Object.assign(DEFAULT_SLIDES, d.defaultSlides);
           LIVE = true;
         }
       } catch (e) { /* no server: keep the built-in data */ }
@@ -51,10 +52,10 @@ function unitPrice(p, qty) {
 }
 // "Save 25%" against the price for 1 piece
 const savePct = (p, price) => Math.round((1 - price / p.price) * 100);
-// Slides whose dates include today (the shop server already filters; this also covers the built-in copy)
+// Seasonal slideshows whose dates include today (the shop server already filters; this also covers the built-in copy)
 function liveSlides() {
   const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return SLIDES.filter(s => (!s.startDate || s.startDate <= t) && (!s.endDate || s.endDate >= t));
+  return SLIDES.filter(s => (s.images || []).length && (!s.startDate || s.startDate <= t) && (!s.endDate || s.endDate >= t));
 }
 function nextLevel(p, qty) { return p.tiers.find(t => t.min > qty) || null; }
 // pieces with a printed name pay the bulk price plus the product's printing charge

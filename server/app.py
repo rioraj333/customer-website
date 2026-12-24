@@ -43,6 +43,7 @@ MAX_TIERS = 6
 PHOTO_SIZE = (1200, 1200)   # square photos suit gift items
 CATEGORY_PHOTO_SIZE = (800, 800)
 SLIDE_PHOTO_SIZE = (1600, 640)  # wide banner, 5:2
+MAX_SLIDE_IMAGES = 10       # pictures in one slideshow
 # where a slide's button may point: a page of this site (e.g. shop.html?cat=pooja) or a full https:// link
 SLIDE_LINK_RE = re.compile(r"^(https://[^\s<>\"']+|/?[a-z0-9_\-]+\.html(\?[A-Za-z0-9_\-=&%.,]*)?(#[A-Za-z0-9_\-]*)?)$")
 MAX_ORDERS_PER_HOUR = 10
@@ -269,24 +270,38 @@ def public_settings(s):
     return {k: s[k] for k in db.DEFAULT_SETTINGS if k != "lowStockAt"}
 
 
+def slide_images(sid, admin=False):
+    rows = conn().execute("SELECT id, path FROM slide_images WHERE slide_id=? ORDER BY sort, id", (sid,))
+    return [{"id": r["id"], "path": r["path"]} if admin else r["path"] for r in rows]
+
+
 def slide_dict(r, admin=False):
+    """A slideshow: one title, line, button and dates, shown over each of its pictures in turn."""
     d = {"id": r["id"], "title": r["title"], "subtitle": r["subtitle"], "buttonText": r["button_text"],
-         "link": r["link"], "img": r["img"], "startDate": r["start_date"], "endDate": r["end_date"]}
+         "link": r["link"], "startDate": r["start_date"], "endDate": r["end_date"],
+         "images": slide_images(r["id"], admin)}
     if admin:
         t = today().isoformat()
         d["active"] = bool(r["active"])
-        d["status"] = ("Hidden" if not r["active"] else
+        d["kind"] = r["kind"]
+        d["status"] = ("Default" if r["kind"] == "default" else "Hidden" if not r["active"] else
                        "Scheduled" if r["start_date"] and r["start_date"] > t else
                        "Ended" if r["end_date"] and r["end_date"] < t else "Showing")
     return d
 
 
 def live_slides():
-    """Slides switched on whose dates include today (an empty date = no limit on that side)."""
+    """Seasonal slideshows switched on whose dates include today (an empty date = no limit on that side)."""
     t = today().isoformat()
-    rows = conn().execute("""SELECT * FROM slides WHERE active=1 AND (start_date='' OR start_date<=?)
+    rows = conn().execute("""SELECT * FROM slides WHERE kind='season' AND active=1 AND (start_date='' OR start_date<=?)
                              AND (end_date='' OR end_date>=?) ORDER BY sort, id""", (t, t))
-    return [slide_dict(r) for r in rows]
+    return [d for d in (slide_dict(r) for r in rows) if d["images"]]
+
+
+def default_slides():
+    """The slideshow shown when no seasonal one is on."""
+    r = conn().execute("SELECT * FROM slides WHERE kind='default' ORDER BY id LIMIT 1").fetchone()
+    return slide_dict(r) if r else None
 
 
 def slugify(name):
@@ -394,7 +409,7 @@ def register_routes(app):
         cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories WHERE active=1 ORDER BY sort, name")]
         prods = [public_product(p) for p in product_rows("active=1")]
         return {"settings": public_settings(db.get_settings(c)), "categories": cats, "products": prods,
-                "slides": live_slides(), "payOptions": payments.PAY_PREFS}
+                "slides": live_slides(), "defaultSlides": default_slides(), "payOptions": payments.PAY_PREFS}
 
     @app.get("/api/products/<int:pid>")
     def product(pid):
@@ -831,30 +846,38 @@ def register_routes(app):
             conn().execute("UPDATE categories SET sort=? WHERE slug=?", (i, s))
         return {"categories": category_list()}
 
-    # ---------- admin: home page slides ----------
+    # ---------- admin: home page slideshows ----------
+    # Seasonal slideshows (kind 'season') show between their dates, one after another; each has up to
+    # MAX_SLIDE_IMAGES pictures. The default slideshow (kind 'default', exactly one) shows when none is on.
 
     def slide_list():
-        return [slide_dict(r, admin=True) for r in conn().execute("SELECT * FROM slides ORDER BY sort, id")]
+        rows = conn().execute("SELECT * FROM slides ORDER BY sort, id").fetchall()
+        return {"slides": [slide_dict(r, admin=True) for r in rows if r["kind"] == "season"],
+                "default": next((slide_dict(r, admin=True) for r in rows if r["kind"] == "default"), None),
+                "today": today().isoformat(), "maxImages": MAX_SLIDE_IMAGES}
 
     def get_slide(sid):
         r = conn().execute("SELECT * FROM slides WHERE id=?", (sid,)).fetchone()
         if not r:
-            raise ApiError("Slide not found.", 404)
+            raise ApiError("Slideshow not found.", 404)
         return r
 
-    def slide_fields(data):
-        f = {"title": text(data, "title", "Slide title", 2, 70),
+    def slide_fields(data, kind="season"):
+        season = kind == "season"
+        f = {"title": text(data, "title", "Slideshow title", 2 if season else 0, 70, required=season),
              "subtitle": text(data, "subtitle", "Second line", 0, 140, required=False),
              "button_text": text(data, "buttonText", "Button words", 0, 30, required=False),
-             "link": text(data, "link", "Button link", 0, 300, required=False),
-             "start_date": text(data, "startDate", "Start date", 0, 10, required=False),
-             "end_date": text(data, "endDate", "End date", 0, 10, required=False),
-             "active": 0 if data.get("active") is False else 1}
+             "link": text(data, "link", "Button link", 0, 300, required=False)}
         if f["link"] and not SLIDE_LINK_RE.match(f["link"]):
             raise ApiError("The button link must be a page of this website (like shop.html?cat=pooja) "
                            "or a full link starting with https://")
         if f["button_text"] and not f["link"]:
             raise ApiError("Please choose where the button goes, or leave the button words empty.")
+        if not season:  # the default slideshow is always on and has no dates
+            return f
+        f.update({"start_date": text(data, "startDate", "Start date", 0, 10, required=False),
+                  "end_date": text(data, "endDate", "End date", 0, 10, required=False),
+                  "active": 0 if data.get("active") is False else 1})
         for k, label in (("start_date", "start date"), ("end_date", "end date")):
             if f[k]:
                 try:
@@ -868,7 +891,7 @@ def register_routes(app):
     @app.get("/api/admin/slides")
     @admin_required
     def slides():
-        return {"slides": slide_list(), "today": today().isoformat()}
+        return slide_list()
 
     @app.post("/api/admin/slides")
     @admin_required
@@ -876,51 +899,79 @@ def register_routes(app):
         f = slide_fields(body())
         c = conn()
         t = db.now()
-        nxt = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM slides").fetchone()[0]
+        nxt = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM slides WHERE kind='season'").fetchone()[0]
         cols = list(f.keys())
-        cur = c.execute(f"INSERT INTO slides ({','.join(cols)}, sort, created_at, updated_at) VALUES "
-                        f"({','.join('?' * len(cols))},?,?,?)", [f[k] for k in cols] + [nxt, t, t])
-        return {"slides": slide_list(), "id": cur.lastrowid}, 201
+        cur = c.execute(f"INSERT INTO slides ({','.join(cols)}, kind, sort, created_at, updated_at) VALUES "
+                        f"({','.join('?' * len(cols))},'season',?,?,?)", [f[k] for k in cols] + [nxt, t, t])
+        return dict(slide_list(), id=cur.lastrowid), 201
 
     @app.put("/api/admin/slides/<int:sid>")
     @admin_required
     def update_slide(sid):
-        get_slide(sid)
-        f = slide_fields(body())
+        f = slide_fields(body(), get_slide(sid)["kind"])
         sets = ",".join(f"{k}=?" for k in f)
         conn().execute(f"UPDATE slides SET {sets}, updated_at=? WHERE id=?", list(f.values()) + [db.now(), sid])
-        return {"slides": slide_list()}
+        return slide_list()
 
     @app.delete("/api/admin/slides/<int:sid>")
     @admin_required
     def delete_slide(sid):
-        s = get_slide(sid)
-        conn().execute("DELETE FROM slides WHERE id=?", (sid,))
-        remove_upload(s["img"])
-        return {"slides": slide_list()}
+        if get_slide(sid)["kind"] == "default":
+            raise ApiError("The default slideshow can't be deleted. You can change its pictures.")
+        paths = slide_images(sid)
+        conn().execute("DELETE FROM slides WHERE id=?", (sid,))  # its pictures go with it
+        for path in paths:
+            remove_upload(path)
+        return slide_list()
 
-    @app.post("/api/admin/slides/<int:sid>/image")
+    @app.post("/api/admin/slides/<int:sid>/images")
     @admin_required
-    def slide_image(sid):
-        s = get_slide(sid)
+    def add_slide_image(sid):
+        get_slide(sid)
         f = request.files.get("photo")
         if not f:
             raise ApiError("Please choose a picture.")
+        c = conn()
+        if c.execute("SELECT COUNT(*) FROM slide_images WHERE slide_id=?", (sid,)).fetchone()[0] >= MAX_SLIDE_IMAGES:
+            raise ApiError(f"A slideshow can have up to {MAX_SLIDE_IMAGES} pictures.")
         path = save_photo(f, SLIDE_PHOTO_SIZE)
-        conn().execute("UPDATE slides SET img=?, updated_at=? WHERE id=?", (path, db.now(), sid))
-        remove_upload(s["img"])
-        return {"slides": slide_list()}
+        nxt = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM slide_images WHERE slide_id=?", (sid,)).fetchone()[0]
+        c.execute("INSERT INTO slide_images (slide_id, path, sort) VALUES (?,?,?)", (sid, path, nxt))
+        c.execute("UPDATE slides SET updated_at=? WHERE id=?", (db.now(), sid))
+        return slide_list(), 201
+
+    @app.delete("/api/admin/slides/<int:sid>/images/<int:iid>")
+    @admin_required
+    def delete_slide_image(sid, iid):
+        row = conn().execute("SELECT path FROM slide_images WHERE id=? AND slide_id=?", (iid, sid)).fetchone()
+        if not row:
+            raise ApiError("Picture not found.", 404)
+        conn().execute("DELETE FROM slide_images WHERE id=?", (iid,))
+        remove_upload(row["path"])
+        return slide_list()
+
+    @app.post("/api/admin/slides/<int:sid>/images/order")
+    @admin_required
+    def order_slide_images(sid):
+        get_slide(sid)
+        ids = body().get("ids")
+        have = [r["id"] for r in conn().execute("SELECT id FROM slide_images WHERE slide_id=?", (sid,))]
+        if not isinstance(ids, list) or sorted(ids) != sorted(have):
+            raise ApiError("Picture order is not valid. Please refresh and try again.")
+        for i, iid in enumerate(ids):
+            conn().execute("UPDATE slide_images SET sort=? WHERE id=?", (i, iid))
+        return slide_list()
 
     @app.post("/api/admin/slides/order")
     @admin_required
     def order_slides():
         ids = body().get("ids")
-        have = [r["id"] for r in conn().execute("SELECT id FROM slides")]
+        have = [r["id"] for r in conn().execute("SELECT id FROM slides WHERE kind='season'")]
         if not isinstance(ids, list) or sorted(ids) != sorted(have):
-            raise ApiError("Slide order is not valid. Please refresh and try again.")
+            raise ApiError("Slideshow order is not valid. Please refresh and try again.")
         for i, sid in enumerate(ids):
             conn().execute("UPDATE slides SET sort=? WHERE id=?", (i, sid))
-        return {"slides": slide_list()}
+        return slide_list()
 
     @app.get("/api/admin/products")
     @admin_required

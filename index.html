@@ -67,7 +67,7 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
-// Cover pictures. To use real photos, add one like:
+// Built-in cover pictures, used only if the admin's default slideshow has no pictures. To add one:
 //   { href: "shop.html?cat=wedding", alt: "Wedding thamboolam bags", photo: "images/banners/wedding.jpg" }
 // (wide photo, about 2400 x 1000). "pics" slides show product pictures side by side.
 const COVER = [
@@ -78,11 +78,14 @@ const COVER = [
   { href: "shop.html?cat=festive", alt: "Sweet boxes, flower seed gift boxes and chocolate gift boxes", bg: "#f7ece9",
     pics: ["images/products/floral-sweet-box.jpg", "images/products/flower-seed-gift-box.jpg", "images/products/chocolate-gift-box.jpg"] },
 ];
-// Slides the owner sets in the admin (Slides) come first: each shows only between its start and end dates,
-// with its title, line and button over the picture. With no admin slide live today, COVER above shows.
+// The cover plays the owner's slideshows from the admin (Slides): every picture of today's seasonal
+// slideshows, each with its slideshow's title, line and button. With none on, the default slideshow plays;
+// COVER above is only a last fallback if the default slideshow has no pictures.
 function adminCover() {
-  return liveSlides().map(s => ({ href: s.link, alt: s.title, photo: s.img, bg: "#f4ede6",
-                                  title: s.title, subtitle: s.subtitle, button: s.link ? s.buttonText : "" }));
+  const shows = liveSlides();
+  const list = shows.length ? shows : ((DEFAULT_SLIDES.images || []).length ? [DEFAULT_SLIDES] : []);
+  return list.flatMap(s => s.images.map(img => ({ href: s.link, alt: s.title || "Return gifts", photo: img, bg: "#f4ede6",
+                                                  title: s.title, subtitle: s.subtitle, button: s.link ? s.buttonText : "" })));
 }
 function renderCover() {
   const box = document.getElementById("slides");

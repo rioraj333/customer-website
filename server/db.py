@@ -145,7 +145,23 @@ CREATE TABLE slides (
 CREATE INDEX idx_slides_sort ON slides(sort, id)
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]  # add new SQL strings here for future changes; never edit old ones
+SCHEMA_V4 = """
+CREATE TABLE slide_images (
+    id       INTEGER PRIMARY KEY,
+    slide_id INTEGER NOT NULL REFERENCES slides(id) ON DELETE CASCADE,
+    path     TEXT NOT NULL,
+    sort     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_slide_images ON slide_images(slide_id, sort);
+INSERT INTO slide_images (slide_id, path, sort) SELECT id, img, 0 FROM slides WHERE img != '';
+ALTER TABLE slides ADD COLUMN kind TEXT NOT NULL DEFAULT 'season';
+INSERT INTO slides (title, kind, active, sort, created_at, updated_at)
+    VALUES ('', 'default', 1, -1, CAST(strftime('%s','now') AS INTEGER), CAST(strftime('%s','now') AS INTEGER))
+"""
+# V4: a slide is now a slideshow with many pictures. kind 'season' = shown between its dates,
+# kind 'default' = the one slideshow shown when no seasonal one is on (the old single picture moves to slide_images)
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
@@ -211,11 +227,21 @@ def load_seed(conn):
         conn.execute("INSERT INTO categories (slug, name, note, img, sort) VALUES (?,?,?,?,?)",
                      (c["slug"], c["name"], c["note"], c["img"], i))
     t = now()
-    for i, s in enumerate(seed.get("slides", [])):
-        conn.execute("""INSERT INTO slides (title, subtitle, button_text, link, img, start_date, end_date, active, sort,
-                        created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,?,?,?)""",
-                     (s["title"], s.get("subtitle", ""), s.get("buttonText", ""), s.get("link", ""), s.get("img", ""),
-                      s.get("startDate", ""), s.get("endDate", ""), i, t, t))
+    for i, s in enumerate(seed.get("slides", [])):  # seasonal slideshows
+        cur = conn.execute("""INSERT INTO slides (title, subtitle, button_text, link, start_date, end_date, active, sort,
+                              kind, created_at, updated_at) VALUES (?,?,?,?,?,?,1,?,'season',?,?)""",
+                           (s["title"], s.get("subtitle", ""), s.get("buttonText", ""), s.get("link", ""),
+                            s.get("startDate", ""), s.get("endDate", ""), i, t, t))
+        for j, path in enumerate(s.get("images", [])):
+            conn.execute("INSERT INTO slide_images (slide_id, path, sort) VALUES (?,?,?)", (cur.lastrowid, path, j))
+    default = seed.get("defaultSlides") or {}
+    row = conn.execute("SELECT id FROM slides WHERE kind='default'").fetchone()
+    if row and default:  # the default slideshow row is made by SCHEMA_V4
+        conn.execute("UPDATE slides SET title=?, subtitle=?, button_text=?, link=? WHERE id=?",
+                     (default.get("title", ""), default.get("subtitle", ""), default.get("buttonText", ""),
+                      default.get("link", ""), row["id"]))
+        for j, path in enumerate(default.get("images", [])):
+            conn.execute("INSERT INTO slide_images (slide_id, path, sort) VALUES (?,?,?)", (row["id"], path, j))
     for p in seed["products"]:
         variants = p.get("variants") or []
         cur = conn.execute(

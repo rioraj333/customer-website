@@ -336,7 +336,6 @@ footer p{margin-top:10px;opacity:.85}
   .slide .caption{align-items:flex-end;background:linear-gradient(0deg,rgba(253,249,245,.96) 0%,rgba(253,249,245,.85) 42%,rgba(253,249,245,0) 72%)}
   .slide .caption .wrap{padding-bottom:22px}
   .slide .caption p{font-size:15px;margin-bottom:14px}
-  .slide img.photo{object-position:70% center}
   .witem{grid-template-columns:72px 1fr;gap:12px}
   .witem .sw{width:72px;height:72px}
   .witem .acts{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center}
