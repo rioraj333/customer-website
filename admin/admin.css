@@ -252,3 +252,7 @@ details.words summary{cursor:pointer;font-weight:600}
 dialog.confirm{border:1px solid var(--line);width:min(440px,92vw);margin:auto;padding:24px;box-shadow:0 20px 50px rgba(92,47,56,.2)}
 dialog.confirm::backdrop{background:rgba(58,46,43,.35)}
 dialog.confirm p{margin-bottom:8px}
+.table-wrap{overflow-x:auto}
+.shell>div,main{min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.row-btns{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;min-width:110px}

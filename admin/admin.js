@@ -199,7 +199,10 @@ function viewDashboard(d) {
 }
 
 function bindRowLinks() {
-  document.querySelectorAll("tr[data-href]").forEach(tr => tr.onclick = () => location.hash = tr.dataset.href);
+  document.querySelectorAll("tr[data-href]").forEach(tr => tr.onclick = e => {
+    if (e.target.closest("a,button,input,select")) return;  // links and buttons in the row do their own thing
+    location.hash = tr.dataset.href;
+  });
 }
 
 // ---------------------------------------------------------------- orders
@@ -212,7 +215,7 @@ async function viewOrders(qs, dash) {
     <div class="top"><h1>Orders</h1></div>
     <div class="tabs">${tabs.map(([v, t]) => `<a class="tab ${v === status ? "on" : ""}" href="#/orders?status=${v}${q ? "&q=" + encodeURIComponent(q) : ""}">${t}${STATUSES.includes(v) ? ` <em>${dash.counts[v]}</em>` : ""}</a>`).join("")}</div>
     <form class="filters" id="of"><input type="search" id="oq" placeholder="Search order no., name, phone, city or occasion" value="${esc(q)}"><button class="btn ghost">Search</button></form>
-    <div class="card" style="padding:6px 14px">
+    <div class="card table-wrap" style="padding:6px 14px">
       ${d.orders.length ? `<table>
         <thead><tr><th>Order</th><th>Customer</th><th>Function</th><th class="hide-m">Pieces</th><th class="right">Total</th><th>Status</th><th class="hide-m">Payment</th></tr></thead>
         <tbody>${d.orders.map(o => `
@@ -389,19 +392,20 @@ async function viewProducts() {
     <div class="top"><h1>Products <span class="muted small">(${d.products.length})</span></h1><a class="btn" href="#/products/new">+ Add product</a></div>
     <form class="filters" id="pf">
       <input type="search" id="pq" placeholder="Search name, material or description" value="${esc(q)}">
-      <select id="pc"><option value="">All categories</option>${CATS.map(c => `<option value="${esc(c.slug)}" ${c.slug === cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
+      <select id="pc"><option value="">All occasions</option>${CATS.map(c => `<option value="${esc(c.slug)}" ${c.slug === cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
       <button class="btn ghost">Search</button>
     </form>
-    <div class="card" style="padding:6px 14px">
+    <div class="card table-wrap" style="padding:6px 14px">
       ${d.products.length ? `<table>
-        <thead><tr><th>Product</th><th class="hide-m">Category</th><th class="right">Price / piece</th><th>Stock</th><th class="hide-m">On website</th></tr></thead>
+        <thead><tr><th>Product</th><th class="hide-m">Occasion</th><th class="right">Price / piece</th><th class="hide-m">Stock</th><th class="hide-m">On website</th><th class="right"><span class="sr">Edit</span></th></tr></thead>
         <tbody>${d.products.map(p => `
           <tr class="click" data-href="#/products/${p.id}">
-            <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><b>${esc(p.name)}</b>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ' <span title="Festival section">🪔</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
+            <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><a href="#/products/${p.id}"><b>${esc(p.name)}</b></a>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ' <span title="Festival section">🪔</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
             <td class="hide-m">${esc(catName(p.cat))}</td>
             <td class="right">${tierText(p)}</td>
-            <td><div class="stockchips">${Object.entries(p.stock).map(([s, n]) => `<span class="${n === 0 ? "zero" : n <= low ? "low" : ""}">${s === ONE ? "" : esc(s) + ": "}${n}</span>`).join("")}</div></td>
+            <td class="hide-m"><div class="stockchips">${Object.entries(p.stock).map(([s, n]) => `<span class="${n === 0 ? "zero" : n <= low ? "low" : ""}">${s === ONE ? "" : esc(s) + ": "}${n}</span>`).join("")}</div></td>
             <td class="hide-m">${p.active ? (p.soldOut ? '<span class="pill st-Cancelled">Out of stock</span>' : '<span class="pill st-Delivered">Showing</span>') : '<span class="pill hidden-pill">Hidden</span>'}</td>
+            <td class="right"><a class="btn ghost sm" href="#/products/${p.id}">✎ Edit</a></td>
           </tr>`).join("")}</tbody></table>` : `<p class="empty">No products found.</p>`}
     </div>`);
   $("#pf").onsubmit = e => { e.preventDefault(); location.hash = `#/products?q=${encodeURIComponent($("#pq").value.trim())}&cat=${$("#pc").value}`; };
@@ -660,7 +664,7 @@ async function viewInventory() {
     <div class="top"><h1>Stock</h1>
       <div class="tabs" style="margin:0"><a class="tab ${onlyLow ? "" : "on"}" href="#/inventory">All</a><a class="tab ${onlyLow ? "on" : ""}" href="#/inventory?low=1">Low &amp; out of stock</a></div></div>
     <p class="muted small" style="margin-bottom:14px">Use "Add / remove" when new stock arrives or pieces are damaged. Orders reduce stock automatically, and cancelled orders put it back.</p>
-    <div class="card" style="padding:6px 14px">
+    <div class="card table-wrap" style="padding:6px 14px">
       ${rows.length ? `<table>
         <thead><tr><th>Product</th><th>Colour / design</th><th>In stock</th><th class="right"></th></tr></thead>
         <tbody>${rows.map(({ p, s, n }) => `
@@ -741,14 +745,14 @@ async function viewOccasions() {
     <div class="top"><h1>Occasions</h1></div>
     <p class="muted small" style="margin-bottom:14px">Occasions group your gifts on the website: the home page, the shop filters and the footer. Use ▲ ▼ to set their order. Hide an occasion to take it off the website without losing anything.</p>
     <div class="grid2">
-      <div class="card" style="padding:6px 14px">
+      <div class="card table-wrap" style="padding:6px 14px">
         <table><thead><tr><th>Occasion</th><th class="right">Gifts</th><th class="hide-m">On website</th><th class="right"></th></tr></thead>
         <tbody>${CATS.map((c, i) => `
           <tr><td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(c.img))}')"></span>
               <span><a href="#/occasions/${encodeURIComponent(c.slug)}"><b>${esc(c.name)}</b></a><div class="small muted">${esc(c.note)}</div></span></div></td>
             <td class="right"><a href="#/products?cat=${encodeURIComponent(c.slug)}"><u>${c.products}</u></a></td>
             <td class="hide-m">${onOff(c.active)}</td>
-            <td class="right" style="white-space:nowrap"><button class="btn ghost sm" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Move up">▲</button>
+            <td class="right row-btns"><button class="btn ghost sm" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Move up">▲</button>
               <button class="btn ghost sm" data-mv="${i}" data-d="1" ${i < CATS.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button>
               <a class="btn ghost sm" href="#/occasions/${encodeURIComponent(c.slug)}">Edit</a>
               <button class="btn danger sm" data-odel="${esc(c.slug)}" ${CATS.length > 1 ? "" : "disabled"}>Delete</button></td></tr>`).join("")}</tbody></table>
