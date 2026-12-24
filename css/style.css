@@ -73,6 +73,13 @@ header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid 
 .cover-ctrl button:hover{background:#f3f3f3}
 
 
+/* admin slides in the cover: the owner's picture with a title, a line and a button on the left */
+.slide .caption{position:absolute;inset:0;display:flex;align-items:center;background:linear-gradient(90deg,rgba(253,249,245,.94) 0%,rgba(253,249,245,.78) 36%,rgba(253,249,245,0) 66%)}
+.slide .caption .wrap{max-width:1180px}
+.slide .caption h1,.slide .caption h2{font-size:clamp(30px,4.4vw,54px);max-width:520px;margin-bottom:10px}
+.slide .caption p{max-width:460px;font-size:17px;color:var(--ink);margin-bottom:22px}
+.slide .caption .btn{pointer-events:none}
+
 /* section headings */
 .head{text-align:center;margin-bottom:36px}
 .head h2{font-size:clamp(28px,3.5vw,38px)}
@@ -321,9 +328,14 @@ footer p{margin-top:10px;opacity:.85}
   .steps,.fgrid,.row2{grid-template-columns:1fr}
   .logo span{font-size:19px}
   .pd{gap:24px}
+  .slide .caption{align-items:flex-end;background:linear-gradient(0deg,rgba(253,249,245,.96) 0%,rgba(253,249,245,.85) 42%,rgba(253,249,245,0) 72%)}
+  .slide .caption .wrap{padding-bottom:22px}
+  .slide .caption p{font-size:15px;margin-bottom:14px}
+  .slide img.photo{object-position:70% center}
   .witem{grid-template-columns:72px 1fr;gap:12px}
   .witem .sw{width:72px;height:72px}
   .witem .acts{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center}
   .form{padding:18px}
   .facts{grid-template-columns:100px 1fr}
 }
+.cover-ctrl[hidden]{display:none}

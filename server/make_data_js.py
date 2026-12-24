@@ -45,6 +45,9 @@ const PAY_OPTIONS = {{ "COD": "Cash on delivery", "UPI": "UPI (GPay, PhonePe, Pa
 
 const CATEGORIES = {dump(seed["categories"])};
 
+// Home page slides. Each shows only between its startDate and endDate (empty = no limit).
+const SLIDES = {dump([dict(s, id=i + 1) for i, s in enumerate(seed.get("slides", []))])};
+
 const PRODUCTS = {dump(products)};
 """
     with open(OUT, "w", encoding="utf-8") as f:

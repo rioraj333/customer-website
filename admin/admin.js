@@ -81,7 +81,8 @@ async function logout() {
 
 // ---------------------------------------------------------------- shell
 const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/products", "🎁", "Products", "products"],
-             ["#/inventory", "📦", "Stock", "inventory"], ["#/settings", "⚙️", "Settings", "settings"]];
+             ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
+             ["#/settings", "⚙️", "Settings", "settings"]];
 
 function shell(active, html) {
   $("#app").innerHTML = `
@@ -124,6 +125,10 @@ async function route() {
     if (parts[0] === "products" && parts[1]) return viewProduct(parts[1] === "new" ? null : +parts[1]);
     if (parts[0] === "products") return viewProducts();
     if (parts[0] === "inventory") return viewInventory();
+    if (parts[0] === "occasions" && parts[1]) return viewOccasion(decodeURIComponent(parts[1]));
+    if (parts[0] === "occasions") return viewOccasions();
+    if (parts[0] === "slides" && parts[1]) return viewSlide(parts[1] === "new" ? null : +parts[1]);
+    if (parts[0] === "slides") return viewSlides();
     if (parts[0] === "settings") return viewSettings();
     location.hash = "#/";
   } catch (e) {
@@ -426,7 +431,7 @@ async function viewProduct(id) {
           <h2>Details</h2>
           <label class="field"><span>Product name *</span><input id="f_name" value="${esc(p.name)}" maxlength="120" placeholder="e.g. Brass Kumkum Box"></label>
           <div class="row">
-            <label class="field"><span>Category *</span><select id="f_cat">${CATS.map(c => `<option value="${esc(c.slug)}" ${c.slug === p.cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+            <label class="field"><span>Occasion *</span><select id="f_cat">${CATS.map(c => `<option value="${esc(c.slug)}" ${c.slug === p.cat ? "selected" : ""}>${esc(c.name)}${c.active === false ? " (hidden)" : ""}</option>`).join("")}</select><small><a href="#/occasions"><u>Add or change occasions</u></a></small></label>
             <label class="field"><span>Tag</span><input id="f_tag" value="${esc(p.tag)}" maxlength="20" placeholder="Bestseller, New…" list="tags"><datalist id="tags"><option>New</option><option>Bestseller</option><option>Traditional</option><option>Eco friendly</option><option>Kids' favourite</option></datalist></label>
           </div>
           <div class="row">
@@ -640,6 +645,219 @@ async function viewInventory() {
         <td>${m.order_id ? `<a href="#/orders/${m.order_id}"><u>${esc(m.reason)}</u></a>` : esc(m.reason)}</td></tr>`).join("")}</tbody></table></div>`;
     $("#hist").scrollIntoView({ behavior: "smooth" });
   });
+}
+
+// ---------------------------------------------------------------- occasions (categories)
+const onOff = on => on ? '<span class="pill st-Delivered">Showing</span>' : '<span class="pill hidden-pill">Hidden</span>';
+// move item i of a list up (-1) or down (+1)
+const swapped = (list, i, d) => { const l = [...list]; [l[i], l[i + d]] = [l[i + d], l[i]]; return l; };
+
+async function viewOccasions() {
+  document.title = "Occasions | Shop admin";
+  const d = await api("GET", "/categories");
+  CATS = d.categories;
+  shell("occasions", `
+    <div class="top"><h1>Occasions</h1></div>
+    <p class="muted small" style="margin-bottom:14px">Occasions group your gifts on the website: the home page, the shop filters and the footer. Use ▲ ▼ to set their order. Hide an occasion to take it off the website without losing anything.</p>
+    <div class="grid2">
+      <div class="card" style="padding:6px 14px">
+        <table><thead><tr><th>Occasion</th><th class="right">Gifts</th><th class="hide-m">On website</th><th class="right"></th></tr></thead>
+        <tbody>${CATS.map((c, i) => `
+          <tr><td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(c.img))}')"></span>
+              <span><a href="#/occasions/${encodeURIComponent(c.slug)}"><b>${esc(c.name)}</b></a><div class="small muted">${esc(c.note)}</div></span></div></td>
+            <td class="right"><a href="#/products?cat=${encodeURIComponent(c.slug)}"><u>${c.products}</u></a></td>
+            <td class="hide-m">${onOff(c.active)}</td>
+            <td class="right" style="white-space:nowrap"><button class="btn ghost sm" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Move up">▲</button>
+              <button class="btn ghost sm" data-mv="${i}" data-d="1" ${i < CATS.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button>
+              <a class="btn ghost sm" href="#/occasions/${encodeURIComponent(c.slug)}">Edit</a></td></tr>`).join("")}</tbody></table>
+      </div>
+      <form class="card" id="newOcc">
+        <h2>Add an occasion</h2>
+        <label class="field"><span>Name *</span><input id="o_name" maxlength="40" placeholder="e.g. Seemantham, Christmas, Corporate"></label>
+        <label class="field"><span>Short line</span><input id="o_note" maxlength="60" placeholder="e.g. Sweet boxes, frames"><small>Shown under the name on the home page.</small></label>
+        <p class="err" id="oerr"></p>
+        <button class="btn" id="obtn">+ Add occasion</button>
+        <p class="small muted" style="margin-top:10px">Then add a photo, and choose this occasion on your products.</p>
+      </form>
+    </div>`);
+  document.querySelectorAll("[data-mv]").forEach(b => b.onclick = async () => {
+    const slugs = swapped(CATS.map(c => c.slug), +b.dataset.mv, +b.dataset.d);
+    if (await act(b, () => api("POST", "/categories/order", { slugs }))) viewOccasions();
+  });
+  $("#newOcc").onsubmit = async e => {
+    e.preventDefault(); $("#oerr").textContent = "";
+    try {
+      $("#obtn").disabled = true;
+      const r = await api("POST", "/categories", { name: $("#o_name").value, note: $("#o_note").value });
+      CATS = r.categories; toast("Occasion added ✓ Now add a photo.");
+      location.hash = `#/occasions/${encodeURIComponent(r.slug)}`;
+    } catch (x) { $("#oerr").textContent = x.message; }
+    finally { const b = $("#obtn"); if (b) b.disabled = false; }
+  };
+}
+
+async function viewOccasion(slug) {
+  const d = await api("GET", "/categories");
+  CATS = d.categories;
+  const c = CATS.find(x => x.slug === slug);
+  if (!c) { toast("Occasion not found", true); location.hash = "#/occasions"; return; }
+  document.title = `${c.name} | Shop admin`;
+  shell("occasions", `
+    <a class="back" href="#/occasions">← All occasions</a>
+    <div class="top"><h1>${esc(c.name)} ${onOff(c.active)}</h1>
+      <div class="btns"><a class="btn ghost" href="../shop.html?cat=${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">View on website ↗</a></div></div>
+    <div class="grid2">
+      <form class="card" id="occForm">
+        <h2>Details</h2>
+        <label class="field"><span>Name *</span><input id="o_name" value="${esc(c.name)}" maxlength="40"></label>
+        <label class="field"><span>Short line</span><input id="o_note" value="${esc(c.note)}" maxlength="60"></label>
+        <label class="check"><input type="checkbox" id="o_active" ${c.active ? "checked" : ""}> Show on the website</label>
+        <p class="small muted">Link for slides or WhatsApp: <code>shop.html?cat=${esc(c.slug)}</code>. It stays the same if you rename the occasion.</p>
+        <p class="err" id="oerr"></p>
+        <div class="btns"><button class="btn" id="obtn">Save changes</button><button class="btn danger" type="button" id="odel">Delete</button></div>
+      </form>
+      <div class="stack">
+        <div class="card">
+          <h2>Photo</h2>
+          <p class="small muted" style="margin-bottom:12px">Shown on the home page. Cropped to a square.</p>
+          <div class="photos"><div class="ph"><div class="img" style="background-image:url('${esc(imgUrl(c.img))}')"></div></div>
+            <label class="upload" id="up">📷<br>${c.img ? "Change photo" : "Add photo"}<input type="file" accept="image/*" id="file"></label></div>
+        </div>
+        <div class="card"><h2>Gifts</h2><p>${c.products} gift${c.products === 1 ? "" : "s"} in this occasion. <a href="#/products?cat=${encodeURIComponent(c.slug)}"><u>See them</u></a></p></div>
+      </div>
+    </div>`);
+  $("#occForm").onsubmit = async e => {
+    e.preventDefault(); $("#oerr").textContent = "";
+    try {
+      $("#obtn").disabled = true;
+      const r = await api("PUT", `/categories/${encodeURIComponent(slug)}`, { name: $("#o_name").value, note: $("#o_note").value, active: $("#o_active").checked });
+      CATS = r.categories; toast("Saved ✓"); viewOccasion(slug);
+    } catch (x) { $("#oerr").textContent = x.message; }
+    finally { const b = $("#obtn"); if (b) b.disabled = false; }
+  };
+  $("#odel").onclick = async () => {
+    if (!confirm(`Delete the occasion "${c.name}"?`)) return;
+    const r = await act($("#odel"), () => api("DELETE", `/categories/${encodeURIComponent(slug)}`), "Occasion deleted");
+    if (r) { CATS = r.categories; location.hash = "#/occasions"; }
+  };
+  $("#file").onchange = async () => {
+    const f = $("#file").files[0]; if (!f) return;
+    $("#up").innerHTML = "Uploading…";
+    const fd = new FormData(); fd.append("photo", f);
+    try { await api("POST", `/categories/${encodeURIComponent(slug)}/image`, fd, true); toast("Photo saved ✓"); }
+    catch (x) { toast(x.message, true); }
+    viewOccasion(slug);
+  };
+}
+
+// ---------------------------------------------------------------- home page slides
+const slidePill = s => `<span class="pill ${{ Showing: "st-Delivered", Scheduled: "st-Confirmed", Ended: "st-Cancelled", Hidden: "hidden-pill" }[s.status]}">${s.status === "Showing" ? "Showing now" : s.status}</span>`;
+const dateRange = s => s.startDate || s.endDate
+  ? `${s.startDate ? dateText(s.startDate) : "Now"} → ${s.endDate ? dateText(s.endDate) : "no end date"}` : "Always (no dates)";
+
+async function viewSlides() {
+  document.title = "Slides | Shop admin";
+  const d = await api("GET", "/slides");
+  shell("slides", `
+    <div class="top"><h1>Home page slides</h1><a class="btn" href="#/slides/new">+ Add slide</a></div>
+    <p class="muted small" style="margin-bottom:14px">Slides show in the cover slideshow at the top of the home page, each only between its start and end dates, so you can set up festival slides in advance. With no slide showing, the cover shows its built-in gift pictures.</p>
+    <div class="stack">
+      ${d.slides.length ? d.slides.map((s, i) => `
+        <div class="card slide-row">
+          <a class="slide-thumb" href="#/slides/${s.id}" style="background-image:url('${esc(s.img ? imgUrl(s.img) : "")}')">${s.img ? "" : "No picture"}</a>
+          <div><a href="#/slides/${s.id}"><b>${esc(s.title)}</b></a> ${slidePill(s)}
+            <div class="small muted">${esc(dateRange(s))}</div>
+            ${s.buttonText ? `<div class="small muted">Button: ${esc(s.buttonText)} → ${esc(s.link)}</div>` : ""}</div>
+          <div class="btns" style="flex-wrap:nowrap"><button class="btn ghost sm" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Move up">▲</button>
+            <button class="btn ghost sm" data-mv="${i}" data-d="1" ${i < d.slides.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button>
+            <a class="btn ghost sm" href="#/slides/${s.id}">Edit</a></div>
+        </div>`).join("") : `<div class="card"><p class="empty">No slides yet. Add one for the next festival.</p></div>`}
+    </div>`);
+  document.querySelectorAll("[data-mv]").forEach(b => b.onclick = async () => {
+    const ids = swapped(d.slides.map(s => s.id), +b.dataset.mv, +b.dataset.d);
+    if (await act(b, () => api("POST", "/slides/order", { ids }))) viewSlides();
+  });
+}
+
+async function viewSlide(id) {
+  const d = await api("GET", "/slides");
+  const s = id ? d.slides.find(x => x.id === id) : { title: "", subtitle: "", buttonText: "", link: "", img: "", startDate: "", endDate: "", active: true };
+  if (!s) { toast("Slide not found", true); location.hash = "#/slides"; return; }
+  if (!CATS.length || CATS[0].products === undefined) CATS = (await api("GET", "/categories")).categories;
+  document.title = (id ? s.title : "New slide") + " | Shop admin";
+  const links = [["", "No button"], ["shop.html", "All gifts"], ["shop.html?budget=festival", "Festival gifts"],
+                 ...CATS.map(c => [`shop.html?cat=${c.slug}`, `Occasion: ${c.name}`]), ["contact.html", "Contact page"]];
+  const custom = s.link && !links.some(([v]) => v === s.link);
+  shell("slides", `
+    <a class="back" href="#/slides">← All slides</a>
+    <div class="top"><h1>${id ? esc(s.title) : "Add a slide"} ${id ? slidePill(s) : ""}</h1></div>
+    <form id="slideForm" class="grid2" novalidate>
+      <div class="stack">
+        <div class="card">
+          <h2>Words</h2>
+          <label class="field"><span>Title *</span><input id="s_title" value="${esc(s.title)}" maxlength="70" placeholder="e.g. Diwali return gifts are here"></label>
+          <label class="field"><span>Second line</span><input id="s_subtitle" value="${esc(s.subtitle)}" maxlength="140" placeholder="e.g. Order by 25 October for delivery before Diwali"></label>
+          <div class="row">
+            <label class="field"><span>Button words</span><input id="s_btn" value="${esc(s.buttonText)}" maxlength="30" placeholder="e.g. Shop Diwali gifts"></label>
+            <label class="field"><span>Button goes to</span><select id="s_linksel">${links.map(([v, t]) => `<option value="${esc(v)}" ${v === s.link && !custom ? "selected" : ""}>${esc(t)}</option>`).join("")}
+              <option value="custom" ${custom ? "selected" : ""}>Another page or link…</option></select></label>
+          </div>
+          <label class="field" id="customWrap" ${custom ? "" : "hidden"}><span>Page or link</span><input id="s_link" value="${esc(custom ? s.link : "")}" maxlength="300" placeholder="product.html?id=3 or https://…"></label>
+        </div>
+        <div class="card">
+          <h2>Picture</h2>
+          ${id ? `<p class="small muted" style="margin-bottom:12px">A wide picture works best. It is cropped to 1600 × 640. Keep the left side plain: the words sit there.</p>
+            <div class="slide-preview" style="background-image:url('${esc(s.img ? imgUrl(s.img) : "")}')"><div><b>${esc(s.title)}</b>${s.subtitle ? `<span>${esc(s.subtitle)}</span>` : ""}</div></div>
+            <label class="btn ghost sm" style="margin-top:12px;cursor:pointer" id="up">📷 ${s.img ? "Change picture" : "Add picture"}<input type="file" accept="image/*" id="file" hidden></label>`
+            : `<p class="muted small">Save the slide first, then add its picture.</p>`}
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h2>When to show it</h2>
+          <div class="row">
+            <label class="field"><span>Start date</span><input type="date" id="s_start" value="${esc(s.startDate)}"><small>Empty = from now</small></label>
+            <label class="field"><span>End date</span><input type="date" id="s_end" value="${esc(s.endDate)}"><small>Empty = no end</small></label>
+          </div>
+          <label class="check"><input type="checkbox" id="s_active" ${s.active ? "checked" : ""}> Switched on</label>
+          <p class="box">Example: a Diwali slide from 1 October to the day after Diwali. Set it up any time; it appears and disappears by itself.</p>
+        </div>
+        <div class="card">
+          <p class="err" id="serr"></p>
+          <div class="btns"><button class="btn" id="sbtn" type="submit">${id ? "Save changes" : "Save slide"}</button>
+            ${id ? `<button class="btn danger" type="button" id="sdel">Delete</button>` : ""}<a class="btn ghost" href="../" target="_blank" rel="noopener">View website ↗</a></div>
+        </div>
+      </div>
+    </form>`);
+  $("#s_linksel").onchange = () => { $("#customWrap").hidden = $("#s_linksel").value !== "custom"; };
+  $("#slideForm").onsubmit = async e => {
+    e.preventDefault(); $("#serr").textContent = "";
+    const sel = $("#s_linksel").value;
+    const data = { title: $("#s_title").value, subtitle: $("#s_subtitle").value, buttonText: $("#s_btn").value,
+                   link: sel === "custom" ? $("#s_link").value.trim() : sel, startDate: $("#s_start").value, endDate: $("#s_end").value,
+                   active: $("#s_active").checked };
+    try {
+      $("#sbtn").disabled = true;
+      const r = await api(id ? "PUT" : "POST", id ? `/slides/${id}` : "/slides", data);
+      toast(id ? "Saved ✓" : "Slide added ✓ Now add its picture.");
+      if (!id) location.hash = `#/slides/${r.id}`; else viewSlide(id);
+    } catch (x) { $("#serr").textContent = x.message; }
+    finally { const b = $("#sbtn"); if (b) b.disabled = false; }
+  };
+  const del = $("#sdel");
+  if (del) del.onclick = async () => {
+    if (!confirm(`Delete the slide "${s.title}"?`)) return;
+    if (await act(del, () => api("DELETE", `/slides/${id}`), "Slide deleted")) location.hash = "#/slides";
+  };
+  const file = $("#file");
+  if (file) file.onchange = async () => {
+    const f = file.files[0]; if (!f) return;
+    $("#up").firstChild.textContent = "Uploading… ";
+    const fd = new FormData(); fd.append("photo", f);
+    try { await api("POST", `/slides/${id}/image`, fd, true); toast("Picture saved ✓"); }
+    catch (x) { toast(x.message, true); }
+    viewSlide(id);
+  };
 }
 
 // ---------------------------------------------------------------- settings

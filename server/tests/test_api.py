@@ -373,3 +373,125 @@ def test_old_database_is_upgraded(tmp_path, monkeypatch):
     assert tuple(row) == ("Old diya", 0, 0, 0)
     assert c.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 1  # sample data not added on top
     c.close()
+
+
+# ---------------------------------------------------------------- occasions (categories) from the admin
+
+def test_add_rename_hide_and_order_occasions(client):
+    h = login(client)
+    r = client.post("/api/admin/categories", json={"name": "Seemantham & Valaikappu", "note": "Bangles, sweets"}, headers=h)
+    assert r.status_code == 201, r.get_json()
+    slug = r.get_json()["slug"]
+    assert slug == "seemantham-valaikappu"
+    assert client.post("/api/admin/categories", json={"name": "seemantham & valaikappu"}, headers=h).status_code == 400
+    assert any(c["slug"] == slug for c in client.get("/api/shop").get_json()["categories"])
+    # a product can use the new occasion
+    assert client.post("/api/admin/products", json=product_body(cat=slug), headers=h).status_code == 201
+    # rename keeps the slug, hide takes it off the website
+    r = client.put(f"/api/admin/categories/{slug}", json={"name": "Seemantham", "note": "", "active": False}, headers=h)
+    c = next(x for x in r.get_json()["categories"] if x["slug"] == slug)
+    assert c["name"] == "Seemantham" and c["active"] is False and c["products"] == 1
+    assert all(x["slug"] != slug for x in client.get("/api/shop").get_json()["categories"])
+    # new order
+    slugs = [x["slug"] for x in client.get("/api/admin/categories", headers=h).get_json()["categories"]]
+    r = client.post("/api/admin/categories/order", json={"slugs": [slugs[-1]] + slugs[:-1]}, headers=h)
+    assert r.get_json()["categories"][0]["slug"] == slug
+    assert client.post("/api/admin/categories/order", json={"slugs": slugs[:2]}, headers=h).status_code == 400
+
+
+def test_delete_occasion_only_when_empty(client):
+    h = login(client)
+    r = client.delete("/api/admin/categories/wedding", headers=h)
+    assert r.status_code == 400 and "still has" in r.get_json()["error"] and "Move them" in r.get_json()["error"]
+    slug = client.post("/api/admin/categories", json={"name": "Christmas"}, headers=h).get_json()["slug"]
+    r = client.delete(f"/api/admin/categories/{slug}", headers=h)
+    assert r.status_code == 200 and all(c["slug"] != slug for c in r.get_json()["categories"])
+    assert client.delete("/api/admin/categories/nope", headers=h).status_code == 404
+
+
+def test_occasion_photo(client, app_mod):
+    h = login(client)
+    buf = io.BytesIO()
+    Image.new("RGB", (900, 600), "teal").save(buf, "PNG")
+    buf.seek(0)
+    r = client.post("/api/admin/categories/pooja/image", data={"photo": (buf, "p.png")}, headers=h, content_type="multipart/form-data")
+    assert r.status_code == 200
+    img = next(c for c in r.get_json()["categories"] if c["slug"] == "pooja")["img"]
+    with Image.open(os.path.join(app_mod.UPLOAD_DIR, os.path.basename(img))) as im:
+        assert im.size == (800, 800)
+
+
+# ---------------------------------------------------------------- home page slides
+
+def slide_body(**kw):
+    s = {"title": "Diwali return gifts", "subtitle": "Order early", "buttonText": "Shop now", "link": "shop.html?cat=festive"}
+    s.update(kw)
+    return s
+
+
+def test_slides_show_only_between_their_dates(client):
+    h = login(client)
+    day = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+    for s in client.get("/api/admin/slides", headers=h).get_json()["slides"]:  # start clean
+        client.delete(f"/api/admin/slides/{s['id']}", headers=h)
+    client.post("/api/admin/slides", json=slide_body(title="Now", startDate=day(-2), endDate=day(5)), headers=h)
+    client.post("/api/admin/slides", json=slide_body(title="Later", startDate=day(10)), headers=h)
+    client.post("/api/admin/slides", json=slide_body(title="Past", endDate=day(-1)), headers=h)
+    client.post("/api/admin/slides", json=slide_body(title="Off", active=False), headers=h)
+    client.post("/api/admin/slides", json=slide_body(title="Always"), headers=h)
+    assert [s["title"] for s in client.get("/api/shop").get_json()["slides"]] == ["Now", "Always"]
+    status = {s["title"]: s["status"] for s in client.get("/api/admin/slides", headers=h).get_json()["slides"]}
+    assert status == {"Now": "Showing", "Later": "Scheduled", "Past": "Ended", "Off": "Hidden", "Always": "Showing"}
+
+
+@pytest.mark.parametrize("changes,msg", [
+    ({"title": ""}, "slide title"),
+    ({"link": "javascript:alert(1)"}, "button link"),
+    ({"link": "http://example.com"}, "button link"),
+    ({"link": ""}, "where the button goes"),
+    ({"startDate": "2027-02-10", "endDate": "2027-02-01"}, "before the start"),
+    ({"startDate": "10-02-2027"}, "valid start date"),
+])
+def test_bad_slides(client, changes, msg):
+    h = login(client)
+    r = client.post("/api/admin/slides", json=slide_body(**changes), headers=h)
+    assert r.status_code == 400 and msg in r.get_json()["error"]
+
+
+def test_slide_links_allowed(client):
+    h = login(client)
+    for link in ("shop.html", "shop.html?budget=festival", "product.html?id=3", "about.html#faq", "https://wa.me/919999999999"):
+        assert client.post("/api/admin/slides", json=slide_body(link=link), headers=h).status_code == 201, link
+
+
+def test_slide_picture_order_and_delete(client, app_mod):
+    h = login(client)
+    sid = client.post("/api/admin/slides", json=slide_body(), headers=h).get_json()["id"]
+    buf = io.BytesIO()
+    Image.new("RGB", (1000, 1000), "orange").save(buf, "PNG")
+    buf.seek(0)
+    r = client.post(f"/api/admin/slides/{sid}/image", data={"photo": (buf, "s.png")}, headers=h, content_type="multipart/form-data")
+    img = next(s for s in r.get_json()["slides"] if s["id"] == sid)["img"]
+    path = os.path.join(app_mod.UPLOAD_DIR, os.path.basename(img))
+    with Image.open(path) as im:
+        assert im.size == (1600, 640)
+    ids = [s["id"] for s in client.get("/api/admin/slides", headers=h).get_json()["slides"]]
+    r = client.post("/api/admin/slides/order", json={"ids": ids[::-1]}, headers=h)
+    assert [s["id"] for s in r.get_json()["slides"]] == ids[::-1]
+    client.delete(f"/api/admin/slides/{sid}", headers=h)
+    assert not os.path.exists(path)  # the picture file is removed too
+
+
+def test_v2_database_upgrades_to_slides(tmp_path):
+    import db
+    importlib.reload(db)
+    c = db.connect(str(tmp_path / "v2.db"))
+    for sql in db.MIGRATIONS[:2]:
+        for stmt in [s.strip() for s in sql.split(";") if s.strip()]:
+            c.execute(stmt)
+    c.execute("PRAGMA user_version = 2")
+    c.execute("INSERT INTO categories (slug, name) VALUES ('pooja', 'Pooja')")
+    db.migrate(c)
+    assert c.execute("SELECT active FROM categories").fetchone()[0] == 1
+    assert c.execute("SELECT COUNT(*) FROM slides").fetchone()[0] == 0  # no sample slides added to a live shop
+    c.close()

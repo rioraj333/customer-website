@@ -7,6 +7,8 @@ User=returngifts
 Group=returngifts
 WorkingDirectory=/opt/returngifts/app
 EnvironmentFile=/etc/returngifts.env
+# dates (slides, function dates) follow Indian time
+Environment=TZ=Asia/Kolkata
 ExecStart=/opt/returngifts/venv/bin/gunicorn --preload --workers 2 --bind 127.0.0.1:8002 --access-logfile - --error-logfile - app:app
 Restart=always
 RestartSec=3

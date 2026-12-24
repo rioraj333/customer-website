@@ -41,6 +41,10 @@ OPEN_STATUSES = ("New", "Confirmed", "Making", "Packed", "Shipped")
 MAX_QTY = 100_000           # pieces in one order line
 MAX_TIERS = 6
 PHOTO_SIZE = (1200, 1200)   # square photos suit gift items
+CATEGORY_PHOTO_SIZE = (800, 800)
+SLIDE_PHOTO_SIZE = (1600, 640)  # wide banner, 5:2
+# where a slide's button may point: a page of this site (e.g. shop.html?cat=pooja) or a full https:// link
+SLIDE_LINK_RE = re.compile(r"^(https://[^\s<>\"']+|/?[a-z0-9_\-]+\.html(\?[A-Za-z0-9_\-=&%.,]*)?(#[A-Za-z0-9_\-]*)?)$")
 MAX_ORDERS_PER_HOUR = 10
 LOGIN_TRIES, LOGIN_LOCK_SECONDS = 5, 15 * 60
 
@@ -252,6 +256,31 @@ def public_settings(s):
     return {k: s[k] for k in db.DEFAULT_SETTINGS if k != "lowStockAt"}
 
 
+def slide_dict(r, admin=False):
+    d = {"id": r["id"], "title": r["title"], "subtitle": r["subtitle"], "buttonText": r["button_text"],
+         "link": r["link"], "img": r["img"], "startDate": r["start_date"], "endDate": r["end_date"]}
+    if admin:
+        t = today().isoformat()
+        d["active"] = bool(r["active"])
+        d["status"] = ("Hidden" if not r["active"] else
+                       "Scheduled" if r["start_date"] and r["start_date"] > t else
+                       "Ended" if r["end_date"] and r["end_date"] < t else "Showing")
+    return d
+
+
+def live_slides():
+    """Slides switched on whose dates include today (an empty date = no limit on that side)."""
+    t = today().isoformat()
+    rows = conn().execute("""SELECT * FROM slides WHERE active=1 AND (start_date='' OR start_date<=?)
+                             AND (end_date='' OR end_date>=?) ORDER BY sort, id""", (t, t))
+    return [slide_dict(r) for r in rows]
+
+
+def slugify(name):
+    s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    return s[:40].strip("-") or "occasion"
+
+
 def order_dict(o, items=True, events=False):
     d = {k: o[k] for k in o.keys()}
     if items:
@@ -284,7 +313,7 @@ def admin_required(f):
 
 # ---------------------------------------------------------------- photos
 
-def save_photo(file_storage):
+def save_photo(file_storage, size=None):
     try:
         im = Image.open(file_storage.stream)
         im.verify()  # checks it's a real image file
@@ -294,7 +323,7 @@ def save_photo(file_storage):
         im = im.convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError, ValueError):
         raise ApiError("That file isn't a photo we can use. Please upload a JPG, PNG or WebP image.")
-    im = ImageOps.fit(im, PHOTO_SIZE, Image.LANCZOS, centering=(0.5, 0.5))
+    im = ImageOps.fit(im, size or PHOTO_SIZE, Image.LANCZOS, centering=(0.5, 0.5))
     name = uuid.uuid4().hex + ".jpg"
     tmp = os.path.join(UPLOAD_DIR, "." + name)
     im.save(tmp, "JPEG", quality=85, optimize=True, progressive=True)
@@ -349,10 +378,10 @@ def register_routes(app):
     @app.get("/api/shop")
     def shop():
         c = conn()
-        cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories ORDER BY sort")]
+        cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories WHERE active=1 ORDER BY sort, name")]
         prods = [public_product(p) for p in product_rows("active=1")]
         return {"settings": public_settings(db.get_settings(c)), "categories": cats, "products": prods,
-                "payOptions": payments.PAY_PREFS}
+                "slides": live_slides(), "payOptions": payments.PAY_PREFS}
 
     @app.get("/api/products/<int:pid>")
     def product(pid):
@@ -706,10 +735,186 @@ def register_routes(app):
 
     # ---------- admin: products ----------
 
+    # ---------- admin: occasions (categories) ----------
+
+    def category_list():
+        rows = conn().execute("""SELECT c.slug, c.name, c.note, c.img, c.active, c.sort,
+                                 (SELECT COUNT(*) FROM products p WHERE p.cat=c.slug) AS products
+                                 FROM categories c ORDER BY c.sort, c.name""")
+        return [dict(r, active=bool(r["active"])) for r in rows]
+
+    def get_category(slug):
+        r = conn().execute("SELECT * FROM categories WHERE slug=?", (slug,)).fetchone()
+        if not r:
+            raise ApiError("Occasion not found.", 404)
+        return r
+
+    def category_fields(data):
+        return {"name": text(data, "name", "Occasion name", 2, 40),
+                "note": text(data, "note", "Short line", 0, 60, required=False),
+                "active": 0 if data.get("active") is False else 1}
+
     @app.get("/api/admin/categories")
     @admin_required
     def categories():
-        return {"categories": [dict(r) for r in conn().execute("SELECT slug, name FROM categories ORDER BY sort")]}
+        return {"categories": category_list()}
+
+    @app.post("/api/admin/categories")
+    @admin_required
+    def create_category():
+        f = category_fields(body())
+        c = conn()
+        if c.execute("SELECT 1 FROM categories WHERE lower(name)=lower(?)", (f["name"],)).fetchone():
+            raise ApiError(f'There is already an occasion called "{f["name"]}".')
+        base = slugify(f["name"])
+        slug, n = base, 2
+        while c.execute("SELECT 1 FROM categories WHERE slug=?", (slug,)).fetchone():
+            slug, n = f"{base}-{n}", n + 1
+        nxt = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM categories").fetchone()[0]
+        c.execute("INSERT INTO categories (slug, name, note, img, sort, active) VALUES (?,?,?,'',?,?)",
+                  (slug, f["name"], f["note"], nxt, f["active"]))
+        return {"categories": category_list(), "slug": slug}, 201
+
+    @app.put("/api/admin/categories/<slug>")
+    @admin_required
+    def update_category(slug):
+        get_category(slug)
+        f = category_fields(body())
+        c = conn()
+        if c.execute("SELECT 1 FROM categories WHERE lower(name)=lower(?) AND slug!=?", (f["name"], slug)).fetchone():
+            raise ApiError(f'There is already an occasion called "{f["name"]}".')
+        # the slug stays the same, so links like shop.html?cat=wedding keep working
+        c.execute("UPDATE categories SET name=?, note=?, active=? WHERE slug=?", (f["name"], f["note"], f["active"], slug))
+        return {"categories": category_list()}
+
+    @app.delete("/api/admin/categories/<slug>")
+    @admin_required
+    def delete_category(slug):
+        cat = get_category(slug)
+        c = conn()
+        n = c.execute("SELECT COUNT(*) FROM products WHERE cat=?", (slug,)).fetchone()[0]
+        if n:
+            raise ApiError(f'"{cat["name"]}" still has {n} product{"" if n == 1 else "s"}. Move {"it" if n == 1 else "them"} '
+                           "to another occasion first, or hide the occasion instead.")
+        if c.execute("SELECT COUNT(*) FROM categories").fetchone()[0] <= 1:
+            raise ApiError("The shop needs at least one occasion.")
+        c.execute("DELETE FROM categories WHERE slug=?", (slug,))
+        remove_upload(cat["img"])
+        return {"categories": category_list()}
+
+    @app.post("/api/admin/categories/<slug>/image")
+    @admin_required
+    def category_image(slug):
+        cat = get_category(slug)
+        f = request.files.get("photo")
+        if not f:
+            raise ApiError("Please choose a photo.")
+        path = save_photo(f, CATEGORY_PHOTO_SIZE)
+        conn().execute("UPDATE categories SET img=? WHERE slug=?", (path, slug))
+        remove_upload(cat["img"])
+        return {"categories": category_list()}
+
+    @app.post("/api/admin/categories/order")
+    @admin_required
+    def order_categories():
+        slugs = body().get("slugs")
+        have = [r["slug"] for r in conn().execute("SELECT slug FROM categories")]
+        if not isinstance(slugs, list) or sorted(slugs) != sorted(have):
+            raise ApiError("Occasion order is not valid. Please refresh and try again.")
+        for i, s in enumerate(slugs):
+            conn().execute("UPDATE categories SET sort=? WHERE slug=?", (i, s))
+        return {"categories": category_list()}
+
+    # ---------- admin: home page slides ----------
+
+    def slide_list():
+        return [slide_dict(r, admin=True) for r in conn().execute("SELECT * FROM slides ORDER BY sort, id")]
+
+    def get_slide(sid):
+        r = conn().execute("SELECT * FROM slides WHERE id=?", (sid,)).fetchone()
+        if not r:
+            raise ApiError("Slide not found.", 404)
+        return r
+
+    def slide_fields(data):
+        f = {"title": text(data, "title", "Slide title", 2, 70),
+             "subtitle": text(data, "subtitle", "Second line", 0, 140, required=False),
+             "button_text": text(data, "buttonText", "Button words", 0, 30, required=False),
+             "link": text(data, "link", "Button link", 0, 300, required=False),
+             "start_date": text(data, "startDate", "Start date", 0, 10, required=False),
+             "end_date": text(data, "endDate", "End date", 0, 10, required=False),
+             "active": 0 if data.get("active") is False else 1}
+        if f["link"] and not SLIDE_LINK_RE.match(f["link"]):
+            raise ApiError("The button link must be a page of this website (like shop.html?cat=pooja) "
+                           "or a full link starting with https://")
+        if f["button_text"] and not f["link"]:
+            raise ApiError("Please choose where the button goes, or leave the button words empty.")
+        for k, label in (("start_date", "start date"), ("end_date", "end date")):
+            if f[k]:
+                try:
+                    datetime.date.fromisoformat(f[k])
+                except ValueError:
+                    raise ApiError(f"Please choose a valid {label}.")
+        if f["start_date"] and f["end_date"] and f["end_date"] < f["start_date"]:
+            raise ApiError("The end date is before the start date.")
+        return f
+
+    @app.get("/api/admin/slides")
+    @admin_required
+    def slides():
+        return {"slides": slide_list(), "today": today().isoformat()}
+
+    @app.post("/api/admin/slides")
+    @admin_required
+    def create_slide():
+        f = slide_fields(body())
+        c = conn()
+        t = db.now()
+        nxt = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM slides").fetchone()[0]
+        cols = list(f.keys())
+        cur = c.execute(f"INSERT INTO slides ({','.join(cols)}, sort, created_at, updated_at) VALUES "
+                        f"({','.join('?' * len(cols))},?,?,?)", [f[k] for k in cols] + [nxt, t, t])
+        return {"slides": slide_list(), "id": cur.lastrowid}, 201
+
+    @app.put("/api/admin/slides/<int:sid>")
+    @admin_required
+    def update_slide(sid):
+        get_slide(sid)
+        f = slide_fields(body())
+        sets = ",".join(f"{k}=?" for k in f)
+        conn().execute(f"UPDATE slides SET {sets}, updated_at=? WHERE id=?", list(f.values()) + [db.now(), sid])
+        return {"slides": slide_list()}
+
+    @app.delete("/api/admin/slides/<int:sid>")
+    @admin_required
+    def delete_slide(sid):
+        s = get_slide(sid)
+        conn().execute("DELETE FROM slides WHERE id=?", (sid,))
+        remove_upload(s["img"])
+        return {"slides": slide_list()}
+
+    @app.post("/api/admin/slides/<int:sid>/image")
+    @admin_required
+    def slide_image(sid):
+        s = get_slide(sid)
+        f = request.files.get("photo")
+        if not f:
+            raise ApiError("Please choose a picture.")
+        path = save_photo(f, SLIDE_PHOTO_SIZE)
+        conn().execute("UPDATE slides SET img=?, updated_at=? WHERE id=?", (path, db.now(), sid))
+        remove_upload(s["img"])
+        return {"slides": slide_list()}
+
+    @app.post("/api/admin/slides/order")
+    @admin_required
+    def order_slides():
+        ids = body().get("ids")
+        have = [r["id"] for r in conn().execute("SELECT id FROM slides")]
+        if not isinstance(ids, list) or sorted(ids) != sorted(have):
+            raise ApiError("Slide order is not valid. Please refresh and try again.")
+        for i, sid in enumerate(ids):
+            conn().execute("UPDATE slides SET sort=? WHERE id=?", (i, sid))
+        return {"slides": slide_list()}
 
     @app.get("/api/admin/products")
     @admin_required

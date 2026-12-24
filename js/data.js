@@ -71,6 +71,20 @@ const CATEGORIES = [
  }
 ];
 
+// Home page slides. Each shows only between its startDate and endDate (empty = no limit).
+const SLIDES = [
+ {
+  "title": "Pongal & Sankranti return gifts",
+  "subtitle": "Brass, pooja sets and festive boxes. Order by 10 January for delivery before Bhogi.",
+  "buttonText": "Shop festival gifts",
+  "link": "shop.html?budget=festival",
+  "img": "images/slides/pongal.svg",
+  "startDate": "2026-12-15",
+  "endDate": "2027-01-16",
+  "id": 1
+ }
+];
+
 const PRODUCTS = [
  {
   "id": 1,

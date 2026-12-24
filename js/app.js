@@ -28,6 +28,7 @@ function loadShop() {
           Object.assign(PAY_OPTIONS, d.payOptions);
           CATEGORIES.splice(0, CATEGORIES.length, ...d.categories);
           PRODUCTS.splice(0, PRODUCTS.length, ...d.products);
+          SLIDES.splice(0, SLIDES.length, ...(d.slides || []));
           LIVE = true;
         }
       } catch (e) { /* no server: keep the built-in data */ }
@@ -46,6 +47,11 @@ function unitPrice(p, qty) {
   let price = null;
   for (const t of p.tiers) if (qty >= t.min) price = t.price;
   return price; // null = below the minimum order
+}
+// Slides whose dates include today (the shop server already filters; this also covers the built-in copy)
+function liveSlides() {
+  const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return SLIDES.filter(s => (!s.startDate || s.startDate <= t) && (!s.endDate || s.endDate >= t));
 }
 function nextLevel(p, qty) { return p.tiers.find(t => t.min > qty) || null; }
 // pieces with a printed name pay the bulk price plus the product's printing charge

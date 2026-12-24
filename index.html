@@ -78,13 +78,29 @@ const COVER = [
   { href: "shop.html?cat=festive", alt: "Sweet boxes, flower seed gift boxes and chocolate gift boxes", bg: "#f7ece9",
     pics: ["images/products/floral-sweet-box.jpg", "images/products/flower-seed-gift-box.jpg", "images/products/chocolate-gift-box.jpg"] },
 ];
+// Slides the owner sets in the admin (Slides) come first: each shows only between its start and end dates,
+// with its title, line and button over the picture. With no admin slide live today, COVER above shows.
+function adminCover() {
+  return liveSlides().map(s => ({ href: s.link, alt: s.title, photo: s.img, bg: "#f4ede6",
+                                  title: s.title, subtitle: s.subtitle, button: s.link ? s.buttonText : "" }));
+}
 function renderCover() {
   const box = document.getElementById("slides");
-  box.innerHTML = COVER.map((c, i) => `
-    <a class="slide${i ? "" : " on"}" href="${esc(c.href)}" style="background:${esc(c.bg || "#fff")}" aria-label="${esc(c.alt)}" ${i ? 'tabindex="-1"' : ""}>
-      ${c.photo ? `<img class="photo" src="${esc(c.photo)}" alt="${esc(c.alt)}">`
-                : `<div class="scene">${c.pics.map(src => `<img src="${esc(src)}" alt="">`).join("")}</div>`}
-    </a>`).join("");
+  const own = adminCover(), list = own.length ? own : COVER;
+  box.innerHTML = list.map((c, i) => {
+    const tag = c.href ? "a" : "div";
+    return `
+    <${tag} class="slide${i ? "" : " on"}" ${c.href ? `href="${esc(c.href)}"` : ""} style="background:${esc(c.bg || "#fff")}" ${c.title ? "" : `aria-label="${esc(c.alt)}"`} ${i ? 'tabindex="-1"' : ""}>
+      ${c.photo ? `<img class="photo" src="${esc(c.photo)}" alt="${c.title ? "" : esc(c.alt)}">`
+       : c.pics ? `<div class="scene">${c.pics.map(src => `<img src="${esc(src)}" alt="">`).join("")}</div>` : ""}
+      ${c.title ? `<div class="caption"><div class="wrap">
+          ${i ? `<h2>${esc(c.title)}</h2>` : `<h1>${esc(c.title)}</h1>`}
+          ${c.subtitle ? `<p>${esc(c.subtitle)}</p>` : ""}
+          ${c.button ? `<span class="btn btn-main">${esc(c.button)}</span>` : ""}
+        </div></div>` : ""}
+    </${tag}>`;
+  }).join("");
+  document.querySelector(".cover-ctrl").hidden = list.length < 2;
   const slides = [...box.children], no = document.getElementById("slideNo");
   let at = 0, timer;
   const show = n => {

@@ -126,7 +126,26 @@ ALTER TABLE products ADD COLUMN assorted INTEGER NOT NULL DEFAULT 0;     -- 1 = 
 ALTER TABLE products ADD COLUMN festival INTEGER NOT NULL DEFAULT 0;     -- 1 = shown in the festival section
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]  # add new SQL strings here for future changes; never edit old ones
+SCHEMA_V3 = """
+ALTER TABLE categories ADD COLUMN active INTEGER NOT NULL DEFAULT 1;  -- 0 = hidden from the website
+CREATE TABLE slides (
+    id          INTEGER PRIMARY KEY,
+    title       TEXT NOT NULL,
+    subtitle    TEXT NOT NULL DEFAULT '',
+    button_text TEXT NOT NULL DEFAULT '',
+    link        TEXT NOT NULL DEFAULT '',       -- where the button goes, e.g. shop.html?cat=pooja
+    img         TEXT NOT NULL DEFAULT '',
+    start_date  TEXT NOT NULL DEFAULT '',       -- YYYY-MM-DD, empty = from now
+    end_date    TEXT NOT NULL DEFAULT '',       -- YYYY-MM-DD, empty = no end
+    active      INTEGER NOT NULL DEFAULT 1,
+    sort        INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+CREATE INDEX idx_slides_sort ON slides(sort, id)
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
@@ -192,6 +211,11 @@ def load_seed(conn):
         conn.execute("INSERT INTO categories (slug, name, note, img, sort) VALUES (?,?,?,?,?)",
                      (c["slug"], c["name"], c["note"], c["img"], i))
     t = now()
+    for i, s in enumerate(seed.get("slides", [])):
+        conn.execute("""INSERT INTO slides (title, subtitle, button_text, link, img, start_date, end_date, active, sort,
+                        created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,?,?,?)""",
+                     (s["title"], s.get("subtitle", ""), s.get("buttonText", ""), s.get("link", ""), s.get("img", ""),
+                      s.get("startDate", ""), s.get("endDate", ""), i, t, t))
     for p in seed["products"]:
         variants = p.get("variants") or []
         cur = conn.execute(

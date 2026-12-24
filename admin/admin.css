@@ -197,3 +197,18 @@ textarea{min-height:90px;resize:vertical}
 .tier-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;margin-bottom:8px}
 .tier-head{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;padding-right:44px}
 .box{background:var(--gold-soft);border-radius:10px;padding:12px 14px;font-size:13px;margin-top:6px}
+
+/* occasions and slides */
+.slide-row{display:grid;grid-template-columns:200px 1fr auto;gap:16px;align-items:center;padding:14px}
+.slide-thumb{display:grid;place-items:center;aspect-ratio:5/2;border-radius:8px;background:var(--rose-dark) center/cover;color:#fff;font-size:12px}
+.slide-preview{aspect-ratio:5/2;border-radius:10px;background:var(--rose-dark) center/cover;position:relative;overflow:hidden;color:#fff}
+.slide-preview::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,66,64,.92),rgba(10,66,64,.6) 40%,transparent 75%)}
+.slide-preview div{position:absolute;left:5%;top:50%;transform:translateY(-50%);max-width:50%;display:grid;gap:4px}
+.slide-preview b{font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:20px;line-height:1.15}
+.slide-preview span{font-size:12px;opacity:.9}
+code{background:var(--gold-soft);padding:1px 6px;border-radius:4px;font-size:13px}
+[hidden]{display:none!important}
+@media (max-width:900px){
+  .slide-row{grid-template-columns:1fr}
+  .nav a{padding:6px 4px;font-size:10px}
+}

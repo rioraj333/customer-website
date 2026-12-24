@@ -39,6 +39,27 @@ Tabs on the Orders page: **✎ To print** shows open orders that need printing. 
 - **Photos**: save the product first, then add up to 8 photos. The first one is the main photo.
 - **Delete**: a product that already has orders is hidden from the website instead.
 
+## Occasions
+**Occasions** lists the groups your gifts are shown in (Wedding, Pooja, Baby shower...): on the home page,
+in the shop filters and in the footer.
+- **Add an occasion**: type the name and a short line, then add a square photo.
+- **▲ ▼** set the order they appear in.
+- **Rename** any time: links to it keep working.
+- **Hide** an occasion to take it off the website for a while (for example a festival out of season). Its gifts stay in the shop.
+- **Delete** works only when no gift uses the occasion: move those gifts to another occasion first.
+- Choose the occasion for each gift on the product's page.
+
+## Home page slides
+**Slides** are the big moving banners at the top of the home page.
+1. **+ Add slide**: write the title, a second line and the button words, and choose where the button goes
+   (an occasion, festival gifts, all gifts, or another page).
+2. Set the **start and end dates**. The slide appears and disappears by itself, so you can prepare a Diwali slide in September.
+   Leave the dates empty for a slide that always shows.
+3. Save, then **add a wide picture** (it is cropped to 1600 × 640). Keep the left part plain: the words sit there.
+4. **▲ ▼** set the order. Each slide shows for 5 seconds.
+
+The list shows each slide as *Showing now*, *Scheduled*, *Ended* or *Hidden*. With no slide showing, the cover shows its built-in gift pictures.
+
 ## Stock
 Orders take pieces out of stock automatically. Use **Add / remove…** when new stock arrives or pieces are damaged.
 **History** shows every change.

@@ -11,7 +11,8 @@ Everything below is sample data right now. Tick each one when the real details a
 - [ ] Shop story for the About page: `about.html` (marked "SAMPLE TEXT")
 
 ## Selling rules
-- [ ] Categories (occasions): `server/seed.json` before the first start (they can't be edited in the admin yet)
+- [ ] Occasions and a photo for each: admin **Occasions**
+- [ ] Festival slides for the year (picture, words, dates): admin **Slides** (the two sample slides can be deleted)
 - [ ] Products: name, photos, minimum order, price per piece at each quantity, colours, can a name be printed?: admin **Products**
 - [ ] Minimum order value (now ₹1,000): admin **Settings**
 - [ ] Delivery charge (now ₹150), free delivery above (now ₹5,000), delivery areas: admin **Settings** + About page questions
