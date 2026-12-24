@@ -6,12 +6,12 @@ How it works:
        state  - same state (from the PIN code's first digits, see STATE_BY_PREFIX)
        region - same first digit (the same postal region, e.g. 6 = Tamil Nadu and Kerala)
        india  - anywhere else in India
-  2. The order's weight = every piece's weight, rounded up to whole kg (at least 1 kg).
-  3. Charge = kg × the zone's price for 1 kg. Example: 2 kg to a ₹80 zone = ₹160.
+  2. The order's weight = every piece's weight, the exact total in kg.
+  3. Charge = kg × the zone's price for 1 kg, to the nearest rupee.
+     Example: 2 kg to a ₹80 zone = ₹160, and 1.5 kg = ₹120.
   4. Delivery is free when the gifts cost at least "free delivery above" (if that is set).
 The owner sets the shop PIN code and the price per kg for each zone in the admin (Delivery).
 """
-import math
 import re
 
 ZONE_KEYS = ["city", "state", "region", "india"]
@@ -82,9 +82,9 @@ def normalize(saved):
     return {"shopPincode": saved.get("shopPincode") or DEFAULT_SHIPPING["shopPincode"], "zones": out}
 
 
-def charged_kg(weight_g):
-    """Whole kg the customer pays for: part of a kg counts as a full kg, and at least 1 kg."""
-    return max(1, math.ceil(int(weight_g) / 1000))
+def weight_kg(weight_g):
+    """The exact weight in kg, e.g. 1450 g -> 1.45."""
+    return round(int(weight_g) / 1000, 3)
 
 
 def quote(cfg, pin, weight_g, subtotal, free_above=0):
@@ -96,8 +96,8 @@ def quote(cfg, pin, weight_g, subtotal, free_above=0):
     if not zone.get("on", True):
         return {"ok": False, "zone": zone["name"],
                 "error": f"Sorry, we don't deliver to PIN code {pin} yet. Please message us on WhatsApp."}
-    kgs, per_kg = charged_kg(weight_g), int(zone["perKg"])
-    charge = kgs * per_kg
+    kgs, per_kg = weight_kg(weight_g), int(zone["perKg"])
+    charge = (int(weight_g) * per_kg + 500) // 1000  # kg × price, to the nearest rupee
     free = bool(free_above) and subtotal >= free_above
     return {"ok": True, "zone": zone["name"], "zoneKey": key, "state": state_of(pin), "days": zone.get("days", ""),
             "weightG": int(weight_g), "kg": kgs, "perKg": per_kg,

@@ -99,12 +99,12 @@ def test_order_uses_server_bulk_price_not_browser_price(client):
     d = r.get_json()
     assert d["number"] == "RG-1001"
     assert d["subtotal"] == 30 * 85
-    # delivery: 30 × 150 g = 4.5 kg, paid as 5 kg; Chennai (600017) is in the shop's state
-    # (shop 627001, Tirunelveli): 5 kg × ₹60 = ₹300
-    assert d["shipping"] == 300 and d["total"] == 30 * 85 + 300
-    assert d["delivery"]["zone"] == "Same state" and d["delivery"]["weightG"] == 4500 and d["delivery"]["kg"] == 5
+    # delivery: 30 × 150 g = 4.5 kg; Chennai (600017) is in the shop's state
+    # (shop 627001, Tirunelveli): 4.5 kg × ₹60 = ₹270
+    assert d["shipping"] == 270 and d["total"] == 30 * 85 + 270
+    assert d["delivery"]["zone"] == "Same state" and d["delivery"]["weightG"] == 4500 and d["delivery"]["kg"] == 4.5
     assert "RG-1001" in d["whatsappText"] and "@ ₹85" in d["whatsappText"]
-    assert "Delivery (Same state, 5 kg × ₹60): ₹300" in d["whatsappText"]
+    assert "Delivery (Same state, 4.5 kg × ₹60): ₹270" in d["whatsappText"]
 
 
 def test_bigger_quantity_gets_lower_price(client):
@@ -636,14 +636,16 @@ def test_zones_from_pin_codes():
 def test_quote_is_kg_times_price_per_kg():
     import shipping
     cfg = shipping.DEFAULT_SHIPPING
-    q = shipping.quote(cfg, "627011", 250, 500)             # under 1 kg pays for 1 kg
-    assert (q["zone"], q["kg"], q["charge"]) == ("Same city / district", 1, 40)
+    q = shipping.quote(cfg, "627011", 250, 500)             # 0.25 kg × ₹40
+    assert (q["zone"], q["kg"], q["charge"]) == ("Same city / district", 0.25, 10)
     q = shipping.quote(cfg, "682001", 2000, 500)            # 2 kg × ₹80 (Kochi, nearby states)
     assert (q["kg"], q["perKg"], q["charge"]) == (2, 80, 160)
-    q = shipping.quote(cfg, "560001", 2100, 500)            # 2.1 kg is paid as 3 kg: 3 × ₹100
-    assert (q["kg"], q["charge"], q["days"]) == (3, 300, "4–7 days")
-    q = shipping.quote(cfg, "560001", 2100, 6000, free_above=5000)
-    assert q["free"] and q["charge"] == 0 and q["fullCharge"] == 300
+    q = shipping.quote(cfg, "682001", 1500, 500)            # 1.5 kg × ₹80, the exact weight
+    assert q["charge"] == 120
+    q = shipping.quote(cfg, "560001", 2105, 500)            # 2.105 kg × ₹100 = ₹210.50 -> ₹211
+    assert (q["kg"], q["charge"], q["days"]) == (2.105, 211, "4–7 days")
+    q = shipping.quote(cfg, "560001", 2105, 6000, free_above=5000)
+    assert q["free"] and q["charge"] == 0 and q["fullCharge"] == 211
     assert not shipping.quote(cfg, "012345", 100, 0)["ok"]   # not a PIN code
 
 
@@ -659,7 +661,7 @@ def test_old_saved_delivery_settings_still_work():
 def test_checkout_quote_matches_the_order(client):
     items = [{"id": KUMKUM, "qty": 30}]
     q = client.post("/api/delivery-quote", json={"pin": "600017", "items": items}).get_json()
-    assert q["ok"] and q["charge"] == 300 and q["kg"] == 5
+    assert q["ok"] and q["charge"] == 270 and q["kg"] == 4.5
     d = order(client, items).get_json()
     assert d["shipping"] == q["charge"]
     assert client.post("/api/delivery-quote", json={"pin": "12", "items": items}).get_json()["ok"] is False
@@ -681,7 +683,7 @@ def test_owner_sets_delivery_prices_and_zones(client):
     assert client.get("/api/shop").get_json()["settings"]["freeShippingAbove"] == 8000
     r = order(client, [{"id": KUMKUM, "qty": 30}], pincode="560001")  # Bengaluru: rest of India, now off
     assert r.status_code == 400 and "don't deliver" in r.get_json()["error"]
-    assert order(client, [{"id": KUMKUM, "qty": 30}]).get_json()["shipping"] == 5 * 50
+    assert order(client, [{"id": KUMKUM, "qty": 30}]).get_json()["shipping"] == 4.5 * 50
     # bad settings
     bad = [dict(new, shopPincode="12345"), dict(new, zones=new["zones"][:3]),
            dict(new, zones=[dict(z, on=False) for z in new["zones"]]),
@@ -703,4 +705,4 @@ def test_order_keeps_its_weight_and_zone(client):
     order(client, [{"id": KUMKUM, "qty": 30}], pincode="682001")
     h = login(client)
     o = client.get("/api/admin/orders/1", headers=h).get_json()
-    assert o["ship_zone"] == "Nearby states" and o["weight_g"] == 4500 and o["shipping"] == 5 * 80
+    assert o["ship_zone"] == "Nearby states" and o["weight_g"] == 4500 and o["shipping"] == 4.5 * 80

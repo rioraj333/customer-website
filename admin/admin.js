@@ -1081,7 +1081,7 @@ async function viewDelivery() {
   shell("delivery", `
     <div class="top"><h1>Delivery charges</h1></div>
     <p class="muted small" style="margin-bottom:16px">Delivery charge = <b>order weight (kg) × the price for 1 kg</b> in the customer's zone.
-      The zone comes from the customer's PIN code. Part of a kg counts as a full kg (1.5 kg is charged as 2 kg).
+      The zone comes from the customer's PIN code. The exact weight is used: 1.5 kg at ₹80 = ₹120.
       Customers see the charge at checkout as soon as they type their PIN code.</p>
     <div class="grid2">
       <form class="stack" id="delForm" novalidate>
@@ -1137,7 +1137,7 @@ async function viewDelivery() {
   function grid() {
     const c = read();
     $("#grid").innerHTML = `<table><thead><tr><th>Order weight</th>${c.zones.map(z => `<th class="right">${esc(cfg.zones.find(x => x.key === z.key).name)}</th>`).join("")}</tr></thead><tbody>
-      ${[1, 2, 3, 5, 10].map(w => `<tr><td>${w} kg</td>${c.zones.map(z => `<td class="right">${z.on ? rupee(w * (+z.perKg || 0)) : '<span class="muted">No delivery</span>'}</td>`).join("")}</tr>`).join("")}
+      ${[0.5, 1, 1.5, 2, 3, 5, 10].map(w => `<tr><td>${w} kg</td>${c.zones.map(z => `<td class="right">${z.on ? rupee(Math.round(w * (+z.perKg || 0))) : '<span class="muted">No delivery</span>'}</td>`).join("")}</tr>`).join("")}
       </tbody></table>`;
   }
   let t = null, seq = 0;
@@ -1151,7 +1151,7 @@ async function viewDelivery() {
       if (q.state && pin === $("#d_pin").value.trim()) { shopState = q.state; notes(); }
       out.innerHTML = q.ok ? `
         <div><span>PIN code ${esc(pin)}</span><b>${esc(q.zone)}${q.state ? ` <span class="muted">(${esc(q.state)})</span>` : ""}</b></div>
-        <div><span>Weight</span><b>${+w.toFixed(3)} kg${q.kg !== w ? ` → charged as ${q.kg} kg` : ""}</b></div>
+        <div><span>Weight</span><b>${q.kg} kg</b></div>
         <div><span>Charge</span><b>${q.kg} kg × ${rupee(q.perKg)} = ${rupee(q.fullCharge)}</b></div>
         ${q.free ? `<div><span>Free delivery</span><b class="ok">Yes: the gifts cost ${rupee(v)}, above ${rupee(+$("#d_free").value)}</b></div>` : ""}
         <div class="big"><span>Customer pays</span><b>${q.charge ? rupee(q.charge) : "Free"}</b></div>

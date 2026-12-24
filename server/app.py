@@ -587,7 +587,7 @@ def register_routes(app):
         for p, variant, custom_text, qty, price, _ in lines:
             msg.append(f"• {line_label(p['name'], variant, custom_text)} × {qty} @ {rupee(price)} = {rupee(price * qty)}")
         msg += ["", f"Gifts: {rupee(subtotal)}",
-                f"Delivery ({dq['zone']}, {dq['kg']} kg × {rupee(dq['perKg'])}): " + (rupee(shipping) if shipping else "free"),
+                f"Delivery ({dq['zone']}, {kg(dq['weightG'])} × {rupee(dq['perKg'])}): " + (rupee(shipping) if shipping else "free"),
                 f"Total: {rupee(total)}"]
         if occasion or event_date:
             msg.append("Function: " + " on ".join(x for x in (occasion, event_date) if x))
