@@ -178,20 +178,6 @@ def kg(grams):
     return f"{grams / 1000:.2f}".rstrip("0").rstrip(".") + " kg"
 
 
-def weight_grams(data):
-    """The weight of one piece, typed in kg by the owner (e.g. 0.15), kept in grams."""
-    v = data.get("weightKg")
-    if v in (None, ""):
-        raise ApiError("Please enter the weight of one piece (kg).")
-    try:
-        g = round(float(v) * 1000)
-    except (TypeError, ValueError):
-        raise ApiError("Weight of one piece must be a number of kg, e.g. 0.15.")
-    if not 1 <= g <= 100_000:
-        raise ApiError("Weight of one piece must be between 0.001 kg and 100 kg.")
-    return g
-
-
 def shipping_config(s):
     """The saved delivery settings, with the defaults for anything missing."""
     return delivery.normalize(s.get("shipping"))
@@ -278,7 +264,7 @@ def product_rows(where="1=1", args=()):
             "custom": bool(r["custom"]), "customLabel": r["custom_label"], "customMax": r["custom_max"],
             "customMoq": r["custom_moq"], "customExtra": r["custom_extra"],
             "makeDays": r["make_days"], "assorted": bool(r["assorted"]), "festival": bool(r["festival"]),
-            "weightG": r["weight_g"], "weightKg": r["weight_g"] / 1000,
+            "weightG": r["weight_g"],
             "img": imgs[0]["path"] if imgs else "/images/brand/icon.svg",
             "images": imgs,
             "createdAt": r["created_at"], "updatedAt": r["updated_at"],
@@ -1078,7 +1064,7 @@ def register_routes(app):
             "make_days": integer(data, "makeDays", "Days to make", 0, 90, required=False) or 0,
             "assorted": 1 if data.get("assorted") else 0,
             "festival": 1 if data.get("festival") else 0,
-            "weight_g": weight_grams(data),
+            "weight_g": integer(data, "weightG", "Weight of one piece (grams)", 1, 100_000),
         }
         if not c.execute("SELECT 1 FROM categories WHERE slug=?", (f["cat"],)).fetchone():
             raise ApiError("Please choose a category.")

@@ -86,7 +86,7 @@ loadShop().then(() => {
         <dl class="facts">
           ${p.material ? `<dt>Material</dt><dd>${esc(p.material)}</dd>` : ""}
           ${p.sizeInfo ? `<dt>Size</dt><dd>${esc(p.sizeInfo)}</dd>` : ""}
-          ${p.weightG ? `<dt>Weight</dt><dd>${kg(p.weightG)} per piece</dd>` : ""}
+          ${p.weightG ? `<dt>Weight</dt><dd>${p.weightG} g per piece</dd>` : ""}
           ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
         </dl>
         <ul class="perks">

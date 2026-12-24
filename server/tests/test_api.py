@@ -256,7 +256,7 @@ def test_status_flow_and_cancel_restores_stock(client):
 
 def product_body(**kw):
     p = {"name": "Brass Lotus Diya", "cat": "pooja", "tiers": [{"min": 1, "price": 120}, {"min": 24, "price": 99}, {"min": 48, "price": 89}],
-         "hasVariants": False, "stock": {"ONE": 200}, "custom": False, "weightKg": 0.12}
+         "hasVariants": False, "stock": {"ONE": 200}, "custom": False, "weightG": 120}
     p.update(kw)
     return p
 
@@ -699,10 +699,10 @@ def test_owner_sets_delivery_prices_and_zones(client):
 
 def test_product_weight(client):
     h = login(client)
-    p = client.post("/api/admin/products", json=product_body(weightKg="0.275"), headers=h).get_json()
-    assert p["weightG"] == 275 and p["weightKg"] == 0.275
-    for bad in (0, "", "abc", 500):
-        assert client.post("/api/admin/products", json=product_body(weightKg=bad), headers=h).status_code == 400
+    p = client.post("/api/admin/products", json=product_body(weightG=275), headers=h).get_json()
+    assert p["weightG"] == 275
+    for bad in (0, "", "abc", 12.5, 200_000):
+        assert client.post("/api/admin/products", json=product_body(weightG=bad), headers=h).status_code == 400
     assert client.get("/api/shop").get_json()["products"][0]["weightG"] == 40  # sample jute potli
 
 

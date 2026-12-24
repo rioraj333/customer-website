@@ -91,7 +91,7 @@ The delivery charge depends on **where** the gift goes (the customer's PIN code)
 - **Minimum delivery charge:** light orders pay at least this (e.g. 0.25 kg × ₹40 = ₹10 becomes ₹40). 0 = no minimum.
 - Use the **calculator** to try a PIN code and weight before you save. The table below it shows what customers pay for common weights.
 
-Each product has a **weight of one piece (kg)** (Products → Edit), e.g. 0.15 for 150 g. Weigh one packed piece and enter it, so the charge is right.
+Each product has a **weight of one piece in grams** (Products → Edit), e.g. 150. The order's total weight is worked out in kg for the delivery charge. Weigh one packed piece and enter it, so the charge is right.
 Customers see the delivery charge at checkout as soon as they type their PIN code. It is shown on the order, the bill and the WhatsApp message.
 PIN code zones are a good guide but not exact near state borders: check the courier's price for big orders.
 

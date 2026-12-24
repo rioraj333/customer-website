@@ -460,7 +460,7 @@ async function viewProducts() {
 
 async function viewProduct(id) {
   const p = id ? await api("GET", `/products/${id}`) : {
-    name: "", cat: CATS[0] && CATS[0].slug, tiers: [{ min: 1, price: "" }], mrp: "", weightKg: "", tag: "",
+    name: "", cat: CATS[0] && CATS[0].slug, tiers: [{ min: 1, price: "" }], mrp: "", weightG: "", tag: "",
     featured: false, active: true, material: "", sizeInfo: "", desc: "", details: [], variants: null, stock: { [ONE]: 100 }, images: [],
     custom: false, customLabel: "", customMax: 40, customExtra: 0, customMoq: 0, makeDays: 0, assorted: false, festival: false };
   document.title = (id ? p.name : "New product") + " | Shop admin";
@@ -487,8 +487,8 @@ async function viewProduct(id) {
             <label class="field"><span>Material</span><input id="f_material" value="${esc(p.material)}" maxlength="80" placeholder="e.g. Brass, Jute, German silver"></label>
             <label class="field"><span>Size</span><input id="f_sizeInfo" value="${esc(p.sizeInfo)}" maxlength="80" placeholder="e.g. 8 x 10 inches, 500 ml"></label>
           </div>
-          <label class="field"><span>Weight of one piece (kg) *</span><input id="f_weightKg" type="number" min="0.001" step="any" inputmode="decimal" value="${esc(p.weightKg ?? "")}" placeholder="e.g. 0.15" style="max-width:200px">
-            <small>Weigh one gift as you pack it. 150 g = 0.15 kg. Used to work out the <a href="#/delivery"><u>delivery charge</u></a>.</small></label>
+          <label class="field"><span>Weight of one piece (grams) *</span><input id="f_weightG" type="number" min="1" step="1" inputmode="numeric" value="${esc(p.weightG ?? "")}" placeholder="e.g. 150" style="max-width:200px">
+            <small>Weigh one gift as you pack it, in grams. The order's total weight is worked out in kg for the <a href="#/delivery"><u>delivery charge</u></a>.</small></label>
           <label class="field"><span>Description</span><textarea id="f_desc" maxlength="2000" placeholder="A few lines about the gift and which functions it suits…">${esc(p.desc)}</textarea></label>
           <label class="field"><span>Details (one per line)</span><textarea id="f_details" placeholder="Packed in a pouch&#10;Gift box included">${esc((p.details || []).join("\n"))}</textarea></label>
         </div>
@@ -677,7 +677,7 @@ async function viewProduct(id) {
     const cleanTiers = [{ min: 1, price: onePrice },
       ...discounts.filter(([m, pr]) => String(m).trim() || String(pr).trim()).map(([m, pr]) => ({ min: m, price: pr }))];
     const v = k => { const el = $("#f_" + k); return el ? el.value : ""; };
-    const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"), weightKg: v("weightKg"),
+    const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"), weightG: v("weightG"),
                    desc: v("desc"), details: v("details"), hasVariants, stock, active: $("#f_active").checked, featured: $("#f_featured").checked,
                    custom: $("#f_custom").checked, customLabel: v("customLabel"), customMax: v("customMax") || 40,
                    customExtra: v("customExtra") || 0, customMoq: v("customMoq") || 0, makeDays: v("makeDays") || 0,
