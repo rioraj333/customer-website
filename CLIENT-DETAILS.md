@@ -26,6 +26,7 @@ Everything below is sample data right now. Tick each one when the real details a
 - [ ] Advance payment for big orders? (now only mentioned in the About questions)
 
 ## Payment
+- [ ] Email account to send bills from (Gmail with an app password, or Brevo): set up on the server, see `deploy/DEPLOY.md`
 - [ ] UPI ID: admin **Settings** (put in the confirmation message to customers; there is no payment on the website)
 - [ ] Later: Razorpay or PhonePe PG account (KYC done), then add the gateway (see `server/payments.py`)
 

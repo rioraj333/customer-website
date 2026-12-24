@@ -54,9 +54,14 @@ GIFT_DATA_DIR=$VAR_DIR/data
 GIFT_UPLOAD_DIR=$VAR_DIR/uploads
 # Set to 1 once the site has HTTPS (after certbot), then: sudo systemctl restart returngifts
 GIFT_SECURE_COOKIES=0
+# Sending bills by email (see DEPLOY.md, "Sending bills by email"). Fill in, remove the #, then restart.
+#SMTP_HOST=smtp.gmail.com
+#SMTP_PORT=587
+#SMTP_USER=yourshop@gmail.com
+#SMTP_PASSWORD=
 ENV
-  chmod 644 "$ENV_FILE"
 fi
+chmod 600 "$ENV_FILE"   # it can hold the email password: only root reads it
 
 echo "==> Installing the shop service, daily backup and admin command"
 install -m 644 "$HERE/returngifts.service" /etc/systemd/system/returngifts.service

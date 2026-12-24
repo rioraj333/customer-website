@@ -60,6 +60,7 @@ loadShop().then(() => {
           <label>Full name<input id="name" autocomplete="name" value="${v("name")}" required maxlength="80"></label>
           <label>Phone (WhatsApp)<input id="phone" type="tel" autocomplete="tel" inputmode="tel" value="${v("phone")}" placeholder="98765 43210" required maxlength="20"></label>
         </div>
+        <label>Email (optional) <small>we'll email your bill here</small><input id="email" type="email" autocomplete="email" value="${v("email")}" maxlength="120" placeholder="name@gmail.com"></label>
         <label>Address<textarea id="address" autocomplete="street-address" required maxlength="300" rows="3" placeholder="House no., street, area, landmark">${v("address")}</textarea></label>
         <div class="row2">
           <label>City<input id="city" autocomplete="address-level2" value="${v("city")}" required maxlength="60"></label>
@@ -147,14 +148,15 @@ loadShop().then(() => {
   document.getElementById("form").onsubmit = async e => {
     e.preventDefault();
     err.textContent = "";
-    const cust = { name: val("name"), phone: val("phone"), address: val("address"), city: val("city"), pincode: val("pincode"),
+    const cust = { name: val("name"), phone: val("phone"), address: val("address"), city: val("city"), pincode: val("pincode"), email: val("email"),
                    occasion: val("occasion"), eventDate: val("eventDate"), notes: val("notes") };
     const problem =
       cust.name.length < 2 ? "Please enter your name." :
       !/^\+?\d{10,13}$/.test(cust.phone.replace(/[\s\-()]/g, "")) ? "Please enter a valid phone number." :
       cust.address.length < 5 ? "Please enter your full address." :
       cust.city.length < 2 ? "Please enter your city." :
-      !/^\d{6}$/.test(cust.pincode) ? "Please enter a 6-digit PIN code." : "";
+      !/^\d{6}$/.test(cust.pincode) ? "Please enter a 6-digit PIN code." :
+      cust.email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(cust.email) ? "Please check your email address, or leave it empty." : "";
     if (problem) { err.textContent = problem; return; }
 
     const btn = document.getElementById("place");

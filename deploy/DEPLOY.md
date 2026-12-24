@@ -126,6 +126,38 @@ sudo bash deploy.sh --rollback
 
 ---
 
+## Sending bills by email
+
+The admin's **✉️ Email bill** button sends the bill from an email account of the shop. Add that account's login
+to the server settings file once (it stays on the server, never in the code):
+
+1. Get an email login the server can send with. Either:
+   - **Gmail (free, about 500 emails a day):** in the shop's Google account, turn on 2-Step Verification, then open
+     *Google Account → Security → App passwords* and create one named "Shop". Copy the 16-letter password.
+   - **Brevo (free, 300 emails a day, better for a shop's own domain):** sign up, add and verify the sender email,
+     then open *SMTP & API* to get the SMTP login and key.
+2. Open the settings file:
+   ```bash
+   sudo nano /etc/returngifts.env
+   ```
+   and add these lines (Gmail example; for Brevo use `SMTP_HOST=smtp-relay.brevo.com` and its login and key):
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=yourshop@gmail.com
+   SMTP_PASSWORD=abcdefghijklmnop
+   ```
+   If the "from" address differs from the login (Brevo), add `MAIL_FROM=orders@yourshop.in`.
+3. Restart the shop:
+   ```bash
+   sudo systemctl restart returngifts
+   ```
+4. In the admin, **Settings** shows "Bills by email: ready ✓". Send a test bill to your own email from any order.
+
+Customers' replies go to the shop email set in admin **Settings**.
+
+---
+
 ## 4. Admin logins
 
 | Task | Command |

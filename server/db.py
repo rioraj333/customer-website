@@ -170,7 +170,12 @@ ALTER TABLE orders ADD COLUMN ship_zone TEXT NOT NULL DEFAULT ''
 """
 # V5: weight of one piece (grams) for the delivery charge; each order keeps its weight and delivery zone
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]  # add new SQL strings here for future changes; never edit old ones
+# V6: the customer's email, for sending the bill (optional at checkout, the owner can add it later)
+SCHEMA_V6 = """
+ALTER TABLE orders ADD COLUMN email TEXT NOT NULL DEFAULT ''
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {

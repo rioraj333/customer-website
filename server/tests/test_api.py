@@ -232,6 +232,40 @@ def test_order_list_pages(client):
     assert d["per"] == 20 and len(d["orders"]) == 5
 
 
+def test_email_bill(client, tmp_path, monkeypatch):
+    import email
+    h = login(client)
+    # an order with an email from checkout
+    assert order(client, [{"id": KUMKUM, "qty": 30}], email="bad@").status_code == 400
+    assert order(client, [{"id": KUMKUM, "qty": 30}], email="priya@example.com").status_code == 201
+    # email not set up on the server: a clear message, nothing sent
+    for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "GIFT_MAIL_DIR"):
+        monkeypatch.delenv(k, raising=False)
+    assert client.get("/api/admin/settings", headers=h).get_json()["mailReady"] is False
+    r = client.post("/api/admin/orders/1/email", json={}, headers=h)
+    assert r.status_code == 503 and "not set up" in r.get_json()["error"]
+    # set up (test mode writes the email to a folder)
+    mails = tmp_path / "mails"
+    monkeypatch.setenv("GIFT_MAIL_DIR", str(mails))
+    assert client.get("/api/admin/settings", headers=h).get_json()["mailReady"] is True
+    r = client.post("/api/admin/orders/1/email", json={}, headers=h)
+    assert r.status_code == 200 and r.get_json()["events"][-1]["text"] == "Bill emailed to priya@example.com"
+    msg = email.message_from_bytes(next(mails.iterdir()).read_bytes(), policy=email.policy.default)
+    assert msg["To"] == "priya@example.com" and "RG-1001" in msg["Subject"]
+    body = msg.get_body(("html",)).get_content()
+    assert "₹2,820" in body and "Brass" in body
+    # no email on the order: the owner types one, and it is saved
+    order(client, [{"id": KUMKUM, "qty": 30}], name="<b>Ravi</b>")
+    assert client.post("/api/admin/orders/2/email", json={}, headers=h).status_code == 400
+    assert client.post("/api/admin/orders/2/email", json={"email": "not an email"}, headers=h).status_code == 400
+    r = client.post("/api/admin/orders/2/email", json={"email": "ravi@example.com"}, headers=h)
+    assert r.status_code == 200 and r.get_json()["email"] == "ravi@example.com"
+    newest = sorted(mails.iterdir())[-1]
+    html = email.message_from_bytes(newest.read_bytes(), policy=email.policy.default).get_body(("html",)).get_content()
+    assert "<b>Ravi</b>" not in html and "&lt;b&gt;Ravi" in html   # customer text is escaped
+    assert client.post("/api/orders/1/email", json={}).status_code in (404, 405)
+
+
 def test_mark_paid(client):
     order(client, [{"id": KUMKUM, "qty": 30}])
     h = login(client)

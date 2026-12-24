@@ -10,8 +10,11 @@ Customers don't pay on the website. When they place an order, WhatsApp opens on 
 3. Click **→ Confirmed**. The admin offers a ready WhatsApp message for the customer, with the total and how to pay.
 4. For printed gifts: send the customer a sample on WhatsApp. When they approve, add a note ("Sample approved").
 5. Move the order along: **Making → Packed → Shipped / Delivered**. Each step can send a WhatsApp message.
-6. When the money comes in, choose how they paid (UPI, Cash…), type the UPI reference if you have it, and click **Mark as paid**.
-7. **Cancel order** puts the pieces back into stock.
+6. **✉️ Email bill** (on the order or on the bill page) emails the bill to the customer. Customers can give their email
+   at checkout; if they didn't, type it in the box and it is saved on the order. (The email account must be set up
+   on the server first: admin **Settings** shows "Bills by email: ready ✓".)
+7. When the money comes in, choose how they paid (UPI, Cash…), type the UPI reference if you have it, and click **Mark as paid**.
+8. **Cancel order** puts the pieces back into stock.
 
 The order list comes in pages, newest first (choose 20, 50 or 100 per page at the bottom).
 Tabs on the Orders page: **✎ To print** shows open orders that need printing. **Not paid** shows orders still waiting for money.

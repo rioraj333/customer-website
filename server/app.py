@@ -18,6 +18,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
+import mailer
 import payments
 import shipping as delivery
 
@@ -176,6 +177,14 @@ def rupee(n):
 def kg(grams):
     """Weight in kg for people: 150 g -> "0.15 kg", 4500 g -> "4.5 kg"."""
     return f"{grams / 1000:.2f}".rstrip("0").rstrip(".") + " kg"
+
+
+def customer_email(data, key="email"):
+    """An optional email address: empty, or one that looks right."""
+    v = text(data, key, "Email", 0, 120, required=False).replace(" ", "")
+    if v and not mailer.EMAIL_RE.match(v):
+        raise ApiError("The email address doesn't look right. Please check it.")
+    return v
 
 
 def shipping_config(s):
@@ -443,6 +452,7 @@ def register_routes(app):
         address = text(cust, "address", "Address", 5, 300)
         city = text(cust, "city", "City", 2, 60)
         pincode = text(cust, "pincode", "PIN code", 6, 6)
+        email = customer_email(cust)
         if not re.fullmatch(r"\d{6}", pincode):
             raise ApiError("Please enter a 6-digit PIN code.")
         occasion = text(cust, "occasion", "Occasion", 0, 60, required=False)
@@ -549,10 +559,10 @@ def register_routes(app):
             has_custom = 1 if any(l[2] for l in lines) else 0
             cur = c.execute(
                 """INSERT INTO orders (status, customer_name, phone, address, city, pincode, occasion, event_date, notes,
-                   has_custom, pay_pref, subtotal, shipping, total, weight_g, ship_zone, created_at, updated_at)
-                   VALUES ('New',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   has_custom, pay_pref, subtotal, shipping, total, weight_g, ship_zone, email, created_at, updated_at)
+                   VALUES ('New',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (name, phone, address, city, pincode, occasion, event_date, notes, has_custom, pay_pref,
-                 subtotal, shipping, total, dq["weightG"], dq["zone"], t, t))
+                 subtotal, shipping, total, dq["weightG"], dq["zone"], email, t, t))
             oid = cur.lastrowid
             number = f"{ORDER_PREFIX}{1000 + oid}"
             c.execute("UPDATE orders SET number=? WHERE id=?", (number, oid))
@@ -787,6 +797,29 @@ def register_routes(app):
                   (oid, (f"Marked as paid ({method}{', ref ' + ref if ref else ''})" if ps == "Paid"
                          else "Marked as payment pending"), t))
         return order_dict(get_order(o["id"]), events=True)
+
+    @app.post("/api/admin/orders/<int:oid>/email")
+    @admin_required
+    def order_email(oid):
+        """Email the bill to the customer. The owner can type or fix the address; it is saved on the order."""
+        o = get_order(oid)
+        email = customer_email(body()) or o["email"]
+        if not email:
+            raise ApiError("Please enter the customer's email address.")
+        c = conn()
+        if email != o["email"]:
+            c.execute("UPDATE orders SET email=? WHERE id=?", (email, oid))
+            o = get_order(oid)
+        items = [dict(r) for r in c.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (oid,))]
+        s = db.get_settings(c)
+        subject, plain, html = mailer.bill(o, items, s, line_label, kg)
+        try:
+            mailer.send(email, subject, plain, html, s.get("shopName", ""), s.get("email", ""))
+        except mailer.MailError as e:
+            raise ApiError(str(e), 503 if not mailer.ready() else 502)
+        c.execute("INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)",
+                  (oid, f"Bill emailed to {email}", db.now()))
+        return order_dict(get_order(oid), items=True, events=True)
 
     @app.post("/api/admin/orders/<int:oid>/note")
     @admin_required
@@ -1292,7 +1325,7 @@ def register_routes(app):
     @app.get("/api/admin/settings")
     @admin_required
     def get_settings():
-        return db.get_settings(conn())
+        return db.get_settings(conn()) | {"mailReady": mailer.ready()}
 
     @app.put("/api/admin/settings")
     @admin_required
@@ -1333,7 +1366,7 @@ def register_routes(app):
         c = conn()
         for k, v in s.items():
             c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)", (k, json.dumps(v, ensure_ascii=False)))
-        return db.get_settings(c)
+        return get_settings()
 
     # ---------- local try-out only: serve the website too ----------
     if os.environ.get("GIFT_DEV") == "1":

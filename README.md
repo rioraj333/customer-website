@@ -39,6 +39,9 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 - **Checkout** saves the order (`/api/orders`). Prices, the printing minimum, the minimum order value and stock are always checked on the server.
   Order numbers look like `RG-1001`. Right after the order is saved, WhatsApp opens with the order for the shop's number
   (the customer taps Send); a button on the thank-you page does the same if it didn't open.
+- **Bill by email:** customers may give an email at checkout (optional). The admin's **✉️ Email bill** button on each
+  order sends the bill (`server/mailer.py`) through the shop's email account, whose SMTP login is kept in
+  `/etc/returngifts.env` (see `deploy/DEPLOY.md`).
 - **Payment:** there is no payment step on the website. The owner agrees the payment with the customer by hand
   (UPI, bank transfer or cash) and marks the order as paid in the admin.
   An online gateway (Razorpay / PhonePe PG) can be added later: see the notes at the top of `server/payments.py`.

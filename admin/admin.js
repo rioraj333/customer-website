@@ -270,7 +270,8 @@ async function viewOrder(id) {
     <a class="back" href="#/orders">← All orders</a>
     <div class="top">
       <div><h1>${esc(o.number)} ${statusPill(o.status)}${printPill(o)}</h1><div class="muted small">Placed ${when(o.created_at)}</div></div>
-      <div class="btns no-print"><a class="btn ghost" href="#/orders/${o.id}/print">🖨️ Packing slip / bill</a></div>
+      <div class="btns no-print"><a class="btn ghost" href="#/orders/${o.id}/print">🖨️ Packing slip / bill</a>
+        <button class="btn ghost" id="mailBill">✉️ Email bill</button></div>
     </div>
     <div class="card" style="margin-bottom:20px">
       <div class="status-bar">
@@ -314,6 +315,7 @@ async function viewOrder(id) {
           <dl class="kv">
             <dt>Name</dt><dd><b>${esc(o.customer_name)}</b></dd>
             <dt>Phone</dt><dd><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></dd>
+            <dt>Email</dt><dd>${o.email ? `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : '<span class="muted">Not given</span>'}</dd>
             <dt>Address</dt><dd>${esc(o.address).replace(/\n/g, "<br>")}<br>${esc(o.city)} – ${esc(o.pincode)}</dd>
             ${o.notes ? `<dt>Notes</dt><dd>${esc(o.notes)}</dd>` : ""}
           </dl>
@@ -350,6 +352,7 @@ async function viewOrder(id) {
     if (!$("#note").value.trim()) return;
     if (await act(null, () => api("POST", `/orders/${o.id}/note`, { note: $("#note").value }), "Note added")) viewOrder(o.id);
   };
+  $("#mailBill").onclick = () => emailBill(o, () => viewOrder(o.id));
   $("#copyAddr").onclick = () => {
     const t = `${o.customer_name}\n${o.address}\n${o.city} - ${o.pincode}\nPhone: ${o.phone}`;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Address copied"), () => prompt("Copy the address:", t));
@@ -361,7 +364,8 @@ async function viewSlip(id) {
   document.title = `Bill ${o.number}`;
   const s = SETTINGS;
   shell("orders", `
-    <div class="top no-print"><a class="back" href="#/orders/${o.id}">← Back to order</a><button class="btn" onclick="print()">🖨️ Print</button></div>
+    <div class="top no-print"><a class="back" href="#/orders/${o.id}">← Back to order</a>
+      <div class="btns"><button class="btn ghost" id="mailBill">✉️ Email bill</button><button class="btn" onclick="print()">🖨️ Print</button></div></div>
     <div class="slip">
       <header>
         <div style="display:flex;gap:12px;align-items:center"><img src="../images/brand/icon.svg" alt="" style="height:60px"><b style="font-size:20px">${esc(s.shopName)}</b></div>
@@ -387,6 +391,41 @@ async function viewSlip(id) {
       ${o.notes ? `<p style="margin-top:16px"><b>Customer notes:</b> ${esc(o.notes)}</p>` : ""}
       <p class="foot">Thank you for choosing ${esc(s.shopName)}! ${esc(s.tagline || "")}</p>
     </div>`);
+  $("#mailBill").onclick = () => emailBill(o, () => {});
+}
+
+// Email the bill to the customer: asks for (or confirms) the address, then the shop server sends it.
+function emailBill(o, after) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "confirm";
+  dlg.innerHTML = `
+    <form method="dialog" id="mailForm">
+      <h2 style="margin-bottom:8px">Email the bill</h2>
+      <p class="small muted">Order ${esc(o.number)} · ${esc(o.customer_name)} · ${rupee(o.total)}</p>
+      ${SETTINGS.mailReady ? "" : `<p class="err" style="margin:8px 0">Email is not set up on the shop server yet, so this can't send. Ask your web person to add the email account (see DEPLOY.md).</p>`}
+      <label class="field" style="margin-top:10px"><span>Customer's email</span>
+        <input id="mailTo" type="email" maxlength="120" value="${esc(o.email || "")}" placeholder="name@gmail.com" required></label>
+      <p class="err" id="mailErr"></p>
+      <div class="btns" style="margin-top:12px"><button class="btn" id="mailGo" value="go">✉️ Send bill</button>
+        <button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
+    </form>`;
+  document.body.appendChild(dlg);
+  const done = () => { dlg.close(); dlg.remove(); };
+  dlg.addEventListener("cancel", done);
+  dlg.querySelector("#mailForm").onsubmit = async e => {
+    e.preventDefault();
+    if (e.submitter && e.submitter.value === "cancel") return done();
+    const go = dlg.querySelector("#mailGo"), to = dlg.querySelector("#mailTo").value.trim();
+    dlg.querySelector("#mailErr").textContent = "";
+    if (!to) { dlg.querySelector("#mailErr").textContent = "Please enter the customer's email address."; return; }
+    go.disabled = true; go.textContent = "Sending…";
+    try {
+      await api("POST", `/orders/${o.id}/email`, { email: to });
+      done(); toast(`Bill emailed to ${to} ✓`); after();
+    } catch (x) { dlg.querySelector("#mailErr").textContent = x.message; go.disabled = false; go.textContent = "✉️ Send bill"; }
+  };
+  dlg.showModal();
+  dlg.querySelector("#mailTo").focus();
 }
 
 // ---------------------------------------------------------------- pages of a long list
@@ -1203,6 +1242,7 @@ async function viewSettings() {
         ${f("upiId", "UPI ID", 'placeholder="shopname@okaxis"', "Put in the message you send customers when you confirm an order. Customers don't pay on the website.")}
         <div class="row">${f("minOrderValue", "Minimum order value (₹)", 'type="number" min="0"', "0 = no minimum")}${f("customDays", "Extra days for printed gifts", 'type="number" min="0"')}</div>
         <div class="row">${f("lowStockAt", "Low stock warning at", 'type="number" min="0"')}<p class="small muted" style="align-self:center">Delivery charges and free delivery are on the <a href="#/delivery"><u>Delivery</u></a> page.</p></div>
+        <p class="small" style="margin:-4px 0 14px">Bills by email: ${s.mailReady ? '<b class="ok">ready ✓</b>' : '<b>not set up yet</b> <span class="muted">(the email account is added on the shop server, see DEPLOY.md)</span>'}</p>
         <h2 style="margin-top:10px">Festival section 🪔</h2>
         <div class="row">${f("festivalTitle", "Title on the home page", 'placeholder="e.g. Diwali Special"', "Leave empty to hide the section.")}${f("festivalNote", "Short line under the title", 'placeholder="e.g. Gifts for Diwali and office gifting"')}</div>
         <p class="small muted" style="margin:-6px 0 14px">Pick the gifts for it on each product: "Show in the festival section".</p>
