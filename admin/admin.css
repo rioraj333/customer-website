@@ -249,3 +249,6 @@ details.words{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
 details.words summary{cursor:pointer;font-weight:600}
 @media (max-width:900px){ .spic,.upload.wide{width:calc(50% - 6px)} }
 @media (max-width:900px){ .slide-row{grid-template-columns:1fr} .strip{max-width:360px} }
+dialog.confirm{border:1px solid var(--line);width:min(440px,92vw);margin:auto;padding:24px;box-shadow:0 20px 50px rgba(92,47,56,.2)}
+dialog.confirm::backdrop{background:rgba(58,46,43,.35)}
+dialog.confirm p{margin-bottom:8px}

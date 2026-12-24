@@ -811,17 +811,30 @@ def register_routes(app):
     @app.delete("/api/admin/categories/<slug>")
     @admin_required
     def delete_category(slug):
+        """Delete an occasion. Its gifts are moved to the occasion named in moveTo, in the same step."""
         cat = get_category(slug)
+        data = request.get_json(silent=True) or {}
+        move_to = data.get("moveTo") if isinstance(data, dict) else None
         c = conn()
-        n = c.execute("SELECT COUNT(*) FROM products WHERE cat=?", (slug,)).fetchone()[0]
-        if n:
-            raise ApiError(f'"{cat["name"]}" still has {n} product{"" if n == 1 else "s"}. Move {"it" if n == 1 else "them"} '
-                           "to another occasion first, or hide the occasion instead.")
         if c.execute("SELECT COUNT(*) FROM categories").fetchone()[0] <= 1:
             raise ApiError("The shop needs at least one occasion.")
-        c.execute("DELETE FROM categories WHERE slug=?", (slug,))
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            n = c.execute("SELECT COUNT(*) FROM products WHERE cat=?", (slug,)).fetchone()[0]
+            if n:
+                if not move_to:
+                    raise ApiError(f'"{cat["name"]}" has {n} gift{"" if n == 1 else "s"}. Choose another occasion to move '
+                                   f'{"it" if n == 1 else "them"} to.', 409, products=n)
+                if move_to == slug or not c.execute("SELECT 1 FROM categories WHERE slug=?", (move_to,)).fetchone():
+                    raise ApiError("Please choose another occasion to move the gifts to.")
+                c.execute("UPDATE products SET cat=?, updated_at=? WHERE cat=?", (move_to, db.now(), slug))
+            c.execute("DELETE FROM categories WHERE slug=?", (slug,))
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
         remove_upload(cat["img"])
-        return {"categories": category_list()}
+        return {"categories": category_list(), "moved": n}
 
     @app.post("/api/admin/categories/<slug>/image")
     @admin_required

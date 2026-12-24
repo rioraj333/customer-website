@@ -418,14 +418,34 @@ def test_add_rename_hide_and_order_occasions(client):
     assert client.post("/api/admin/categories/order", json={"slugs": slugs[:2]}, headers=h).status_code == 400
 
 
-def test_delete_occasion_only_when_empty(client):
+def test_delete_occasion_moves_its_gifts(client):
     h = login(client)
+    wedding = [p["id"] for p in client.get("/api/shop").get_json()["products"] if p["cat"] == "wedding"]
+    assert wedding
+    # without saying where the gifts go, nothing is deleted
     r = client.delete("/api/admin/categories/wedding", headers=h)
-    assert r.status_code == 400 and "still has" in r.get_json()["error"] and "Move them" in r.get_json()["error"]
+    assert r.status_code == 409 and r.get_json()["products"] == len(wedding) and "Choose another occasion" in r.get_json()["error"]
+    assert client.delete("/api/admin/categories/wedding", json={"moveTo": "wedding"}, headers=h).status_code == 400
+    assert client.delete("/api/admin/categories/wedding", json={"moveTo": "nope"}, headers=h).status_code == 400
+    # move them to Pooja and delete, in one step
+    r = client.delete("/api/admin/categories/wedding", json={"moveTo": "pooja"}, headers=h)
+    assert r.status_code == 200 and r.get_json()["moved"] == len(wedding)
+    assert all(c["slug"] != "wedding" for c in r.get_json()["categories"])
+    shop = client.get("/api/shop").get_json()["products"]
+    assert all(p["cat"] == "pooja" for p in shop if p["id"] in wedding)  # gifts kept, now under Pooja
+    # an empty occasion is deleted straight away; the last occasion can't be
     slug = client.post("/api/admin/categories", json={"name": "Christmas"}, headers=h).get_json()["slug"]
-    r = client.delete(f"/api/admin/categories/{slug}", headers=h)
-    assert r.status_code == 200 and all(c["slug"] != slug for c in r.get_json()["categories"])
+    assert client.delete(f"/api/admin/categories/{slug}", headers=h).status_code == 200
     assert client.delete("/api/admin/categories/nope", headers=h).status_code == 404
+
+
+def test_last_occasion_cannot_be_deleted(client):
+    h = login(client)
+    slugs = [c["slug"] for c in client.get("/api/admin/categories", headers=h).get_json()["categories"]]
+    for slug in slugs[1:]:
+        assert client.delete(f"/api/admin/categories/{slug}", json={"moveTo": slugs[0]}, headers=h).status_code == 200
+    r = client.delete(f"/api/admin/categories/{slugs[0]}", headers=h)
+    assert r.status_code == 400 and "at least one occasion" in r.get_json()["error"]
 
 
 def test_occasion_photo(client, app_mod):

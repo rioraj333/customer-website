@@ -694,6 +694,45 @@ const onOff = on => on ? '<span class="pill st-Delivered">Showing</span>' : '<sp
 // move item i of a list up (-1) or down (+1)
 const swapped = (list, i, d) => { const l = [...list]; [l[i], l[i + d]] = [l[i + d], l[i]]; return l; };
 
+// Delete an occasion. If gifts still use it, the owner picks where they move to, in the same step.
+// Resolves true once deleted.
+function deleteOccasion(c) {
+  return new Promise(resolve => {
+    const others = CATS.filter(x => x.slug !== c.slug);
+    const n = c.products;
+    const dlg = document.createElement("dialog");
+    dlg.className = "card confirm";
+    dlg.innerHTML = `
+      <form method="dialog" id="delForm">
+        <h2>Delete "${esc(c.name)}"?</h2>
+        ${n ? `<p>This occasion has <b>${n} gift${n === 1 ? "" : "s"}</b>. Move ${n === 1 ? "it" : "them"} to:</p>
+          <label class="field"><select id="moveTo">${others.map(x => `<option value="${esc(x.slug)}">${esc(x.name)}${x.active === false ? " (hidden)" : ""}</option>`).join("")}</select></label>
+          <p class="small muted">The gifts stay on the website, under the occasion you choose.</p>`
+          : `<p>No gifts use this occasion.</p>`}
+        <p class="small muted">To keep it for later instead, untick "Show on the website".</p>
+        <p class="err" id="delErr"></p>
+        <div class="btns" style="margin-top:12px"><button class="btn danger" id="delGo" value="go">${n ? "Move gifts and delete" : "Delete"}</button>
+          <button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const done = ok => { dlg.close(); dlg.remove(); resolve(ok); };
+    dlg.addEventListener("cancel", () => done(false));
+    dlg.querySelector("#delForm").onsubmit = async e => {
+      e.preventDefault();
+      if (e.submitter && e.submitter.value === "cancel") return done(false);
+      const go = dlg.querySelector("#delGo"); go.disabled = true; dlg.querySelector("#delErr").textContent = "";
+      try {
+        const body = n ? { moveTo: dlg.querySelector("#moveTo").value } : {};
+        const r = await api("DELETE", `/categories/${encodeURIComponent(c.slug)}`, body);
+        CATS = r.categories;
+        toast(r.moved ? `Occasion deleted. ${r.moved} gift${r.moved === 1 ? "" : "s"} moved.` : "Occasion deleted");
+        done(true);
+      } catch (x) { dlg.querySelector("#delErr").textContent = x.message; go.disabled = false; }
+    };
+    dlg.showModal();
+  });
+}
+
 async function viewOccasions() {
   document.title = "Occasions | Shop admin";
   const d = await api("GET", "/categories");
@@ -711,7 +750,8 @@ async function viewOccasions() {
             <td class="hide-m">${onOff(c.active)}</td>
             <td class="right" style="white-space:nowrap"><button class="btn ghost sm" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Move up">▲</button>
               <button class="btn ghost sm" data-mv="${i}" data-d="1" ${i < CATS.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button>
-              <a class="btn ghost sm" href="#/occasions/${encodeURIComponent(c.slug)}">Edit</a></td></tr>`).join("")}</tbody></table>
+              <a class="btn ghost sm" href="#/occasions/${encodeURIComponent(c.slug)}">Edit</a>
+              <button class="btn danger sm" data-odel="${esc(c.slug)}" ${CATS.length > 1 ? "" : "disabled"}>Delete</button></td></tr>`).join("")}</tbody></table>
       </div>
       <form class="card" id="newOcc">
         <h2>Add an occasion</h2>
@@ -725,6 +765,9 @@ async function viewOccasions() {
   document.querySelectorAll("[data-mv]").forEach(b => b.onclick = async () => {
     const slugs = swapped(CATS.map(c => c.slug), +b.dataset.mv, +b.dataset.d);
     if (await act(b, () => api("POST", "/categories/order", { slugs }))) viewOccasions();
+  });
+  document.querySelectorAll("[data-odel]").forEach(b => b.onclick = async () => {
+    if (await deleteOccasion(CATS.find(c => c.slug === b.dataset.odel))) viewOccasions();
   });
   $("#newOcc").onsubmit = async e => {
     e.preventDefault(); $("#oerr").textContent = "";
@@ -756,7 +799,7 @@ async function viewOccasion(slug) {
         <label class="check"><input type="checkbox" id="o_active" ${c.active ? "checked" : ""}> Show on the website</label>
         <p class="small muted">Link for slides or WhatsApp: <code>shop.html?cat=${esc(c.slug)}</code>. It stays the same if you rename the occasion.</p>
         <p class="err" id="oerr"></p>
-        <div class="btns"><button class="btn" id="obtn">Save changes</button><button class="btn danger" type="button" id="odel">Delete</button></div>
+        <div class="btns"><button class="btn" id="obtn">Save changes</button><button class="btn danger" type="button" id="odel" ${CATS.length > 1 ? "" : "disabled title=\"The shop needs at least one occasion\""}>Delete</button></div>
       </form>
       <div class="stack">
         <div class="card">
@@ -777,11 +820,7 @@ async function viewOccasion(slug) {
     } catch (x) { $("#oerr").textContent = x.message; }
     finally { const b = $("#obtn"); if (b) b.disabled = false; }
   };
-  $("#odel").onclick = async () => {
-    if (!confirm(`Delete the occasion "${c.name}"?`)) return;
-    const r = await act($("#odel"), () => api("DELETE", `/categories/${encodeURIComponent(slug)}`), "Occasion deleted");
-    if (r) { CATS = r.categories; location.hash = "#/occasions"; }
-  };
+  $("#odel").onclick = async () => { if (await deleteOccasion(c)) location.hash = "#/occasions"; };
   $("#file").onchange = async () => {
     const f = $("#file").files[0]; if (!f) return;
     $("#up").innerHTML = "Uploading…";

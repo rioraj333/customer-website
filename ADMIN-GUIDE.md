@@ -44,7 +44,8 @@ in the shop filters and in the footer.
 - **▲ ▼** set the order they appear in.
 - **Rename** any time: links to it keep working.
 - **Hide** an occasion to take it off the website for a while (for example a festival out of season). Its gifts stay in the shop.
-- **Delete** works only when no gift uses the occasion: move those gifts to another occasion first.
+- **Delete** (on the list or the occasion's page): if gifts still use it, choose another occasion to move them to,
+  then **Move gifts and delete**. The gifts stay on the website. The shop always keeps at least one occasion.
 - Choose the occasion for each gift on the product's page.
 
 ## Home page slideshows (Slides)
