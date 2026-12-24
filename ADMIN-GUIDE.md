@@ -13,6 +13,7 @@ Customers don't pay on the website. When they place an order, WhatsApp opens on 
 6. When the money comes in, choose how they paid (UPI, Cash…), type the UPI reference if you have it, and click **Mark as paid**.
 7. **Cancel order** puts the pieces back into stock.
 
+The order list comes in pages, newest first (choose 20, 50 or 100 per page at the bottom).
 Tabs on the Orders page: **✎ To print** shows open orders that need printing. **Not paid** shows orders still waiting for money.
 **Packing slip / bill** prints a bill with the print text and the function date.
 

@@ -711,13 +711,22 @@ def register_routes(app):
         if q:
             where.append("(number LIKE ? OR customer_name LIKE ? OR phone LIKE ? OR city LIKE ? OR occasion LIKE ?)")
             args += [f"%{q}%"] * 5
-        rows = conn().execute(f"SELECT * FROM orders WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT 300", args)
+        # one page of orders, newest first
+        per = integer(request.args, "per", "Orders per page", 1, 100, required=False) or 20
+        total = conn().execute(f"SELECT COUNT(*) FROM orders WHERE {' AND '.join(where)}", args).fetchone()[0]
+        pages = max(1, -(-total // per))
+        page = min(pages, integer(request.args, "page", "Page", 1, 1_000_000, required=False) or 1)
+        rows = conn().execute(
+            f"""SELECT o.*, (SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=o.id) AS item_count
+                FROM orders o WHERE {' AND '.join(where)} ORDER BY o.id DESC LIMIT ? OFFSET ?""",
+            [*args, per, (page - 1) * per])
         out = []
         for r in rows:
             d = order_dict(r, items=False)
-            d["itemCount"] = conn().execute("SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=?", (r["id"],)).fetchone()[0]
+            d["itemCount"] = r["item_count"]
+            d.pop("item_count", None)
             out.append(d)
-        return {"orders": out}
+        return {"orders": out, "total": total, "page": page, "pages": pages, "per": per}
 
     def get_order(oid):
         o = conn().execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()

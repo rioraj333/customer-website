@@ -218,6 +218,20 @@ def test_no_payment_step_for_customers(client):
     assert set_settings(client, h, upiId="giftshop@okaxis").status_code == 200
 
 
+def test_order_list_pages(client):
+    for _ in range(5):
+        assert order(client, [{"id": KUMKUM, "qty": 30}]).status_code == 201
+    h = login(client)
+    d = client.get("/api/admin/orders?per=2&page=1", headers=h).get_json()
+    assert (d["total"], d["pages"], d["page"]) == (5, 3, 1)
+    assert [o["number"] for o in d["orders"]] == ["RG-1005", "RG-1004"] and d["orders"][0]["itemCount"] == 30
+    d = client.get("/api/admin/orders?per=2&page=3", headers=h).get_json()
+    assert [o["number"] for o in d["orders"]] == ["RG-1001"]
+    assert client.get("/api/admin/orders?per=2&page=9", headers=h).get_json()["page"] == 3  # past the end: last page
+    d = client.get("/api/admin/orders", headers=h).get_json()
+    assert d["per"] == 20 and len(d["orders"]) == 5
+
+
 def test_mark_paid(client):
     order(client, [{"id": KUMKUM, "qty": 30}])
     h = login(client)

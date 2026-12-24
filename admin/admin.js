@@ -211,7 +211,10 @@ function bindRowLinks() {
 async function viewOrders(qs, dash) {
   document.title = "Orders | Shop admin";
   const status = qs.get("status") || "", q = qs.get("q") || "";
-  const d = await api("GET", `/orders?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`);
+  const d = await api("GET", `/orders?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&page=${parseInt(qs.get("page"), 10) || 1}&per=${perPage()}`);
+  const base = `#/orders?status=${status}${q ? "&q=" + encodeURIComponent(q) : ""}`;
+  const from = (d.page - 1) * d.per;
+  const pg = { page: d.page, pages: d.pages, total: d.total, from: d.total ? from + 1 : 0, to: Math.min(d.total, from + d.per) };
   const tabs = [["", "All"], ...STATUSES.map(s => [s, s]), ["Custom", "✎ To print"], ["Unpaid", "Not paid"]];
   shell("orders", `
     <div class="top"><h1>Orders</h1></div>
@@ -230,7 +233,9 @@ async function viewOrders(qs, dash) {
             <td>${statusPill(o.status)}</td>
             <td class="hide-m">${payPill(o)}</td>
           </tr>`).join("")}</tbody></table>` : `<p class="empty">No orders here.</p>`}
-    </div>`);
+    </div>
+    ${pager(pg, base, "orders")}`);
+  bindPager(base);
   $("#of").onsubmit = e => { e.preventDefault(); location.hash = `#/orders?status=${status}&q=${encodeURIComponent($("#oq").value.trim())}`; };
   bindRowLinks();
 }
