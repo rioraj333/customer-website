@@ -141,6 +141,11 @@ header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid 
 .price small{color:var(--muted);font-size:13px}
 .price s{color:var(--muted);font-size:13px}
 .moq{font-size:13px;color:var(--brand);font-weight:500;letter-spacing:.2px}
+.bulk{font-size:13px;color:var(--ok);font-weight:500}
+.bulk-line{margin-top:6px;color:var(--ink)}
+.bulk-line b{color:var(--ok)}
+.tiers .save{display:inline-block;background:#e8f5e9;color:var(--ok);font-size:12px;font-weight:600;padding:2px 9px;border-radius:20px}
+.item .tip{color:var(--ok);font-size:13px;font-weight:500;margin-top:4px;grid-column:1/-1}
 
 /* banner (inner pages) */
 .banner{background:linear-gradient(135deg,#f6ebe7,#f8efe1);color:var(--muted);text-align:center;padding:52px 16px;border-bottom:1px solid var(--line)}

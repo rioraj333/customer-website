@@ -15,15 +15,13 @@ Tabs on the Orders page: **✎ To print** shows open orders that need printing. 
 **Packing slip / bill** prints a bill with the print text and the function date.
 
 ## Products
-- **Bulk prices**: the first row is the minimum order. Example:
+- **Price for 1 piece**: what a customer pays for a single piece. Every gift can be bought from 1 piece.
+- **Bulk discounts** (optional): add rows like "Buy **50** or more pieces → ₹**75** each". Each row needs more pieces
+  and a lower price than the row above. The box **What customers will see** shows the price table exactly as it appears
+  on the website, with an example. A row with the same price as the row above changes nothing, so it is left out when you save.
 
-  | From (pieces) | Price per piece |
-  |---|---|
-  | 25 | ₹85 |
-  | 50 | ₹78 |
-  | 100 | ₹70 |
-
-  A customer ordering 60 pays ₹78 each. Bigger rows can't cost more than smaller rows.
+  Example: ₹100 for 1 piece, 50 or more → ₹75 each, 200 or more → ₹60 each. A customer ordering 120 pays ₹75 each.
+  Different colours of the same gift count together.
 - **Name / message printing**: tick it if you can print on this gift. Write what the customer should type ("Names on the bag")
   and the most letters you can print.
   You can also set an **extra price for printing** (e.g. +₹3 per piece) and a **minimum for printing**

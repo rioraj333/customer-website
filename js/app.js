@@ -41,13 +41,16 @@ function loadShop() {
 }
 
 // ---------- Bulk prices ----------
-// Each product has price levels: [{min: 25, price: 85}, {min: 50, price: 78}, ...].
+// Each product has prices: [{min: 1, price: 100}, {min: 50, price: 75}, {min: 200, price: 60}]
+// = ₹100 for 1 piece, ₹75 each from 50 pieces, ₹60 each from 200. Any quantity can be bought.
 // The price per piece depends on how many pieces of that product are in the cart in total (all colours together).
 function unitPrice(p, qty) {
-  let price = null;
+  let price = p.tiers[0].price;
   for (const t of p.tiers) if (qty >= t.min) price = t.price;
-  return price; // null = below the minimum order
+  return price;
 }
+// "Save 25%" against the price for 1 piece
+const savePct = (p, price) => Math.round((1 - price / p.price) * 100);
 // Slides whose dates include today (the shop server already filters; this also covers the built-in copy)
 function liveSlides() {
   const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -137,7 +140,7 @@ function renderChrome(active) {
 // ---------- Product card ----------
 function productCard(p) {
   const c = catBySlug(p.cat);
-  const from = p.tiers.length > 1 ? `<small>from</small> <b>${rupee(p.bestPrice)}</b><small>/piece</small>` : `<b>${rupee(p.price)}</b><small>/piece</small>`;
+  const bulk = p.tiers.length > 1 ? p.tiers[p.tiers.length - 1] : null;
   return `
     <div class="card-wrap">
     <a class="card" href="product.html?id=${p.id}">
@@ -149,8 +152,8 @@ function productCard(p) {
       <div class="info">
         <span class="type">${c ? esc(c.name) : ""}</span>
         <h3>${esc(p.name)}</h3>
-        <div class="price">${from}</div>
-        <span class="moq">Min. order ${p.moq} pieces</span>
+        <div class="price"><b>${rupee(p.price)}</b><small>per piece</small>${p.mrp ? `<s>${rupee(p.mrp)}</s>` : ""}</div>
+        ${bulk ? `<span class="bulk">Bulk: ${rupee(bulk.price)} each for ${bulk.min}+</span>` : ""}
       </div>
     </a>
     ${heartButton(p.id)}
@@ -264,16 +267,14 @@ function cartSummary() {
   const lines = cart.map((l, i) => {
     const p = productById(l.id);
     const total = totals[l.id];
-    const base = unitPrice(p, total);
-    const price = base ? base + printExtra(p, l.custom) : null;
+    const price = unitPrice(p, total) + printExtra(p, l.custom);
     count += l.qty;
-    if (price) subtotal += price * l.qty;
+    subtotal += price * l.qty;
     return { ...l, i, p, price, productTotal: total, printedTotal: printed[l.id] || 0 };
   });
   Object.entries(totals).forEach(([id, n]) => {
     const p = productById(id);
-    if (n < p.moq) problems.push({ id: p.id, text: `${p.name}: minimum ${p.moq} pieces (you have ${n}).` });
-    else if (printed[id] && p.customMoq && printed[id] < p.customMoq)
+    if (printed[id] && p.customMoq && printed[id] < p.customMoq)
       problems.push({ id: p.id, text: `${p.name}: printing needs at least ${p.customMoq} pieces (you have ${printed[id]} with printing).` });
   });
   const min = SETTINGS.minOrderValue || 0;
@@ -288,9 +289,11 @@ function renderCart() {
   const items = document.getElementById("items");
   if (!items) return;
   const s = cartSummary();
+  const hinted = new Set();  // the "add more to pay less" tip shows once per gift
   items.innerHTML = s.lines.length ? s.lines.map(l => {
-    const lowMoq = l.productTotal < l.p.moq;
-    const lowPrint = !lowMoq && l.custom && l.p.customMoq && l.printedTotal < l.p.customMoq;
+    const lowPrint = l.custom && l.p.customMoq && l.printedTotal < l.p.customMoq;
+    const next = !hinted.has(l.p.id) && nextLevel(l.p, l.productTotal);
+    hinted.add(l.p.id);
     return `
     <div class="item">
       <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${esc(l.p.img)}')" aria-label="${esc(l.p.name)}"></a>
@@ -298,11 +301,11 @@ function renderCart() {
         <div class="t">${esc(l.p.name)}
           ${variantLabel(l.variant) ? `<small>${esc(l.variant)}</small>` : ""}
           ${l.custom ? `<small class="print">✎ Print: "${esc(l.custom)}"</small>` : ""}
-          <small>${l.price ? `${rupee(l.price)} per piece` : `${rupee(l.p.price)} per piece`}${printExtra(l.p, l.custom) ? ` (incl. ${rupee(l.p.customExtra)} printing)` : ""}</small></div>
+          <small>${rupee(l.price)} per piece${printExtra(l.p, l.custom) ? ` (incl. ${rupee(l.p.customExtra)} printing)` : ""}</small></div>
         <div class="row"><input type="number" min="1" max="${MAX_QTY}" value="${l.qty}" aria-label="Quantity" onchange="setLineQty(${l.i}, this.value)">
-          <b>${l.price ? rupee(l.price * l.qty) : "–"}</b><button class="rm" onclick="removeLine(${l.i})">Remove</button></div>
+          <b>${rupee(l.price * l.qty)}</b><button class="rm" onclick="removeLine(${l.i})">Remove</button></div>
       </div>
-      ${lowMoq ? `<p class="warn">Add ${l.p.moq - l.productTotal} more ${esc(l.p.name)} to reach the minimum of ${l.p.moq}.</p>` : ""}
+      ${next ? `<p class="tip">Add ${next.min - l.productTotal} more to pay ${rupee(next.price + printExtra(l.p, l.custom))} each.</p>` : ""}
       ${lowPrint ? `<p class="warn">Printing needs at least ${l.p.customMoq} pieces. Add ${l.p.customMoq - l.printedTotal} more with printing, or remove the print text.</p>` : ""}
     </div>`;
   }).join("") : `<p class="empty">Your cart is empty.<br><a href="shop.html">Browse return gifts →</a></p>`;

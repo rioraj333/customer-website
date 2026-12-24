@@ -151,7 +151,7 @@ function eventCell(o) {
   const left = !open ? "" : d < 0 ? "date passed" : d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
   return `<span class="${cls}">${esc(new Date(o.event_date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}</span>${left ? `<div class="small muted">${left}</div>` : ""}`;
 }
-const tierText = p => p.tiers.length > 1 ? `${rupee(p.tiers[0].price)} → ${rupee(p.tiers[p.tiers.length - 1].price)}` : rupee(p.tiers[0].price);
+const tierText = p => rupee(p.tiers[0].price) + (p.tiers.length > 1 ? `<div class="small muted">bulk ${rupee(p.tiers[p.tiers.length - 1].price)} for ${p.tiers[p.tiers.length - 1].min}+</div>` : "");
 
 function waNumber(phone) {
   let d = String(phone).replace(/\D/g, "");
@@ -394,13 +394,12 @@ async function viewProducts() {
     </form>
     <div class="card" style="padding:6px 14px">
       ${d.products.length ? `<table>
-        <thead><tr><th>Product</th><th class="hide-m">Category</th><th class="right">Price / piece</th><th class="right">Min.</th><th>Stock</th><th class="hide-m">On website</th></tr></thead>
+        <thead><tr><th>Product</th><th class="hide-m">Category</th><th class="right">Price / piece</th><th>Stock</th><th class="hide-m">On website</th></tr></thead>
         <tbody>${d.products.map(p => `
           <tr class="click" data-href="#/products/${p.id}">
             <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><b>${esc(p.name)}</b>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ' <span title="Festival section">🪔</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
             <td class="hide-m">${esc(catName(p.cat))}</td>
             <td class="right">${tierText(p)}</td>
-            <td class="right">${p.moq}</td>
             <td><div class="stockchips">${Object.entries(p.stock).map(([s, n]) => `<span class="${n === 0 ? "zero" : n <= low ? "low" : ""}">${s === ONE ? "" : esc(s) + ": "}${n}</span>`).join("")}</div></td>
             <td class="hide-m">${p.active ? (p.soldOut ? '<span class="pill st-Cancelled">Out of stock</span>' : '<span class="pill st-Delivered">Showing</span>') : '<span class="pill hidden-pill">Hidden</span>'}</td>
           </tr>`).join("")}</tbody></table>` : `<p class="empty">No products found.</p>`}
@@ -412,11 +411,12 @@ async function viewProducts() {
 
 async function viewProduct(id) {
   const p = id ? await api("GET", `/products/${id}`) : {
-    name: "", cat: CATS[0] && CATS[0].slug, tiers: [{ min: 25, price: "" }, { min: 50, price: "" }, { min: 100, price: "" }], mrp: "", tag: "",
+    name: "", cat: CATS[0] && CATS[0].slug, tiers: [{ min: 1, price: "" }, { min: 50, price: "" }], mrp: "", tag: "",
     featured: false, active: true, material: "", sizeInfo: "", desc: "", details: [], variants: null, stock: { [ONE]: 100 }, images: [],
     custom: false, customLabel: "", customMax: 40, customExtra: 0, customMoq: 0, makeDays: 0, assorted: false, festival: false };
   document.title = (id ? p.name : "New product") + " | Shop admin";
-  let tiers = p.tiers.map(t => [t.min, t.price]);
+  let onePrice = p.tiers[0] ? p.tiers[0].price : "";                 // price for 1 piece
+  let discounts = p.tiers.slice(1).map(t => [t.min, t.price]);       // [pieces or more, price each]
   let hasVariants = !!p.variants;
   let rows = hasVariants ? p.variants.map(v => [v, p.stock[v]]) : [];
   let single = hasVariants ? 0 : (p.stock[ONE] ?? 0);
@@ -442,12 +442,16 @@ async function viewProduct(id) {
           <label class="field"><span>Details (one per line)</span><textarea id="f_details" placeholder="Packed in a pouch&#10;Gift box included">${esc((p.details || []).join("\n"))}</textarea></label>
         </div>
         <div class="card">
-          <h2>Bulk prices *</h2>
-          <p class="small muted" style="margin-bottom:12px">The first row is the minimum order. Add more rows for lower prices on bigger orders.</p>
-          <div class="tier-head"><span>From (pieces)</span><span>Price per piece (₹)</span></div>
-          <div id="tierEd"></div>
-          <button type="button" class="btn line sm" id="addTier">+ Add price level</button>
-          <label class="field" style="margin-top:16px"><span>Original price per piece / MRP (₹)</span><input id="f_mrp" type="number" min="1" value="${esc(p.mrp ?? "")}"><small>Optional. Shown crossed out.</small></label>
+          <h2>Price *</h2>
+          <div class="row">
+            <label class="field"><span>Price for 1 piece (₹) *</span><input id="f_one" type="number" min="1" value="${esc(onePrice)}" placeholder="e.g. 100"><small>What a customer pays for a single piece.</small></label>
+            <label class="field"><span>Original price / MRP (₹)</span><input id="f_mrp" type="number" min="1" value="${esc(p.mrp ?? "")}"><small>Optional. Shown crossed out.</small></label>
+          </div>
+          <h3 class="sub">Bulk discounts <span class="muted small">(optional)</span></h3>
+          <p class="small muted" style="margin-bottom:10px">A lower price per piece when a customer buys more. Each row needs more pieces and a lower price than the row above.</p>
+          <div id="discEd"></div>
+          <button type="button" class="btn line sm" id="addDisc">+ Add a bulk discount</button>
+          <div class="price-preview" id="pricePreview"></div>
         </div>
         <div class="card">
           <h2>Photos</h2>
@@ -483,18 +487,55 @@ async function viewProduct(id) {
       </div>
     </form>`);
 
-  function tierEditor() {
-    const ed = $("#tierEd");
-    ed.innerHTML = tiers.map(([m, pr], i) => `
-      <div class="tier-row"><input type="number" min="1" value="${esc(m)}" data-i="${i}" data-k="0" placeholder="e.g. 50" aria-label="From pieces">
-        <input type="number" min="1" value="${esc(pr)}" data-i="${i}" data-k="1" placeholder="e.g. 45" aria-label="Price per piece">
-        <button type="button" class="btn ghost sm" data-del="${i}" title="Remove" ${tiers.length > 1 ? "" : "disabled"}>✕</button></div>`).join("");
-    ed.querySelectorAll("[data-i]").forEach(inp => inp.oninput = () => tiers[inp.dataset.i][inp.dataset.k] = inp.value);
-    ed.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { tiers.splice(+b.dataset.del, 1); tierEditor(); });
-    $("#addTier").disabled = tiers.length >= 6;
+  // Bulk discounts: rows of "Buy [50] or more pieces → ₹[75] each", with a live preview of the customer's price table
+  function discEditor() {
+    const ed = $("#discEd");
+    ed.innerHTML = discounts.map(([m, pr], i) => `
+      <div class="disc-row"><span>Buy</span><input type="number" min="2" value="${esc(m)}" data-i="${i}" data-k="0" placeholder="50" aria-label="Number of pieces">
+        <span>or more pieces →</span><span class="rs">₹<input type="number" min="1" value="${esc(pr)}" data-i="${i}" data-k="1" placeholder="75" aria-label="Price per piece"></span><span>each</span>
+        <button type="button" class="btn ghost sm" data-del="${i}" title="Remove this discount" aria-label="Remove this discount">✕</button></div>`).join("")
+      || `<p class="small muted" style="margin-bottom:10px">No bulk discounts: every piece costs the same.</p>`;
+    ed.querySelectorAll("[data-i]").forEach(inp => inp.oninput = () => { discounts[inp.dataset.i][inp.dataset.k] = inp.value; pricePreview(); });
+    ed.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { discounts.splice(+b.dataset.del, 1); discEditor(); });
+    $("#addDisc").disabled = discounts.length >= 5;
+    pricePreview();
   }
-  $("#addTier").onclick = () => { const last = tiers[tiers.length - 1]; tiers.push([last ? (+last[0] || 0) * 2 || "" : 25, ""]); tierEditor(); };
-  tierEditor();
+  $("#addDisc").onclick = () => {
+    const last = discounts.length ? +discounts[discounts.length - 1][0] : 0;
+    discounts.push([last ? last * 2 : 50, ""]); discEditor();
+    $("#discEd").querySelector(".disc-row:last-child input[data-k='1']").focus();
+  };
+  $("#f_one").oninput = () => { onePrice = $("#f_one").value; pricePreview(); };
+
+  // the price table as customers will see it, plus problems to fix before saving
+  function pricePreview() {
+    const box = $("#pricePreview"), one = Math.floor(+onePrice);
+    if (!(one > 0)) { box.innerHTML = `<p class="small muted">Type the price for 1 piece to see what customers will see.</p>`; return; }
+    const rows = discounts.map(([m, pr], i) => ({ i, min: Math.floor(+m), price: Math.floor(+pr) }))
+      .filter(r => r.min || r.price).sort((a, b) => (a.min || 0) - (b.min || 0));
+    const notes = [], levels = [{ min: 1, price: one }];
+    for (const r of rows) {
+      const last = levels[levels.length - 1];
+      if (!(r.min >= 2) || !(r.price >= 1)) { notes.push(["bad", `A discount needs a number of pieces (2 or more) and a price.`]); continue; }
+      if (r.min === last.min) { notes.push(["bad", `Two discounts are both for ${r.min} or more pieces. Remove one.`]); continue; }
+      if (r.price > last.price) { notes.push(["bad", `${r.min} or more at ${rupee(r.price)} costs more than ${rupee(last.price)} for fewer pieces. A bulk price should be lower.`]); continue; }
+      if (r.price === last.price) { notes.push(["info", `${r.min} or more at ${rupee(r.price)} is the same price as fewer pieces, so it changes nothing. It is left out when you save.`]); continue; }
+      levels.push(r);
+    }
+    const save = pr => Math.round((1 - pr / one) * 100);
+    const big = levels[levels.length - 1], ex = levels.length > 1 ? Math.max(big.min, 100) : 10;
+    const exPrice = levels.reduce((p, l) => ex >= l.min ? l.price : p, one);
+    box.innerHTML = `
+      <h3 class="sub">What customers will see</h3>
+      <table class="ptable"><thead><tr><th>Pieces</th><th class="right">Price per piece</th><th class="right"></th></tr></thead><tbody>
+      ${levels.map((l, i) => { const nx = levels[i + 1];
+        const range = nx ? (nx.min - 1 === l.min ? `${l.min}` : `${l.min} – ${nx.min - 1}`) : (levels.length > 1 ? `${l.min} or more` : "Any number");
+        return `<tr><td>${range}</td><td class="right"><b>${rupee(l.price)}</b> each</td><td class="right">${i ? `<span class="pill st-Delivered">Save ${save(l.price)}%</span>` : ""}</td></tr>`; }).join("")}
+      </tbody></table>
+      <p class="small" style="margin-top:8px">Example: ${ex} pieces × ${rupee(exPrice)} = <b>${rupee(ex * exPrice)}</b>${exPrice < one ? ` (${rupee(ex * (one - exPrice))} less than at the single price)` : ""}.</p>
+      ${notes.map(([k, t]) => `<p class="pnote ${k}">${k === "bad" ? "⚠" : "ℹ"} ${esc(t)}</p>`).join("")}`;
+  }
+  discEditor();
 
   function customEditor() {
     const on = $("#f_custom").checked;
@@ -582,7 +623,8 @@ async function viewProduct(id) {
       for (const [s, n] of rows) { if (String(s).trim()) stock[String(s).trim()] = n === "" ? 0 : Number(n); }
       if (!Object.keys(stock).length) { $("#perr").textContent = "Please add at least one colour / design."; return; }
     } else stock[ONE] = single === "" ? 0 : Number(single);
-    const cleanTiers = tiers.filter(([m, pr]) => String(m).trim() || String(pr).trim()).map(([m, pr]) => ({ min: m, price: pr }));
+    const cleanTiers = [{ min: 1, price: onePrice },
+      ...discounts.filter(([m, pr]) => String(m).trim() || String(pr).trim()).map(([m, pr]) => ({ min: m, price: pr }))];
     const v = k => { const el = $("#f_" + k); return el ? el.value : ""; };
     const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"),
                    desc: v("desc"), details: v("details"), hasVariants, stock, active: $("#f_active").checked, featured: $("#f_featured").checked,
@@ -622,7 +664,7 @@ async function viewInventory() {
       ${rows.length ? `<table>
         <thead><tr><th>Product</th><th>Colour / design</th><th>In stock</th><th class="right"></th></tr></thead>
         <tbody>${rows.map(({ p, s, n }) => `
-          <tr><td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><a href="#/products/${p.id}"><b>${esc(p.name)}</b>${p.active ? "" : ' <span class="pill hidden-pill">Hidden</span>'}<div class="small muted">Min. order ${p.moq}</div></a></div></td>
+          <tr><td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><a href="#/products/${p.id}"><b>${esc(p.name)}</b>${p.active ? "" : ' <span class="pill hidden-pill">Hidden</span>'}</a></div></td>
             <td>${s === ONE ? '<span class="muted">–</span>' : esc(s)}</td>
             <td><b class="${n === 0 ? "zero" : n <= low ? "low" : ""}">${n}</b></td>
             <td class="right"><button class="btn ghost sm" data-adj="${p.id}" data-s="${esc(s)}" data-name="${esc(p.name)}">Add / remove…</button> <button class="btn ghost sm hide-m" data-hist="${p.id}">History</button></td></tr>`).join("")}</tbody></table>`

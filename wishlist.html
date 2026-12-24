@@ -40,7 +40,7 @@ loadShop().then(() => {
     const list = wish.map(productById).filter(Boolean);
     const link = location.protocol.startsWith("http") ? `${location.origin}${location.pathname}?ids=${wish.join(",")}` : "";
     return `Return gift ideas from ${SETTINGS.shopName}:\n\n` +
-      list.map(p => `• ${p.name}: ${p.tiers.length > 1 ? "from " : ""}${rupee(p.bestPrice)} per piece (min. ${p.moq})`).join("\n") +
+      list.map(p => `• ${p.name}: ${rupee(p.price)} per piece${p.tiers.length > 1 ? `, ${rupee(p.bestPrice)} each for ${p.tiers[p.tiers.length - 1].min}+` : ""}`).join("\n") +
       (link ? `\n\nSee the list: ${link}` : "") + "\n\nWhich ones do you like?";
   }
 
@@ -74,10 +74,10 @@ loadShop().then(() => {
           <span class="type">${c ? esc(c.name) : ""}</span>
           <h3><a href="product.html?id=${p.id}">${esc(p.name)}</a></h3>
           <div class="price">${p.tiers.length > 1 ? "<small>from</small> " : ""}<b>${rupee(p.bestPrice)}</b><small>/piece</small></div>
-          <span class="moq">${p.soldOut ? "Out of stock right now" : `Min. order ${p.moq} pieces`}</span>
+          ${p.soldOut ? `<span class="moq">Out of stock right now</span>` : p.tiers.length > 1 ? `<span class="bulk">Bulk: ${rupee(p.bestPrice)} each for ${p.tiers[p.tiers.length - 1].min}+</span>` : ""}
         </div>
         <div class="acts">
-          ${quick ? `<button class="btn btn-main" data-add="${p.id}">🛒 Add ${p.moq} to cart</button>` :
+          ${quick ? `<button class="btn btn-main" data-add="${p.id}">🛒 Add to cart</button>` :
             `<a class="btn btn-main" href="product.html?id=${p.id}">${p.soldOut ? "See details" : "Choose colour →"}</a>`}
           ${shared ? heartButton(p.id, true) : `<button class="rm" data-remove="${p.id}">Remove</button>`}
         </div>
@@ -86,8 +86,8 @@ loadShop().then(() => {
 
     document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
       const p = productById(b.dataset.add);
-      const n = addToCart(p.id, NO_VARIANT, p.moq, "");
-      toast(n ? `Added ${n} to your cart ✓ Change the number in the cart.` : "No more pieces available");
+      const n = addToCart(p.id, NO_VARIANT, 1, "");
+      toast(n ? "Added to your cart ✓ Change the number of pieces in the cart." : "No more pieces available");
       if (n) toggleCart(true);
     });
     document.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { setWish(b.dataset.remove, false); render(); });

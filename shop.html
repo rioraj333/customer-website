@@ -22,7 +22,6 @@
         <option value="">Sort: Popular</option>
         <option value="low">Price: low to high</option>
         <option value="high">Price: high to low</option>
-        <option value="moq">Smallest minimum order</option>
       </select>
     </div>
     <div class="filters" id="filters"></div>
@@ -64,9 +63,8 @@ loadShop().then(() => {
       const hay = [p.name, p.material, p.desc, p.tag, catBySlug(p.cat)?.name].join(" ").toLowerCase();
       return words.every(w => hay.includes(w));
     });
-    if (sort.value === "low") list.sort((a, b) => a.bestPrice - b.bestPrice);
-    if (sort.value === "high") list.sort((a, b) => b.bestPrice - a.bestPrice);
-    if (sort.value === "moq") list.sort((a, b) => a.moq - b.moq);
+    if (sort.value === "low") list.sort((a, b) => a.price - b.price);
+    if (sort.value === "high") list.sort((a, b) => b.price - a.price);
     list.sort((a, b) => a.soldOut - b.soldOut);
 
     document.getElementById("count2").textContent = `${list.length} gift${list.length === 1 ? "" : "s"}`;

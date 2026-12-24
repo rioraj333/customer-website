@@ -218,3 +218,14 @@ code{background:var(--gold-soft);padding:1px 6px;border-radius:4px;font-size:13p
   .nav a{flex:1;min-width:0;padding:6px 1px;font-size:9.5px;border-radius:8px;text-align:center}
   .nav a i{font-size:19px}
 }
+
+/* price editor */
+h3.sub{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:18px;color:var(--rose-dark);margin:10px 0 6px}
+.disc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:14px}
+.disc-row input{width:90px!important}
+.disc-row .rs{display:inline-flex;align-items:center;gap:4px}
+.price-preview{margin-top:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px}
+.price-preview .ptable td,.price-preview .ptable th{padding:8px}
+.pnote{font-size:13px;margin-top:6px}
+.pnote.bad{color:var(--bad);font-weight:600}
+.pnote.info{color:var(--warn)}

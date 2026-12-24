@@ -178,33 +178,44 @@ def today():
 # ---------------------------------------------------------------- bulk prices
 
 def unit_price(tiers, qty):
-    """Price per piece for this many pieces: the price of the biggest quantity level reached."""
-    price = None
+    """Price per piece for this many pieces: the lowest price whose quantity is reached.
+    Gifts can be bought from 1 piece: below the first level, the first level's price applies."""
+    price = tiers[0]["price"]
     for t in tiers:
         if qty >= t["min"]:
             price = t["price"]
-    return price  # None = below the minimum order
+    return price
 
 
 def clean_tiers(raw):
-    """Check the owner's price levels: 1–6 rows, quantities going up, prices not going up."""
+    """The owner's prices: the price for 1 piece, then up to 5 bulk discounts ("50 or more: ₹75 each").
+    Discounts must be for more pieces and a lower price; one with the same price as the row before
+    changes nothing, so it is left out."""
     if not isinstance(raw, list) or not raw:
-        raise ApiError("Please add at least one price level (minimum quantity and price per piece).")
+        raise ApiError("Please enter the price for 1 piece.")
     if len(raw) > MAX_TIERS:
-        raise ApiError(f"Up to {MAX_TIERS} price levels are allowed.")
+        raise ApiError(f"Up to {MAX_TIERS - 1} bulk discounts are allowed.")
     tiers = []
-    for i, t in enumerate(raw, 1):
+    for i, t in enumerate(raw):
         if not isinstance(t, dict):
-            raise ApiError("Price levels are not valid.")
-        tiers.append({"min": integer(t, "min", f"Quantity in price level {i}", 1, MAX_QTY),
-                      "price": integer(t, "price", f"Price in price level {i}", 1, 1_000_000)})
+            raise ApiError("Prices are not valid.")
+        label = "the price for 1 piece" if i == 0 else f"bulk discount {i}"
+        tiers.append({"min": integer(t, "min", f"Number of pieces in {label}", 1, MAX_QTY),
+                      "price": integer(t, "price", f"Price in {label}", 1, 1_000_000)})
     tiers.sort(key=lambda t: t["min"])
-    for a, b in zip(tiers, tiers[1:]):
-        if a["min"] == b["min"]:
-            raise ApiError(f"Two price levels both start at {a['min']} pieces.")
-        if b["price"] > a["price"]:
-            raise ApiError(f"The price for {b['min']}+ pieces should not be more than the price for {a['min']}+ pieces.")
-    return tiers
+    if tiers[0]["min"] != 1:
+        raise ApiError("Please enter the price for 1 piece.")
+    kept = [tiers[0]]
+    for t in tiers[1:]:
+        last = kept[-1]
+        if t["min"] == last["min"]:
+            raise ApiError(f"Two prices are both for {t['min']} pieces or more.")
+        if t["price"] > last["price"]:
+            raise ApiError(f"The price for {t['min']} or more pieces (₹{t['price']}) should be lower than "
+                           f"₹{last['price']}, the price for fewer pieces.")
+        if t["price"] < last["price"]:
+            kept.append(t)
+    return kept
 
 
 # ---------------------------------------------------------------- data shaping
@@ -226,16 +237,18 @@ def product_rows(where="1=1", args=()):
         st = stock.get(r["id"], [])
         imgs = images.get(r["id"], [])
         tiers = json.loads(r["tiers"])
-        moq = tiers[0]["min"]
+        if tiers[0]["min"] > 1:  # older data: its first price also covers 1 piece
+            tiers = [dict(tiers[0], min=1)] + tiers[1:]
         out.append({
             "id": r["id"], "name": r["name"], "cat": r["cat"],
-            "tiers": tiers, "moq": moq, "price": tiers[0]["price"], "bestPrice": tiers[-1]["price"], "mrp": r["mrp"],
+            # price = the price for 1 piece; bestPrice = the lowest bulk price
+            "tiers": tiers, "price": tiers[0]["price"], "bestPrice": tiers[-1]["price"], "mrp": r["mrp"],
             "tag": r["tag"], "featured": bool(r["featured"]), "active": bool(r["active"]),
             "material": r["material"], "sizeInfo": r["size_info"], "desc": r["description"],
             "details": json.loads(r["details"] or "[]"),
             "variants": [v for v, _ in st] if r["has_variants"] else None,
             "stock": {v: q for v, q in st},
-            "soldOut": sum(q for _, q in st) < moq,
+            "soldOut": sum(q for _, q in st) == 0,
             "custom": bool(r["custom"]), "customLabel": r["custom_label"], "customMax": r["custom_max"],
             "customMoq": r["custom_moq"], "customExtra": r["custom_extra"],
             "makeDays": r["make_days"], "assorted": bool(r["assorted"]), "festival": bool(r["festival"]),
@@ -501,15 +514,8 @@ def register_routes(app):
                            "or message us on WhatsApp.")
                     raise ApiError(msg, 409, productId=pid, variant=variant, available=have)
 
-            prices = {}
-            for pid, total_qty in per_product.items():
-                p = products[pid]
-                tiers = json.loads(p["tiers"])
-                price = unit_price(tiers, total_qty)
-                if price is None:
-                    raise ApiError(f"The minimum order for {p['name']} is {tiers[0]['min']} pieces. "
-                                   f"You have {total_qty}.", 409, productId=pid, moq=tiers[0]["min"])
-                prices[pid] = price
+            # bulk price per product, from all its pieces in the order (all colours together)
+            prices = {pid: unit_price(json.loads(products[pid]["tiers"]), n) for pid, n in per_product.items()}
 
             lines, subtotal = [], 0
             for (pid, variant, custom_text), qty in wanted.items():

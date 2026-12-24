@@ -31,7 +31,7 @@
   <div class="wrap">
     <div class="head"><h2>Common questions</h2></div>
     <div class="faq">
-      <details open><summary>Is there a minimum order?</summary><p>Yes. Each gift shows its minimum number of pieces on its page, for example 25 or 50 pieces. <span id="minValue"></span></p></details>
+      <details open><summary>Can I buy just a few pieces?</summary><p>Yes. Every gift can be bought from 1 piece. Bigger quantities get a lower price per piece, shown in the price table on each gift. <span id="minValue"></span></p></details>
       <details><summary>How do bulk prices work?</summary><p>Each gift has a price table. The more pieces you order, the lower the price per piece. Different colours of the same gift are counted together.</p></details>
       <details><summary>Can you print our names or a message?</summary><p>Yes, on gifts marked "Add your name". Type the text when you add the gift to your cart. We send you a sample on WhatsApp before printing. <span id="customDays"></span></p></details>
       <details><summary>How do I pay?</summary><p>You can pay by UPI (GPay, PhonePe, Paytm) or cash on delivery. For large orders we may ask for an advance.</p></details>
@@ -54,7 +54,7 @@ loadShop().then(() => {
   renderChrome("about");
   document.title = "About us | " + SETTINGS.shopName;
   document.querySelectorAll(".shop-name").forEach(e => e.textContent = SETTINGS.shopName);
-  if (SETTINGS.minOrderValue) document.getElementById("minValue").textContent = `The smallest order we take is ${rupee(SETTINGS.minOrderValue)} in total.`;
+  if (SETTINGS.minOrderValue) document.getElementById("minValue").textContent = `The smallest order total we take is ${rupee(SETTINGS.minOrderValue)}.`;
   if (SETTINGS.customDays) document.getElementById("customDays").textContent = `Printed gifts need about ${SETTINGS.customDays} extra days.`;
   document.getElementById("ctaWa").href = waLink(`Hello ${SETTINGS.shopName}! I'm planning a function and need return gifts.`);
 });

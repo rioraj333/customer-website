@@ -72,7 +72,8 @@ def test_shop_lists_seeded_products(client):
     combo = d["products"][COMBO - 1]
     assert combo["cat"] == "combos" and combo["festival"] and combo["assorted"] and combo["makeDays"] == 2
     bag = d["products"][0]
-    assert bag["moq"] == 50 and bag["price"] == 45 and bag["bestPrice"] == 36
+    assert bag["tiers"][0] == {"min": 1, "price": 55} and bag["price"] == 55 and bag["bestPrice"] == 36
+    assert "moq" not in bag
     assert bag["variants"] == ["Natural", "Brown", "Mixed colours"]
     assert bag["custom"] is True and bag["customMax"] == 40
     assert d["products"][KUMKUM - 1]["variants"] is None
@@ -81,8 +82,9 @@ def test_shop_lists_seeded_products(client):
 
 
 def test_unit_price_levels(app_mod):
-    tiers = [{"min": 25, "price": 85}, {"min": 50, "price": 78}, {"min": 100, "price": 70}]
-    assert app_mod.unit_price(tiers, 24) is None
+    tiers = [{"min": 1, "price": 100}, {"min": 25, "price": 85}, {"min": 50, "price": 78}, {"min": 100, "price": 70}]
+    assert app_mod.unit_price(tiers, 1) == 100
+    assert app_mod.unit_price(tiers, 24) == 100
     assert app_mod.unit_price(tiers, 25) == 85
     assert app_mod.unit_price(tiers, 49) == 85
     assert app_mod.unit_price(tiers, 50) == 78
@@ -116,12 +118,20 @@ def test_price_level_counts_all_colours_together(client):
     assert stock_of(client, JUTE_BAG, "Brown") == 450
 
 
-def test_below_minimum_order_quantity_is_refused(client):
+def test_any_number_of_pieces_can_be_ordered(client):
+    h = login(client)
+    set_settings(client, h, minOrderValue=0)
+    r = order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 1}])
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()["subtotal"] == 55  # the price for 1 piece
     r = order(client, [{"id": JUTE_BAG, "variant": "Natural", "qty": 30}])
-    assert r.status_code == 409
-    d = r.get_json()
-    assert d["moq"] == 50 and "minimum order" in d["error"]
-    assert stock_of(client, JUTE_BAG, "Natural") == 500  # nothing was taken
+    assert r.get_json()["subtotal"] == 30 * 55  # below the first bulk discount (50)
+    assert stock_of(client, JUTE_BAG, "Natural") == 469
+
+
+def test_old_prices_without_a_one_piece_price_still_work(app_mod):
+    old = [{"min": 25, "price": 85}, {"min": 50, "price": 78}]
+    assert app_mod.unit_price(old, 3) == 85 and app_mod.unit_price(old, 60) == 78
 
 
 def test_minimum_order_value(client):
@@ -245,7 +255,7 @@ def test_status_flow_and_cancel_restores_stock(client):
 
 
 def product_body(**kw):
-    p = {"name": "Brass Lotus Diya", "cat": "pooja", "tiers": [{"min": 24, "price": 99}, {"min": 48, "price": 89}],
+    p = {"name": "Brass Lotus Diya", "cat": "pooja", "tiers": [{"min": 1, "price": 120}, {"min": 24, "price": 99}, {"min": 48, "price": 89}],
          "hasVariants": False, "stock": {"ONE": 200}, "custom": False}
     p.update(kw)
     return p
@@ -253,17 +263,26 @@ def product_body(**kw):
 
 def test_create_product_with_price_levels(client):
     h = login(client)
-    r = client.post("/api/admin/products", json=product_body(tiers=[{"min": "48", "price": "89"}, {"min": 24, "price": 99}]), headers=h)
+    r = client.post("/api/admin/products", json=product_body(tiers=[{"min": "48", "price": "89"}, {"min": 1, "price": 120}, {"min": 24, "price": 99}]), headers=h)
     assert r.status_code == 201, r.get_json()
     p = r.get_json()
-    assert p["tiers"] == [{"min": 24, "price": 99}, {"min": 48, "price": 89}]  # sorted
-    assert p["moq"] == 24 and p["stock"] == {"ONE": 200}
+    assert p["tiers"] == [{"min": 1, "price": 120}, {"min": 24, "price": 99}, {"min": 48, "price": 89}]  # sorted
+    assert p["price"] == 120 and p["bestPrice"] == 89 and p["stock"] == {"ONE": 200}
+
+
+def test_discounts_with_the_same_price_are_left_out(client):
+    # the example from the owner's screen: two of these rows change nothing
+    h = login(client)
+    tiers = [{"min": 1, "price": 100}, {"min": 50, "price": 100}, {"min": 51, "price": 75}, {"min": 100, "price": 75}, {"min": 200, "price": 60}]
+    p = client.post("/api/admin/products", json=product_body(tiers=tiers), headers=h).get_json()
+    assert p["tiers"] == [{"min": 1, "price": 100}, {"min": 51, "price": 75}, {"min": 200, "price": 60}]
 
 
 @pytest.mark.parametrize("tiers,msg", [
-    ([], "at least one price level"),
-    ([{"min": 24, "price": 99}, {"min": 24, "price": 90}], "both start at 24"),
-    ([{"min": 24, "price": 90}, {"min": 48, "price": 99}], "should not be more"),
+    ([], "price for 1 piece"),
+    ([{"min": 24, "price": 99}], "price for 1 piece"),
+    ([{"min": 1, "price": 99}, {"min": 24, "price": 90}, {"min": 24, "price": 80}], "both for 24"),
+    ([{"min": 1, "price": 90}, {"min": 48, "price": 99}], "should be lower"),
     ([{"min": 0, "price": 90}], "between"),
 ])
 def test_bad_price_levels(client, tiers, msg):

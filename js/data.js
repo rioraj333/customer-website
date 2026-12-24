@@ -92,6 +92,10 @@ const PRODUCTS = [
   "cat": "wedding",
   "tiers": [
    {
+    "min": 1,
+    "price": 55
+   },
+   {
     "min": 50,
     "price": 45
    },
@@ -104,8 +108,7 @@ const PRODUCTS = [
     "price": 36
    }
   ],
-  "moq": 50,
-  "price": 45,
+  "price": 55,
   "bestPrice": 36,
   "mrp": null,
   "tag": "Bestseller",
@@ -148,6 +151,10 @@ const PRODUCTS = [
   "cat": "wedding",
   "tiers": [
    {
+    "min": 1,
+    "price": 45
+   },
+   {
     "min": 25,
     "price": 38
    },
@@ -160,8 +167,7 @@ const PRODUCTS = [
     "price": 30
    }
   ],
-  "moq": 25,
-  "price": 38,
+  "price": 45,
   "bestPrice": 30,
   "mrp": null,
   "tag": "",
@@ -206,6 +212,10 @@ const PRODUCTS = [
   "cat": "pooja",
   "tiers": [
    {
+    "min": 1,
+    "price": 100
+   },
+   {
     "min": 25,
     "price": 85
    },
@@ -218,8 +228,7 @@ const PRODUCTS = [
     "price": 70
    }
   ],
-  "moq": 25,
-  "price": 85,
+  "price": 100,
   "bestPrice": 70,
   "mrp": null,
   "tag": "Traditional",
@@ -255,6 +264,10 @@ const PRODUCTS = [
   "cat": "pooja",
   "tiers": [
    {
+    "min": 1,
+    "price": 80
+   },
+   {
     "min": 25,
     "price": 65
    },
@@ -267,8 +280,7 @@ const PRODUCTS = [
     "price": 55
    }
   ],
-  "moq": 25,
-  "price": 65,
+  "price": 80,
   "bestPrice": 55,
   "mrp": null,
   "tag": "",
@@ -304,6 +316,10 @@ const PRODUCTS = [
   "cat": "pooja",
   "tiers": [
    {
+    "min": 1,
+    "price": 180
+   },
+   {
     "min": 25,
     "price": 149
    },
@@ -316,10 +332,9 @@ const PRODUCTS = [
     "price": 129
    }
   ],
-  "moq": 25,
-  "price": 149,
+  "price": 180,
   "bestPrice": 129,
-  "mrp": 175,
+  "mrp": 220,
   "tag": "",
   "featured": false,
   "material": "Kraft box, natural incense",
@@ -353,6 +368,10 @@ const PRODUCTS = [
   "cat": "baby-shower",
   "tiers": [
    {
+    "min": 1,
+    "price": 65
+   },
+   {
     "min": 25,
     "price": 55
    },
@@ -365,8 +384,7 @@ const PRODUCTS = [
     "price": 45
    }
   ],
-  "moq": 25,
-  "price": 55,
+  "price": 65,
   "bestPrice": 45,
   "mrp": null,
   "tag": "Personalised",
@@ -402,6 +420,10 @@ const PRODUCTS = [
   "cat": "wedding",
   "tiers": [
    {
+    "min": 1,
+    "price": 145
+   },
+   {
     "min": 20,
     "price": 120
    },
@@ -414,8 +436,7 @@ const PRODUCTS = [
     "price": 99
    }
   ],
-  "moq": 20,
-  "price": 120,
+  "price": 145,
   "bestPrice": 99,
   "mrp": null,
   "tag": "",
@@ -451,6 +472,10 @@ const PRODUCTS = [
   "cat": "birthday",
   "tiers": [
    {
+    "min": 1,
+    "price": 90
+   },
+   {
     "min": 20,
     "price": 75
    },
@@ -463,8 +488,7 @@ const PRODUCTS = [
     "price": 62
    }
   ],
-  "moq": 20,
-  "price": 75,
+  "price": 90,
   "bestPrice": 62,
   "mrp": null,
   "tag": "Kids' favourite",
@@ -500,6 +524,10 @@ const PRODUCTS = [
   "cat": "festive",
   "tiers": [
    {
+    "min": 1,
+    "price": 115
+   },
+   {
     "min": 25,
     "price": 95
    },
@@ -512,8 +540,7 @@ const PRODUCTS = [
     "price": 80
    }
   ],
-  "moq": 25,
-  "price": 95,
+  "price": 115,
   "bestPrice": 80,
   "mrp": null,
   "tag": "",
@@ -553,6 +580,10 @@ const PRODUCTS = [
   "cat": "festive",
   "tiers": [
    {
+    "min": 1,
+    "price": 70
+   },
+   {
     "min": 50,
     "price": 60
    },
@@ -565,8 +596,7 @@ const PRODUCTS = [
     "price": 49
    }
   ],
-  "moq": 50,
-  "price": 60,
+  "price": 70,
   "bestPrice": 49,
   "mrp": null,
   "tag": "Premium",
@@ -602,6 +632,10 @@ const PRODUCTS = [
   "cat": "combos",
   "tiers": [
    {
+    "min": 1,
+    "price": 180
+   },
+   {
     "min": 25,
     "price": 149
    },
@@ -614,10 +648,9 @@ const PRODUCTS = [
     "price": 129
    }
   ],
-  "moq": 25,
-  "price": 149,
+  "price": 180,
   "bestPrice": 129,
-  "mrp": 170,
+  "mrp": 210,
   "tag": "Combo",
   "featured": true,
   "material": "Floral box with ribbon",
@@ -652,6 +685,10 @@ const PRODUCTS = [
   "cat": "baby-shower",
   "tiers": [
    {
+    "min": 1,
+    "price": 40
+   },
+   {
     "min": 50,
     "price": 35
    },
@@ -664,8 +701,7 @@ const PRODUCTS = [
     "price": 26
    }
   ],
-  "moq": 50,
-  "price": 35,
+  "price": 40,
   "bestPrice": 26,
   "mrp": null,
   "tag": "Eco friendly",
@@ -701,6 +737,10 @@ const PRODUCTS = [
   "cat": "festive",
   "tiers": [
    {
+    "min": 1,
+    "price": 180
+   },
+   {
     "min": 25,
     "price": 149
    },
@@ -713,8 +753,7 @@ const PRODUCTS = [
     "price": 125
    }
   ],
-  "moq": 25,
-  "price": 149,
+  "price": 180,
   "bestPrice": 125,
   "mrp": null,
   "tag": "",
@@ -750,6 +789,10 @@ const PRODUCTS = [
   "cat": "wedding",
   "tiers": [
    {
+    "min": 1,
+    "price": 155
+   },
+   {
     "min": 25,
     "price": 129
    },
@@ -762,8 +805,7 @@ const PRODUCTS = [
     "price": 109
    }
   ],
-  "moq": 25,
-  "price": 129,
+  "price": 155,
   "bestPrice": 109,
   "mrp": null,
   "tag": "Eco friendly",
@@ -799,6 +841,10 @@ const PRODUCTS = [
   "cat": "wedding",
   "tiers": [
    {
+    "min": 1,
+    "price": 85
+   },
+   {
     "min": 50,
     "price": 69
    },
@@ -811,8 +857,7 @@ const PRODUCTS = [
     "price": 55
    }
   ],
-  "moq": 50,
-  "price": 69,
+  "price": 85,
   "bestPrice": 55,
   "mrp": null,
   "tag": "",
@@ -848,6 +893,10 @@ const PRODUCTS = [
   "cat": "baby-shower",
   "tiers": [
    {
+    "min": 1,
+    "price": 55
+   },
+   {
     "min": 50,
     "price": 45
    },
@@ -860,8 +909,7 @@ const PRODUCTS = [
     "price": 36
    }
   ],
-  "moq": 50,
-  "price": 45,
+  "price": 55,
   "bestPrice": 36,
   "mrp": null,
   "tag": "",
@@ -897,6 +945,10 @@ const PRODUCTS = [
   "cat": "birthday",
   "tiers": [
    {
+    "min": 1,
+    "price": 165
+   },
+   {
     "min": 25,
     "price": 139
    },
@@ -909,8 +961,7 @@ const PRODUCTS = [
     "price": 119
    }
   ],
-  "moq": 25,
-  "price": 139,
+  "price": 165,
   "bestPrice": 119,
   "mrp": null,
   "tag": "Kids' favourite",
@@ -946,6 +997,10 @@ const PRODUCTS = [
   "cat": "pooja",
   "tiers": [
    {
+    "min": 1,
+    "price": 120
+   },
+   {
     "min": 25,
     "price": 99
    },
@@ -958,8 +1013,7 @@ const PRODUCTS = [
     "price": 85
    }
   ],
-  "moq": 25,
-  "price": 99,
+  "price": 120,
   "bestPrice": 85,
   "mrp": null,
   "tag": "",
@@ -1001,6 +1055,10 @@ const PRODUCTS = [
   "cat": "festive",
   "tiers": [
    {
+    "min": 1,
+    "price": 95
+   },
+   {
     "min": 25,
     "price": 79
    },
@@ -1013,8 +1071,7 @@ const PRODUCTS = [
     "price": 65
    }
   ],
-  "moq": 25,
-  "price": 79,
+  "price": 95,
   "bestPrice": 65,
   "mrp": null,
   "tag": "",
@@ -1049,6 +1106,10 @@ const PRODUCTS = [
   "cat": "festive",
   "tiers": [
    {
+    "min": 1,
+    "price": 205
+   },
+   {
     "min": 25,
     "price": 169
    },
@@ -1061,8 +1122,7 @@ const PRODUCTS = [
     "price": 149
    }
   ],
-  "moq": 25,
-  "price": 169,
+  "price": 205,
   "bestPrice": 149,
   "mrp": null,
   "tag": "",

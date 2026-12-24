@@ -20,7 +20,7 @@ def main():
         variants = p.get("variants")
         qty = p.get("stock", 500)
         products.append({
-            "id": i, "name": p["name"], "cat": p["cat"], "tiers": p["tiers"], "moq": p["tiers"][0]["min"],
+            "id": i, "name": p["name"], "cat": p["cat"], "tiers": p["tiers"],
             "price": p["tiers"][0]["price"], "bestPrice": p["tiers"][-1]["price"], "mrp": p.get("mrp"),
             "tag": p.get("tag", ""), "featured": p.get("featured", False),
             "material": p.get("material", ""), "sizeInfo": p.get("sizeInfo", ""), "desc": p.get("desc", ""),

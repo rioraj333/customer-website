@@ -17,7 +17,8 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 | `ADMIN-GUIDE.md` | how the shop owner uses the admin |
 
 ## How it works
-- **Bulk prices.** Each product has price levels, e.g. 25+ pieces ₹85, 50+ ₹78, 100+ ₹70. The first level is the **minimum order**.
+- **Bulk prices.** Each product has a price for 1 piece and optional bulk discounts, e.g. ₹100 for 1, ₹75 each for 50+, ₹60 each for 200+.
+  Stored as price levels starting at 1 piece. Any number of pieces can be ordered (there is no minimum count).
   The price per piece depends on the total pieces of that product in the order (all colours together).
 - **Custom name / message.** The owner switches it on per product. The customer types the text; it is saved on the order line,
   and the order is marked "✎ Print" in the admin.
@@ -25,12 +26,12 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 - **Days to make / pack per product**, an **assorted designs** note, and a **festival section** on the home page
   (title in Settings, gifts picked per product). Combos are normal products in the "Combos & Hampers" category.
 - **Wishlist:** customers tap a heart to save gifts (kept in their browser, no sign-up), and share the list on WhatsApp
-  as a link (`wishlist.html?ids=3,7,11`) that family can open and save. Gifts without colours go to the cart at the minimum in one tap.
+  as a link (`wishlist.html?ids=3,7,11`) that family can open and save. Gifts without colours go to the cart in one tap.
 - **Occasions** (categories) are added, renamed, ordered, hidden and deleted in the admin (Occasions).
 - **Home page slides** are set in the admin (Slides), each with a picture and start / end dates; only today's slides show.
 - **Function date and occasion** are asked at checkout. The admin dashboard lists functions in the next 14 days.
 - **Minimum order value** (default ₹1,000), delivery charge and free-delivery limit are set in the admin.
-- **Checkout** saves the order (`/api/orders`). Prices, minimums and stock are always checked on the server.
+- **Checkout** saves the order (`/api/orders`). Prices, the printing minimum, the minimum order value and stock are always checked on the server.
   Order numbers look like `RG-1001`. The customer then sends the order on WhatsApp with one tap.
 - **Payment:** Cash on delivery or UPI. With a UPI ID set in the admin, the customer sees a UPI QR code (and an "open UPI app" button)
   with the amount filled in. The owner marks orders as paid in the admin.
