@@ -6,11 +6,10 @@ How it works:
        state  - same state (from the PIN code's first digits, see STATE_BY_PREFIX)
        region - same first digit (the same postal region, e.g. 6 = Tamil Nadu and Kerala)
        india  - anywhere else in India
-  2. The order's weight = every piece's weight + the packing weight for the box.
-  3. Charge = the zone's price for the first slab (e.g. first 500 g)
-             + the zone's price for each extra slab (each further 500 g, part slabs count as a whole one).
+  2. The order's weight = every piece's weight, rounded up to whole kg (at least 1 kg).
+  3. Charge = kg × the zone's price for 1 kg. Example: 2 kg to a ₹80 zone = ₹160.
   4. Delivery is free when the gifts cost at least "free delivery above" (if that is set).
-The owner sets the shop PIN code, slab size, packing weight and the prices in the admin (Delivery).
+The owner sets the shop PIN code and the price per kg for each zone in the admin (Delivery).
 """
 import math
 import re
@@ -19,15 +18,14 @@ ZONE_KEYS = ["city", "state", "region", "india"]
 
 DEFAULT_SHIPPING = {
     "shopPincode": "627001",          # SAMPLE: Tirunelveli. The shop's own PIN code.
-    "slabGrams": 500,                 # prices are per this many grams
-    "packingGrams": 200,              # box and filling added to every order
     "zones": [
-        {"key": "city", "name": "Same city / district", "first": 40, "extra": 20, "days": "1–2 days", "on": True},
-        {"key": "state", "name": "Same state", "first": 60, "extra": 30, "days": "2–4 days", "on": True},
-        {"key": "region", "name": "Nearby states", "first": 80, "extra": 40, "days": "3–5 days", "on": True},
-        {"key": "india", "name": "Rest of India", "first": 100, "extra": 50, "days": "4–7 days", "on": True},
+        {"key": "city", "name": "Same city / district", "perKg": 40, "days": "1–2 days", "on": True},
+        {"key": "state", "name": "Same state", "perKg": 60, "days": "2–4 days", "on": True},
+        {"key": "region", "name": "Nearby states", "perKg": 80, "days": "3–5 days", "on": True},
+        {"key": "india", "name": "Rest of India", "perKg": 100, "days": "4–7 days", "on": True},
     ],
 }
+
 
 # Indian PIN codes: the first 2 digits (or 3, for the exceptions) show the state.
 # Approximate at state borders, which is fine for pricing zones.
@@ -71,8 +69,26 @@ def zone_key(shop_pin, pin):
     return "india"
 
 
+def normalize(saved):
+    """The saved delivery settings with defaults for anything missing.
+    Settings saved before the price-per-kg change used "first" as the price for the first step."""
+    saved = saved if isinstance(saved, dict) else {}
+    zones = {z.get("key"): z for z in saved.get("zones") or [] if isinstance(z, dict)}
+    out = []
+    for d in DEFAULT_SHIPPING["zones"]:
+        z = zones.get(d["key"], {})
+        out.append({"key": d["key"], "name": d["name"], "perKg": int(z.get("perKg", z.get("first", d["perKg"]))),
+                    "days": z.get("days", d["days"]), "on": z.get("on", True) is not False})
+    return {"shopPincode": saved.get("shopPincode") or DEFAULT_SHIPPING["shopPincode"], "zones": out}
+
+
+def charged_kg(weight_g):
+    """Whole kg the customer pays for: part of a kg counts as a full kg, and at least 1 kg."""
+    return max(1, math.ceil(int(weight_g) / 1000))
+
+
 def quote(cfg, pin, weight_g, subtotal, free_above=0):
-    """The delivery charge for an order. weight_g = the gifts only; the packing weight is added here."""
+    """The delivery charge for an order. weight_g = the weight of all the gifts, in grams."""
     if not PIN_RE.match(pin or ""):
         return {"ok": False, "error": "Please enter a valid 6-digit PIN code."}
     key = zone_key(cfg["shopPincode"], pin)
@@ -80,13 +96,11 @@ def quote(cfg, pin, weight_g, subtotal, free_above=0):
     if not zone.get("on", True):
         return {"ok": False, "zone": zone["name"],
                 "error": f"Sorry, we don't deliver to PIN code {pin} yet. Please message us on WhatsApp."}
-    total_g = int(weight_g) + int(cfg["packingGrams"])
-    slabs = max(1, math.ceil(total_g / int(cfg["slabGrams"])))
-    charge = int(zone["first"]) + (slabs - 1) * int(zone["extra"])
+    kgs, per_kg = charged_kg(weight_g), int(zone["perKg"])
+    charge = kgs * per_kg
     free = bool(free_above) and subtotal >= free_above
     return {"ok": True, "zone": zone["name"], "zoneKey": key, "state": state_of(pin), "days": zone.get("days", ""),
-            "weightG": total_g, "slabs": slabs, "slabGrams": int(cfg["slabGrams"]),
-            "first": int(zone["first"]), "extra": int(zone["extra"]),
+            "weightG": int(weight_g), "kg": kgs, "perKg": per_kg,
             "fullCharge": charge, "charge": 0 if free else charge, "free": free}
 
 
@@ -97,9 +111,6 @@ def clean_config(raw, integer, text, ApiError):
     pin = text(raw, "shopPincode", "Shop PIN code", 6, 6)
     if not PIN_RE.match(pin):
         raise ApiError("Please enter the shop's 6-digit PIN code.")
-    cfg = {"shopPincode": pin,
-           "slabGrams": integer(raw, "slabGrams", "Weight step", 100, 5000),
-           "packingGrams": integer(raw, "packingGrams", "Packing weight", 0, 20000)}
     zones = raw.get("zones")
     if not isinstance(zones, list) or sorted(z.get("key") for z in zones if isinstance(z, dict)) != sorted(ZONE_KEYS):
         raise ApiError("Delivery zones are not valid. Please refresh and try again.")
@@ -109,10 +120,9 @@ def clean_config(raw, integer, text, ApiError):
         z = next(z for z in zones if z.get("key") == key)
         name = names[key]
         out.append({"key": key, "name": name,
-                    "first": integer(z, "first", f"{name}: price for the first step", 0, 100_000),
-                    "extra": integer(z, "extra", f"{name}: price for each extra step", 0, 100_000),
+                    "perKg": integer(z, "perKg", f"{name}: price for 1 kg", 0, 100_000),
                     "days": text(z, "days", f"{name}: delivery time", 0, 30, required=False),
                     "on": z.get("on") is not False})
     if not any(z["on"] for z in out):
         raise ApiError("Please keep delivery on for at least one zone.")
-    return cfg | {"zones": out}
+    return {"shopPincode": pin, "zones": out}

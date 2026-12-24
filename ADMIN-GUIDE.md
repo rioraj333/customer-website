@@ -84,14 +84,13 @@ Shop name, WhatsApp number, address, hours, map, **UPI ID** (added to the confir
 The delivery charge depends on **where** the gift goes (the customer's PIN code) and **how heavy** the order is.
 - **Shop PIN code:** where parcels start from. Customers are put in one of 4 zones by their PIN code:
   *Same city* (same first 3 digits), *Same state*, *Nearby states* (same first digit) and *Rest of India*.
-- **Prices per zone:** the charge for the first weight step, the charge for each extra step, and the usual delivery days.
-  Untick **Deliver?** to stop orders to a zone.
-- **Weight step** (250 g / 500 g / 1 kg) and **packing weight** (box and wrapping, added once per order).
+- **Price for 1 kg** for each zone, and the usual delivery days. Untick **Deliver?** to stop orders to a zone.
 - **Free delivery above:** gift totals at or above this pay no delivery.
-- Charge = first step + (steps − 1) × extra step. Example: 1.7 kg with 500 g steps = 4 steps.
+- Charge = order weight in kg × the zone's price for 1 kg. Example: 2 kg to a ₹80 zone = ₹160.
+  Part of a kg counts as a full kg (1.5 kg is charged as 2 kg), and every order pays for at least 1 kg.
 - Use the **calculator** to try a PIN code and weight before you save. The table below it shows what customers pay for common weights.
 
-Each product has a **weight of one piece (grams)** (Products → Edit). Weigh one packed piece and enter it, so the charge is right.
+Each product has a **weight of one piece (kg)** (Products → Edit), e.g. 0.15 for 150 g. Weigh one packed piece and enter it, so the charge is right.
 Customers see the delivery charge at checkout as soon as they type their PIN code. It is shown on the order, the bill and the WhatsApp message.
 PIN code zones are a good guide but not exact near state borders: check the courier's price for big orders.
 

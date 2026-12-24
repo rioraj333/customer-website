@@ -50,7 +50,7 @@ function unitPrice(p, qty) {
   return price;
 }
 // 450 g, 1.2 kg
-const kg = g => g < 1000 ? `${Math.round(g)} g` : `${(g / 1000).toFixed(1).replace(/\.0$/, "")} kg`;
+const kg = g => `${+(g / 1000).toFixed(2)} kg`;  // weights are kept in grams, shown in kg
 // "Save 25%" against the price for 1 piece
 const savePct = (p, price) => Math.round((1 - price / p.price) * 100);
 // Seasonal slideshows whose dates include today (the shop server already filters; this also covers the built-in copy)

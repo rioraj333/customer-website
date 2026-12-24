@@ -24,38 +24,32 @@ const SETTINGS = {
  "freeShippingAbove": 5000,
  "shipping": {
   "shopPincode": "627001",
-  "slabGrams": 500,
-  "packingGrams": 200,
   "zones": [
    {
     "key": "city",
     "name": "Same city / district",
-    "first": 40,
-    "extra": 20,
+    "perKg": 40,
     "days": "1–2 days",
     "on": true
    },
    {
     "key": "state",
     "name": "Same state",
-    "first": 60,
-    "extra": 30,
+    "perKg": 60,
     "days": "2–4 days",
     "on": true
    },
    {
     "key": "region",
     "name": "Nearby states",
-    "first": 80,
-    "extra": 40,
+    "perKg": 80,
     "days": "3–5 days",
     "on": true
    },
    {
     "key": "india",
     "name": "Rest of India",
-    "first": 100,
-    "extra": 50,
+    "perKg": 100,
     "days": "4–7 days",
     "on": true
    }

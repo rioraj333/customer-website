@@ -174,13 +174,27 @@ def rupee(n):
 
 
 def kg(grams):
-    return f"{grams} g" if grams < 1000 else f"{grams / 1000:.1f} kg".replace(".0 kg", " kg")
+    """Weight in kg for people: 150 g -> "0.15 kg", 4500 g -> "4.5 kg"."""
+    return f"{grams / 1000:.2f}".rstrip("0").rstrip(".") + " kg"
+
+
+def weight_grams(data):
+    """The weight of one piece, typed in kg by the owner (e.g. 0.15), kept in grams."""
+    v = data.get("weightKg")
+    if v in (None, ""):
+        raise ApiError("Please enter the weight of one piece (kg).")
+    try:
+        g = round(float(v) * 1000)
+    except (TypeError, ValueError):
+        raise ApiError("Weight of one piece must be a number of kg, e.g. 0.15.")
+    if not 1 <= g <= 100_000:
+        raise ApiError("Weight of one piece must be between 0.001 kg and 100 kg.")
+    return g
 
 
 def shipping_config(s):
     """The saved delivery settings, with the defaults for anything missing."""
-    cfg = s.get("shipping") or {}
-    return delivery.DEFAULT_SHIPPING | {k: v for k, v in cfg.items() if k in delivery.DEFAULT_SHIPPING}
+    return delivery.normalize(s.get("shipping"))
 
 
 def today():
@@ -264,7 +278,7 @@ def product_rows(where="1=1", args=()):
             "custom": bool(r["custom"]), "customLabel": r["custom_label"], "customMax": r["custom_max"],
             "customMoq": r["custom_moq"], "customExtra": r["custom_extra"],
             "makeDays": r["make_days"], "assorted": bool(r["assorted"]), "festival": bool(r["festival"]),
-            "weightG": r["weight_g"],
+            "weightG": r["weight_g"], "weightKg": r["weight_g"] / 1000,
             "img": imgs[0]["path"] if imgs else "/images/brand/icon.svg",
             "images": imgs,
             "createdAt": r["created_at"], "updatedAt": r["updated_at"],
@@ -573,7 +587,7 @@ def register_routes(app):
         for p, variant, custom_text, qty, price, _ in lines:
             msg.append(f"• {line_label(p['name'], variant, custom_text)} × {qty} @ {rupee(price)} = {rupee(price * qty)}")
         msg += ["", f"Gifts: {rupee(subtotal)}",
-                f"Delivery ({dq['zone']}, {kg(dq['weightG'])}): " + (rupee(shipping) if shipping else "free"),
+                f"Delivery ({dq['zone']}, {dq['kg']} kg × {rupee(dq['perKg'])}): " + (rupee(shipping) if shipping else "free"),
                 f"Total: {rupee(total)}"]
         if occasion or event_date:
             msg.append("Function: " + " on ".join(x for x in (occasion, event_date) if x))
@@ -1064,7 +1078,7 @@ def register_routes(app):
             "make_days": integer(data, "makeDays", "Days to make", 0, 90, required=False) or 0,
             "assorted": 1 if data.get("assorted") else 0,
             "festival": 1 if data.get("festival") else 0,
-            "weight_g": integer(data, "weightG", "Weight of one piece (grams)", 1, 100_000),
+            "weight_g": weight_grams(data),
         }
         if not c.execute("SELECT 1 FROM categories WHERE slug=?", (f["cat"],)).fetchone():
             raise ApiError("Please choose a category.")
@@ -1268,7 +1282,13 @@ def register_routes(app):
         """The calculator on the Delivery page: tries the prices on screen, saved or not."""
         data = body()
         cfg = delivery.clean_config(data.get("shipping"), integer, text, ApiError)
-        return delivery.quote(cfg, str(data.get("pin") or "").strip(), integer(data, "weightG", "Weight", 0, 10_000_000),
+        try:
+            weight = round(float(data.get("weightKg") or 0) * 1000)
+        except (TypeError, ValueError):
+            raise ApiError("Weight must be a number of kg.")
+        if not 0 <= weight <= 10_000_000:
+            raise ApiError("Weight is not valid.")
+        return delivery.quote(cfg, str(data.get("pin") or "").strip(), weight,
                               integer(data, "subtotal", "Order value", 0, 100_000_000, required=False) or 0,
                               integer(data, "freeShippingAbove", "Free delivery above", 0, 10_000_000, required=False) or 0)
 
