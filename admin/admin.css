@@ -90,7 +90,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-col
 .filters input{max-width:320px}
 .filters select{width:auto}
 textarea{min-height:90px;resize:vertical}
-.field{display:grid;gap:6px;margin-bottom:14px}
+.field{display:grid;gap:6px;margin-bottom:14px;align-content:start}  /* fields side by side keep their own height */
 .field>span{font-size:14px;font-weight:500}
 .field small{color:var(--muted);font-size:12px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}

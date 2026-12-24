@@ -1240,8 +1240,9 @@ async function viewSettings() {
         ${f("mapQuery", "Google Maps location", "", 'Shop name and area as you\'d type it in Google Maps.')}
         <h2 style="margin-top:10px">Orders and payment</h2>
         ${f("upiId", "UPI ID", 'placeholder="shopname@okaxis"', "Put in the message you send customers when you confirm an order. Customers don't pay on the website.")}
-        <div class="row">${f("minOrderValue", "Minimum order value (₹)", 'type="number" min="0"', "0 = no minimum")}${f("customDays", "Extra days for printed gifts", 'type="number" min="0"')}</div>
-        <div class="row">${f("lowStockAt", "Low stock warning at", 'type="number" min="0"')}<p class="small muted" style="align-self:center">Delivery charges and free delivery are on the <a href="#/delivery"><u>Delivery</u></a> page.</p></div>
+        <div class="row">${f("minOrderValue", "Minimum order value (₹)", 'type="number" min="0"', "Gifts must cost at least this. 0 = no minimum.")}${f("customDays", "Extra days for printed gifts", 'type="number" min="0"', "Added to the making time when a name is printed.")}</div>
+        <div class="row">${f("lowStockAt", "Low stock warning at", 'type="number" min="0"', "Warn when a gift has this many pieces or fewer.")}<div></div></div>
+        <p class="small muted" style="margin:-4px 0 8px">Delivery charges and free delivery are on the <a href="#/delivery"><u>Delivery</u></a> page.</p>
         <p class="small" style="margin:-4px 0 14px">Bills by email: ${s.mailReady ? '<b class="ok">ready ✓</b>' : '<b>not set up yet</b> <span class="muted">(the email account is added on the shop server, see DEPLOY.md)</span>'}</p>
         <h2 style="margin-top:10px">Festival section 🪔</h2>
         <div class="row">${f("festivalTitle", "Title on the home page", 'placeholder="e.g. Diwali Special"', "Leave empty to hide the section.")}${f("festivalNote", "Short line under the title", 'placeholder="e.g. Gifts for Diwali and office gifting"')}</div>
