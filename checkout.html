@@ -97,7 +97,7 @@ loadShop().then(() => {
     document.getElementById("shipAmt").textContent = q && q.ok ? (q.charge ? rupee(q.charge) : "Free") :
       quoting ? "Working out…" : q ? "Not available" : "Enter your PIN code";
     document.getElementById("shipInfo").innerHTML = q && q.ok
-      ? `${esc(q.zone)} · ${q.kg} kg × ${rupee(q.perKg)}${q.days ? ` · usually ${esc(q.days)}` : ""}${q.free ? ` · free above ${rupee(SETTINGS.freeShippingAbove)}` : ""}`
+      ? `${esc(q.zone)} · ${q.kg} kg × ${rupee(q.perKg)}${q.minApplied ? ` (minimum charge ${rupee(q.minCharge)})` : ""}${q.days ? ` · usually ${esc(q.days)}` : ""}${q.free ? ` · free above ${rupee(SETTINGS.freeShippingAbove)}` : ""}`
       : q && !q.ok ? `<span class="form-err">${esc(q.error)}</span>` : "";
     document.getElementById("tot").textContent = rupee(s.subtotal + (ship || 0)) + (ship === null ? " + delivery" : "");
     document.getElementById("cartErr").innerHTML = s.problems.length
@@ -200,7 +200,7 @@ loadShop().then(() => {
         <div class="tick">✓</div>
         <h2>Order ${esc(d.number)} placed</h2>
         <p>Total <b>${rupee(d.total)}</b>: gifts ${rupee(d.subtotal)} + delivery ${d.shipping ? rupee(d.shipping) : "free"}
-          ${d.delivery ? `<br><span class="small">${esc(d.delivery.zone)} · ${d.delivery.kg} kg × ${rupee(d.delivery.perKg)}${d.delivery.days ? ` · usually ${esc(d.delivery.days)}` : ""}</span>` : ""}</p>
+          ${d.delivery ? `<br><span class="small">${esc(d.delivery.zone)} · ${d.delivery.kg} kg × ${rupee(d.delivery.perKg)}${d.delivery.minApplied ? ` (minimum charge)` : ""}${d.delivery.days ? ` · usually ${esc(d.delivery.days)}` : ""}</span>` : ""}</p>
         <p class="info-box"><b>One last step:</b> ${opened ? "WhatsApp has opened with your order. Tap <b>Send</b> there so the shop gets it." :
           "Tap the button below to send your order to the shop on WhatsApp."}
           If WhatsApp didn't open, use the button.</p>

@@ -88,6 +88,7 @@ The delivery charge depends on **where** the gift goes (the customer's PIN code)
 - **Free delivery above:** gift totals at or above this pay no delivery.
 - Charge = the exact order weight in kg × the zone's price for 1 kg, to the nearest rupee.
   Example: to a ₹80 zone, 2 kg = ₹160 and 1.5 kg = ₹120.
+- **Minimum delivery charge:** light orders pay at least this (e.g. 0.25 kg × ₹40 = ₹10 becomes ₹40). 0 = no minimum.
 - Use the **calculator** to try a PIN code and weight before you save. The table below it shows what customers pay for common weights.
 
 Each product has a **weight of one piece (kg)** (Products → Edit), e.g. 0.15 for 150 g. Weigh one packed piece and enter it, so the charge is right.

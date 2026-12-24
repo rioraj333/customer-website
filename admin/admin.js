@@ -1082,6 +1082,7 @@ async function viewDelivery() {
     <div class="top"><h1>Delivery charges</h1></div>
     <p class="muted small" style="margin-bottom:16px">Delivery charge = <b>order weight (kg) × the price for 1 kg</b> in the customer's zone.
       The zone comes from the customer's PIN code. The exact weight is used: 1.5 kg at ₹80 = ₹120.
+      Light orders pay at least the minimum delivery charge.
       Customers see the charge at checkout as soon as they type their PIN code.</p>
     <div class="grid2">
       <form class="stack" id="delForm" novalidate>
@@ -1091,6 +1092,7 @@ async function viewDelivery() {
             <label class="field"><span>Shop PIN code *</span><input id="d_pin" inputmode="numeric" maxlength="6" value="${esc(cfg.shopPincode)}"><small>Distances are measured from here.</small></label>
             <label class="field"><span>Free delivery above (₹)</span><input id="d_free" type="number" min="0" value="${esc(d.freeShippingAbove)}"><small>0 = no free delivery</small></label>
           </div>
+          <label class="field" style="max-width:260px"><span>Minimum delivery charge (₹)</span><input id="d_min" type="number" min="0" value="${esc(cfg.minCharge)}"><small>Light orders pay at least this. 0 = no minimum.</small></label>
         </div>
         <div class="card table-wrap">
           <h2>Price for 1 kg, by distance</h2>
@@ -1124,7 +1126,7 @@ async function viewDelivery() {
     </div>`);
 
   const read = () => ({
-    shopPincode: $("#d_pin").value.trim(),
+    shopPincode: $("#d_pin").value.trim(), minCharge: $("#d_min").value || 0,
     zones: [...document.querySelectorAll("tr[data-zone]")].map(tr => ({ key: tr.dataset.zone,
       perKg: tr.querySelector("[data-k=perKg]").value, days: tr.querySelector("[data-k=days]").value,
       on: tr.querySelector("[data-k=on]").checked })),
@@ -1137,7 +1139,7 @@ async function viewDelivery() {
   function grid() {
     const c = read();
     $("#grid").innerHTML = `<table><thead><tr><th>Order weight</th>${c.zones.map(z => `<th class="right">${esc(cfg.zones.find(x => x.key === z.key).name)}</th>`).join("")}</tr></thead><tbody>
-      ${[0.5, 1, 1.5, 2, 3, 5, 10].map(w => `<tr><td>${w} kg</td>${c.zones.map(z => `<td class="right">${z.on ? rupee(Math.round(w * (+z.perKg || 0))) : '<span class="muted">No delivery</span>'}</td>`).join("")}</tr>`).join("")}
+      ${[0.5, 1, 1.5, 2, 3, 5, 10].map(w => `<tr><td>${w} kg</td>${c.zones.map(z => `<td class="right">${z.on ? rupee(Math.max(Math.round(w * (+z.perKg || 0)), +c.minCharge || 0)) : '<span class="muted">No delivery</span>'}</td>`).join("")}</tr>`).join("")}
       </tbody></table>`;
   }
   let t = null, seq = 0;
@@ -1152,7 +1154,8 @@ async function viewDelivery() {
       out.innerHTML = q.ok ? `
         <div><span>PIN code ${esc(pin)}</span><b>${esc(q.zone)}${q.state ? ` <span class="muted">(${esc(q.state)})</span>` : ""}</b></div>
         <div><span>Weight</span><b>${q.kg} kg</b></div>
-        <div><span>Charge</span><b>${q.kg} kg × ${rupee(q.perKg)} = ${rupee(q.fullCharge)}</b></div>
+        <div><span>Charge</span><b>${q.kg} kg × ${rupee(q.perKg)} = ${rupee(q.byWeight)}</b></div>
+        ${q.minApplied ? `<div><span>Minimum charge</span><b>${rupee(q.minCharge)} (the weight charge is lower)</b></div>` : ""}
         ${q.free ? `<div><span>Free delivery</span><b class="ok">Yes: the gifts cost ${rupee(v)}, above ${rupee(+$("#d_free").value)}</b></div>` : ""}
         <div class="big"><span>Customer pays</span><b>${q.charge ? rupee(q.charge) : "Free"}</b></div>
         ${q.days ? `<div><span>Delivery time</span><b>${esc(q.days)}</b></div>` : ""}` : `<p class="err">${esc(q.error)}</p>`;

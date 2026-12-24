@@ -16,6 +16,7 @@ Everything below is sample data right now. Tick each one when the real details a
 - [ ] Festival slideshows for the year (words, dates, pictures): admin **Slides** (the sample Pongal one can be deleted)
 - [ ] Products: name, photos, price for 1 piece, bulk discounts (e.g. 50+ at ₹75 each), colours, can a name be printed?: admin **Products**
 - [ ] Minimum order value (now ₹1,000): admin **Settings**
+- [ ] Minimum delivery charge (now ₹40): admin **Delivery**
 - [ ] Shop PIN code (now 627001), delivery prices for each zone, zones they deliver to, free delivery above (now ₹5,000): admin **Delivery**
 - [ ] Weight of one packed piece for every product: admin **Products** → Edit
 - [ ] Extra days for printed gifts (now 3): admin **Settings**

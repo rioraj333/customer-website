@@ -34,7 +34,7 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 - **Minimum order value** (default ₹1,000) is set in the admin (Settings).
 - **Delivery charge** depends on the customer's PIN code and the order weight (admin → Delivery): 4 zones from the shop's PIN code
   (same city, same state, nearby states, rest of India), each with a price for 1 kg; charge = the exact order
-  weight in kg × that price, to the nearest rupee. There is also a free-delivery limit. Each product has a weight per piece. The charge is worked out on the server
+  weight in kg × that price, to the nearest rupee, and at least the minimum delivery charge. There is also a free-delivery limit. Each product has a weight per piece. The charge is worked out on the server
   (`server/shipping.py`, `/api/delivery-quote`) and saved on the order.
 - **Checkout** saves the order (`/api/orders`). Prices, the printing minimum, the minimum order value and stock are always checked on the server.
   Order numbers look like `RG-1001`. Right after the order is saved, WhatsApp opens with the order for the shop's number

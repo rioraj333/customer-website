@@ -9,6 +9,7 @@ How it works:
   2. The order's weight = every piece's weight, the exact total in kg.
   3. Charge = kg × the zone's price for 1 kg, to the nearest rupee.
      Example: 2 kg to a ₹80 zone = ₹160, and 1.5 kg = ₹120.
+     Light orders pay at least the minimum delivery charge (e.g. 0.25 kg × ₹40 = ₹10 becomes ₹40).
   4. Delivery is free when the gifts cost at least "free delivery above" (if that is set).
 The owner sets the shop PIN code and the price per kg for each zone in the admin (Delivery).
 """
@@ -18,6 +19,7 @@ ZONE_KEYS = ["city", "state", "region", "india"]
 
 DEFAULT_SHIPPING = {
     "shopPincode": "627001",          # SAMPLE: Tirunelveli. The shop's own PIN code.
+    "minCharge": 40,                  # SAMPLE: the least any order pays for delivery (0 = no minimum)
     "zones": [
         {"key": "city", "name": "Same city / district", "perKg": 40, "days": "1–2 days", "on": True},
         {"key": "state", "name": "Same state", "perKg": 60, "days": "2–4 days", "on": True},
@@ -79,7 +81,8 @@ def normalize(saved):
         z = zones.get(d["key"], {})
         out.append({"key": d["key"], "name": d["name"], "perKg": int(z.get("perKg", z.get("first", d["perKg"]))),
                     "days": z.get("days", d["days"]), "on": z.get("on", True) is not False})
-    return {"shopPincode": saved.get("shopPincode") or DEFAULT_SHIPPING["shopPincode"], "zones": out}
+    return {"shopPincode": saved.get("shopPincode") or DEFAULT_SHIPPING["shopPincode"],
+            "minCharge": int(saved.get("minCharge", DEFAULT_SHIPPING["minCharge"]) or 0), "zones": out}
 
 
 def weight_kg(weight_g):
@@ -97,10 +100,13 @@ def quote(cfg, pin, weight_g, subtotal, free_above=0):
         return {"ok": False, "zone": zone["name"],
                 "error": f"Sorry, we don't deliver to PIN code {pin} yet. Please message us on WhatsApp."}
     kgs, per_kg = weight_kg(weight_g), int(zone["perKg"])
-    charge = (int(weight_g) * per_kg + 500) // 1000  # kg × price, to the nearest rupee
+    by_weight = (int(weight_g) * per_kg + 500) // 1000  # kg × price, to the nearest rupee
+    min_charge = int(cfg.get("minCharge", 0) or 0)
+    charge = max(by_weight, min_charge)
     free = bool(free_above) and subtotal >= free_above
     return {"ok": True, "zone": zone["name"], "zoneKey": key, "state": state_of(pin), "days": zone.get("days", ""),
-            "weightG": int(weight_g), "kg": kgs, "perKg": per_kg,
+            "weightG": int(weight_g), "kg": kgs, "perKg": per_kg, "byWeight": by_weight,
+            "minCharge": min_charge, "minApplied": by_weight < min_charge,
             "fullCharge": charge, "charge": 0 if free else charge, "free": free}
 
 
@@ -125,4 +131,5 @@ def clean_config(raw, integer, text, ApiError):
                     "on": z.get("on") is not False})
     if not any(z["on"] for z in out):
         raise ApiError("Please keep delivery on for at least one zone.")
-    return {"shopPincode": pin, "zones": out}
+    return {"shopPincode": pin, "minCharge": integer(raw, "minCharge", "Minimum delivery charge", 0, 100_000, required=False) or 0,
+            "zones": out}

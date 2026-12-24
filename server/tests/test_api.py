@@ -636,8 +636,10 @@ def test_zones_from_pin_codes():
 def test_quote_is_kg_times_price_per_kg():
     import shipping
     cfg = shipping.DEFAULT_SHIPPING
-    q = shipping.quote(cfg, "627011", 250, 500)             # 0.25 kg × ₹40
-    assert (q["zone"], q["kg"], q["charge"]) == ("Same city / district", 0.25, 10)
+    q = shipping.quote(cfg, "627011", 250, 500)             # 0.25 kg × ₹40 = ₹10, raised to the ₹40 minimum
+    assert (q["zone"], q["kg"], q["byWeight"], q["charge"], q["minApplied"]) == ("Same city / district", 0.25, 10, 40, True)
+    q = shipping.quote(dict(cfg, minCharge=0), "627011", 250, 500)  # no minimum
+    assert q["charge"] == 10 and not q["minApplied"]
     q = shipping.quote(cfg, "682001", 2000, 500)            # 2 kg × ₹80 (Kochi, nearby states)
     assert (q["kg"], q["perKg"], q["charge"]) == (2, 80, 160)
     q = shipping.quote(cfg, "682001", 1500, 500)            # 1.5 kg × ₹80, the exact weight
@@ -676,6 +678,9 @@ def test_owner_sets_delivery_prices_and_zones(client):
     trial = dict(cfg, zones=[dict(z, perKg=50) if z["key"] == "state" else z for z in cfg["zones"]])
     q = client.post("/api/admin/delivery/quote", json={"shipping": trial, "pin": "600017", "weightKg": 2}, headers=h).get_json()
     assert q["charge"] == 2 * 50
+    q = client.post("/api/admin/delivery/quote", json={"shipping": dict(trial, minCharge=150), "pin": "600017", "weightKg": 2},
+                    headers=h).get_json()
+    assert q["charge"] == 150 and q["minApplied"]
     # save: stop delivering outside the region, raise the free delivery limit
     new = dict(trial, zones=[dict(z, on=False) if z["key"] == "india" else z for z in trial["zones"]])
     r = client.put("/api/admin/delivery", json={"shipping": new, "freeShippingAbove": 8000}, headers=h)
@@ -687,7 +692,7 @@ def test_owner_sets_delivery_prices_and_zones(client):
     # bad settings
     bad = [dict(new, shopPincode="12345"), dict(new, zones=new["zones"][:3]),
            dict(new, zones=[dict(z, on=False) for z in new["zones"]]),
-           dict(new, zones=[dict(z, perKg="") for z in new["zones"]])]
+           dict(new, zones=[dict(z, perKg="") for z in new["zones"]]), dict(new, minCharge=-5)]
     for b in bad:
         assert client.put("/api/admin/delivery", json={"shipping": b, "freeShippingAbove": 0}, headers=h).status_code == 400
 
