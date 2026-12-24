@@ -381,6 +381,44 @@ async function viewSlip(id) {
     </div>`);
 }
 
+// ---------------------------------------------------------------- pages of a long list
+// The page and page size live in the address (#/products?page=2), so Back returns to the same page.
+const PER_PAGE_CHOICES = [20, 50, 100];
+function perPage() {
+  try { const n = +localStorage.getItem("admin_per_page"); return PER_PAGE_CHOICES.includes(n) ? n : 20; } catch (e) { return 20; }
+}
+function paginate(list, qs) {
+  const per = perPage(), total = list.length, pages = Math.max(1, Math.ceil(total / per));
+  const page = Math.min(pages, Math.max(1, parseInt(qs.get("page"), 10) || 1));
+  const from = (page - 1) * per;
+  return { items: list.slice(from, from + per), page, pages, total, from: total ? from + 1 : 0, to: Math.min(total, from + per) };
+}
+// base = the list's address without the page, e.g. "#/products?q=brass&cat="
+function pager(pg, base, noun) {
+  const link = n => `${base}${base.includes("?") ? "&" : "?"}page=${n}`;
+  const nums = [];
+  for (let n = 1; n <= pg.pages; n++) {
+    if (n === 1 || n === pg.pages || Math.abs(n - pg.page) <= 1) nums.push(n);
+    else if (nums[nums.length - 1] !== "…") nums.push("…");
+  }
+  return `<div class="pager">
+    <span class="small muted">${pg.total ? `Showing ${pg.from}–${pg.to} of ${pg.total} ${noun}` : `No ${noun}`}</span>
+    ${pg.pages > 1 ? `<nav class="pages" aria-label="Pages">
+      ${pg.page > 1 ? `<a class="btn ghost sm" href="${link(pg.page - 1)}">‹ Previous</a>` : `<span class="btn ghost sm" aria-disabled="true">‹ Previous</span>`}
+      ${nums.map(n => n === "…" ? `<span class="gap">…</span>` : `<a class="pg ${n === pg.page ? "on" : ""}" href="${link(n)}" ${n === pg.page ? 'aria-current="page"' : ""}>${n}</a>`).join("")}
+      ${pg.page < pg.pages ? `<a class="btn ghost sm" href="${link(pg.page + 1)}">Next ›</a>` : `<span class="btn ghost sm" aria-disabled="true">Next ›</span>`}
+    </nav>` : ""}
+    <label class="small muted per">Show <select data-per>${PER_PAGE_CHOICES.map(n => `<option ${n === perPage() ? "selected" : ""}>${n}</option>`).join("")}</select> per page</label>
+  </div>`;
+}
+function bindPager(base) {
+  document.querySelectorAll("[data-per]").forEach(sel => sel.onchange = () => {
+    try { localStorage.setItem("admin_per_page", sel.value); } catch (e) {}
+    const to = base.includes("?") ? `${base}&page=1` : `${base}?page=1`;
+    if (location.hash === to) route(); else location.hash = to;  // a new address re-draws by itself
+  });
+}
+
 // ---------------------------------------------------------------- products
 async function viewProducts() {
   document.title = "Products | Shop admin";
@@ -388,6 +426,8 @@ async function viewProducts() {
   const q = qs.get("q") || "", cat = qs.get("cat") || "";
   const d = await api("GET", `/products?q=${encodeURIComponent(q)}&cat=${encodeURIComponent(cat)}`);
   const low = +SETTINGS.lowStockAt || 0;
+  const base = `#/products?q=${encodeURIComponent(q)}&cat=${encodeURIComponent(cat)}`;
+  const pg = paginate(d.products, qs);
   shell("products", `
     <div class="top"><h1>Products <span class="muted small">(${d.products.length})</span></h1><a class="btn" href="#/products/new">+ Add product</a></div>
     <form class="filters" id="pf">
@@ -398,7 +438,7 @@ async function viewProducts() {
     <div class="card table-wrap" style="padding:6px 14px">
       ${d.products.length ? `<table>
         <thead><tr><th>Product</th><th class="hide-m">Occasion</th><th class="right">Price / piece</th><th class="hide-m">Stock</th><th class="hide-m">On website</th><th class="right"><span class="sr">Edit</span></th></tr></thead>
-        <tbody>${d.products.map(p => `
+        <tbody>${pg.items.map(p => `
           <tr class="click" data-href="#/products/${p.id}">
             <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><a href="#/products/${p.id}"><b>${esc(p.name)}</b></a>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ' <span title="Festival section">🪔</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
             <td class="hide-m">${esc(catName(p.cat))}</td>
@@ -407,7 +447,9 @@ async function viewProducts() {
             <td class="hide-m">${p.active ? (p.soldOut ? '<span class="pill st-Cancelled">Out of stock</span>' : '<span class="pill st-Delivered">Showing</span>') : '<span class="pill hidden-pill">Hidden</span>'}</td>
             <td class="right"><a class="btn ghost sm" href="#/products/${p.id}">✎ Edit</a></td>
           </tr>`).join("")}</tbody></table>` : `<p class="empty">No products found.</p>`}
-    </div>`);
+    </div>
+    ${pager(pg, base, "products")}`);
+  bindPager(base);
   $("#pf").onsubmit = e => { e.preventDefault(); location.hash = `#/products?q=${encodeURIComponent($("#pq").value.trim())}&cat=${$("#pc").value}`; };
   $("#pc").onchange = () => $("#pf").requestSubmit();
   bindRowLinks();
@@ -655,26 +697,32 @@ async function viewProduct(id) {
 async function viewInventory() {
   document.title = "Stock | Shop admin";
   const qs = new URLSearchParams(location.hash.split("?")[1] || "");
-  const onlyLow = qs.get("low") === "1";
-  const d = await api("GET", "/products");
+  const onlyLow = qs.get("low") === "1", q = qs.get("q") || "";
+  const d = await api("GET", `/products?q=${encodeURIComponent(q)}`);
   const low = +SETTINGS.lowStockAt || 0;
   const rows = [];
   d.products.forEach(p => Object.entries(p.stock).forEach(([s, n]) => { if (!onlyLow || n <= low) rows.push({ p, s, n }); }));
+  const base = `#/inventory?q=${encodeURIComponent(q)}${onlyLow ? "&low=1" : ""}`;
+  const pg = paginate(rows, qs);
   shell("inventory", `
     <div class="top"><h1>Stock</h1>
-      <div class="tabs" style="margin:0"><a class="tab ${onlyLow ? "" : "on"}" href="#/inventory">All</a><a class="tab ${onlyLow ? "on" : ""}" href="#/inventory?low=1">Low &amp; out of stock</a></div></div>
+      <div class="tabs" style="margin:0"><a class="tab ${onlyLow ? "" : "on"}" href="#/inventory?q=${encodeURIComponent(q)}">All</a><a class="tab ${onlyLow ? "on" : ""}" href="#/inventory?q=${encodeURIComponent(q)}&low=1">Low &amp; out of stock</a></div></div>
+    <form class="filters" id="sf2"><input type="search" id="sq" placeholder="Search product name" value="${esc(q)}"><button class="btn ghost">Search</button></form>
     <p class="muted small" style="margin-bottom:14px">Use "Add / remove" when new stock arrives or pieces are damaged. Orders reduce stock automatically, and cancelled orders put it back.</p>
     <div class="card table-wrap" style="padding:6px 14px">
       ${rows.length ? `<table>
         <thead><tr><th>Product</th><th>Colour / design</th><th>In stock</th><th class="right"></th></tr></thead>
-        <tbody>${rows.map(({ p, s, n }) => `
+        <tbody>${pg.items.map(({ p, s, n }) => `
           <tr><td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><a href="#/products/${p.id}"><b>${esc(p.name)}</b>${p.active ? "" : ' <span class="pill hidden-pill">Hidden</span>'}</a></div></td>
             <td>${s === ONE ? '<span class="muted">–</span>' : esc(s)}</td>
             <td><b class="${n === 0 ? "zero" : n <= low ? "low" : ""}">${n}</b></td>
             <td class="right"><button class="btn ghost sm" data-adj="${p.id}" data-s="${esc(s)}" data-name="${esc(p.name)}">Add / remove…</button> <button class="btn ghost sm hide-m" data-hist="${p.id}">History</button></td></tr>`).join("")}</tbody></table>`
-        : `<p class="empty">${onlyLow ? "Nothing is low on stock 👍" : "No products yet."}</p>`}
+        : `<p class="empty">${q ? "No products match your search." : onlyLow ? "Nothing is low on stock 👍" : "No products yet."}</p>`}
     </div>
+    ${pager(pg, base, "stock lines")}
     <div id="hist"></div>`);
+  bindPager(base);
+  $("#sf2").onsubmit = e => { e.preventDefault(); location.hash = `#/inventory?q=${encodeURIComponent($("#sq").value.trim())}${onlyLow ? "&low=1" : ""}`; };
   document.querySelectorAll("[data-adj]").forEach(b => b.onclick = async () => {
     const label = b.dataset.name + (b.dataset.s === ONE ? "" : ` (${b.dataset.s})`);
     const ch = prompt(`${label}\n\nHow many pieces to add? Use a minus to remove, e.g. -10 for damaged pieces.`, "100");

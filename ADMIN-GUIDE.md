@@ -15,6 +15,8 @@ Tabs on the Orders page: **✎ To print** shows open orders that need printing. 
 **Packing slip / bill** prints a bill with the print text and the function date.
 
 ## Products
+The list shows 20 products a page: use the page numbers or **Next ›** under it, and **Show 20 / 50 / 100 per page**
+to see more at once. Search and the occasion filter start again from page 1.
 - **Price for 1 piece**: what a customer pays for a single piece. Every gift can be bought from 1 piece.
 - **Bulk discounts** (optional): add rows like "Buy **50** or more pieces → ₹**75** each". Each row needs more pieces
   and a lower price than the row above. The box **What customers will see** shows the price table exactly as it appears
@@ -68,6 +70,7 @@ The list shows each seasonal slideshow as *Showing now*, *Scheduled*, *Ended* or
 *Playing now* or *Waiting*.
 
 ## Stock
+Like Products, the stock list comes in pages, with a search box for the product name.
 Orders take pieces out of stock automatically. Use **Add / remove…** when new stock arrives or pieces are damaged.
 **History** shows every change.
 

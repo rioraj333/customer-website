@@ -256,3 +256,13 @@ dialog.confirm p{margin-bottom:8px}
 .shell>div,main{min-width:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .row-btns{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;min-width:110px}
+
+/* pages of a long list */
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+.pages{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.pages .pg{min-width:34px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:14px}
+.pages .pg:hover{background:var(--blush)}
+.pages .pg.on{background:var(--rose);border-color:var(--rose);color:#fff;font-weight:600}
+.pages .gap{padding:0 4px;color:var(--muted)}
+.pages [aria-disabled]{opacity:.45;pointer-events:none}
+.pager .per select{width:auto;padding:4px 8px;margin:0 4px}
