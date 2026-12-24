@@ -78,6 +78,7 @@ loadShop().then(() => {
         <div id="lines"></div>
         <div class="sum-row"><span>Gifts</span><span id="sub"></span></div>
         <div class="sum-row"><span>Delivery</span><span id="shipAmt"></span></div>
+        <p class="ship-info" id="shipInfo"></p>
         <div class="sum-row total"><span>Total</span><b id="tot"></b></div>
         <p class="form-err" id="cartErr"></p>
         <button class="btn btn-main place" id="place" form="form" type="submit">Place order</button>
@@ -95,17 +96,43 @@ loadShop().then(() => {
           ${l.custom ? `<small style="color:var(--red)">✎ "${esc(l.custom)}"</small>` : ""}</span>
         <b>${l.price ? rupee(l.price * l.qty) : "–"}</b></div>`).join("");
     document.getElementById("sub").textContent = rupee(s.subtotal);
-    document.getElementById("shipAmt").textContent = s.shipping ? rupee(s.shipping) : "Free";
-    document.getElementById("tot").textContent = rupee(s.total);
+    // delivery: from the PIN code zone and the weight, asked from the shop server (see quoteDelivery)
+    const q = quote && quote.key === quoteKey(s) ? quote.result : null;
+    const ship = q && q.ok ? q.charge : null;
+    document.getElementById("shipAmt").textContent = q && q.ok ? (q.charge ? rupee(q.charge) : "Free") :
+      quoting ? "Working out…" : q ? "Not available" : "Enter your PIN code";
+    document.getElementById("shipInfo").innerHTML = q && q.ok
+      ? `${esc(q.zone)} · ${kg(q.weightG)} packed${q.days ? ` · usually ${esc(q.days)}` : ""}${q.free ? ` · free above ${rupee(SETTINGS.freeShippingAbove)}` : ""}`
+      : q && !q.ok ? `<span class="form-err">${esc(q.error)}</span>` : "";
+    document.getElementById("tot").textContent = rupee(s.subtotal + (ship || 0)) + (ship === null ? " + delivery" : "");
     document.getElementById("cartErr").innerHTML = s.problems.length
       ? s.problems.map(p => esc(p.text)).join("<br>") + `<br><a class="link" href="#" onclick="toggleCart(true);return false">Change your cart</a>` : "";
-    document.getElementById("place").disabled = s.problems.length > 0;
+    document.getElementById("place").disabled = s.problems.length > 0 || !!(q && !q.ok);
     return s;
   }
+  let quote = null, quoting = false, quoteTimer = null;
+  const itemsFor = s => s.lines.map(l => ({ id: l.id, qty: l.qty, custom: l.custom || "" }));
+  const quoteKey = s => document.getElementById("pincode").value.trim() + "|" + JSON.stringify(itemsFor(s));
+  async function quoteDelivery() {
+    const s = cartSummary(), pin = document.getElementById("pincode").value.trim();
+    if (!/^\d{6}$/.test(pin)) { quote = null; quoting = false; summary(); return; }
+    const key = quoteKey(s);
+    if (quote && quote.key === key) return;
+    quoting = true; summary();
+    try {
+      const r = await fetch("/api/delivery-quote", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                    body: JSON.stringify({ pin, items: itemsFor(s) }) });
+      const d = await r.json();
+      if (key === quoteKey(cartSummary())) quote = { key, result: r.ok ? d : { ok: false, error: d.error || "Couldn't work out the delivery charge." } };
+    } catch (e) { quote = { key, result: { ok: false, error: "We couldn't reach the shop. Please check your internet." } }; }
+    quoting = false; summary();
+  }
+  document.getElementById("pincode").addEventListener("input", () => { clearTimeout(quoteTimer); quoteTimer = setTimeout(quoteDelivery, 300); });
   summary();
+  quoteDelivery();
   // the cart drawer can change quantities on this page too
   const _render = renderCart;
-  renderCart = () => { _render(); summary(); };
+  renderCart = () => { _render(); summary(); quoteDelivery(); };
 
   // warn if printed gifts may not be ready in time
   document.getElementById("eventDate").onchange = e => {
@@ -176,7 +203,8 @@ loadShop().then(() => {
       <div class="done">
         <div class="tick">✓</div>
         <h2>Order ${esc(d.number)} placed</h2>
-        <p>Total <b>${rupee(d.total)}</b>${d.shipping ? ` (incl. ${rupee(d.shipping)} delivery)` : ""}</p>
+        <p>Total <b>${rupee(d.total)}</b>: gifts ${rupee(d.subtotal)} + delivery ${d.shipping ? rupee(d.shipping) : "free"}
+          ${d.delivery ? `<br><span class="small">${esc(d.delivery.zone)} · ${kg(d.delivery.weightG)}${d.delivery.days ? ` · usually ${esc(d.delivery.days)}` : ""}</span>` : ""}</p>
         ${pay.upiLink ? `
           <div class="upi">
             <h3>Pay ${rupee(d.total)} by UPI</h3>

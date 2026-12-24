@@ -50,6 +50,8 @@ function unitPrice(p, qty) {
   for (const t of p.tiers) if (qty >= t.min) price = t.price;
   return price;
 }
+// 450 g, 1.2 kg
+const kg = g => g < 1000 ? `${Math.round(g)} g` : `${(g / 1000).toFixed(1).replace(/\.0$/, "")} kg`;
 // "Save 25%" against the price for 1 piece
 const savePct = (p, price) => Math.round((1 - price / p.price) * 100);
 // Seasonal slideshows whose dates include today (the shop server already filters; this also covers the built-in copy)
@@ -129,7 +131,7 @@ function renderChrome(active) {
         <div class="items" id="items"></div>
         <div class="dfoot">
           <p class="note" id="cartNote"></p>
-          <div class="total"><span>Total</span><b id="total">₹0</b></div>
+          <div class="total"><span>Gifts total</span><b id="total">₹0</b></div>
           <button class="btn btn-main" id="checkout" onclick="checkout()">${LIVE ? "Checkout →" : "💬 Order on WhatsApp"}</button>
         </div>
       </aside>
@@ -281,8 +283,11 @@ function cartSummary() {
   const min = SETTINGS.minOrderValue || 0;
   if (!problems.length && subtotal && subtotal < min)
     problems.push({ text: `Minimum order value is ${rupee(min)}. Please add ${rupee(min - subtotal)} more.` });
-  const shipping = !subtotal || subtotal >= (SETTINGS.freeShippingAbove || 0) ? 0 : (SETTINGS.shippingFee || 0);
-  return { lines, subtotal, shipping, total: subtotal + shipping, count, problems, hasCustom: lines.some(l => l.custom) };
+  // delivery depends on the customer's PIN code, so it is worked out at checkout (shipping = null until then)
+  const weightG = lines.reduce((w, l) => w + (l.p.weightG || 0) * l.qty, 0);
+  const freeDelivery = !!SETTINGS.freeShippingAbove && subtotal >= SETTINGS.freeShippingAbove;
+  return { lines, subtotal, shipping: freeDelivery ? 0 : null, total: subtotal, weightG, freeDelivery, count, problems,
+           hasCustom: lines.some(l => l.custom) };
 }
 function variantLabel(v) { return v && v !== NO_VARIANT ? v : ""; }
 
@@ -318,8 +323,9 @@ function renderCart() {
   const minProblem = s.problems.find(p => !p.id);
   const left = (SETTINGS.freeShippingAbove || 0) - s.subtotal;
   note.className = "note" + (minProblem ? " warn" : "");
-  note.textContent = !s.lines.length ? "" : minProblem ? minProblem.text :
-    s.shipping ? `Includes ${rupee(s.shipping)} delivery. Add ${rupee(left)} more for free delivery.` : "🎉 Free delivery!";
+  note.textContent = !s.lines.length ? "" : minProblem ? minProblem.text : s.freeDelivery ? "🎉 Free delivery!" :
+    `Delivery is added at checkout, from your PIN code and the weight (${kg(s.weightG)}).` +
+    (SETTINGS.freeShippingAbove ? ` Add ${rupee(left)} more for free delivery.` : "");
   document.getElementById("checkout").disabled = !s.lines.length || s.problems.length > 0;
 }
 function toggleCart(open) { document.getElementById("cartRoot").classList.toggle("open", open); }
@@ -335,7 +341,8 @@ function orderText(s) {
     msg += `• ${l.p.name}${variantLabel(l.variant) ? ` (${l.variant})` : ""}${l.custom ? ` – print: "${l.custom}"` : ""} × ${l.qty}` +
            (l.price ? ` @ ${rupee(l.price)} = ${rupee(l.price * l.qty)}` : "") + "\n";
   });
-  return msg + `\nTotal: ${rupee(s.total)}${s.shipping ? ` (incl. ${rupee(s.shipping)} delivery)` : ""}\n\nPlease confirm availability.`;
+  const delivery = s.shipping === null || s.shipping === undefined ? "to be confirmed" : s.shipping ? rupee(s.shipping) : "free";
+  return msg + `\nGifts: ${rupee(s.subtotal ?? s.total)}\nDelivery: ${delivery}\n\nPlease confirm availability and the delivery charge.`;
 }
 function checkout() {
   if (LIVE) location.href = "checkout.html";

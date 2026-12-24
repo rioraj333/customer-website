@@ -31,7 +31,11 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
 - **Home page slideshows** are set in the admin (Slides): seasonal slideshows (title, button, start / end dates, up to 10 pictures)
   play between their dates; a default slideshow, whose pictures the owner can change, plays when none is on.
 - **Function date and occasion** are asked at checkout. The admin dashboard lists functions in the next 14 days.
-- **Minimum order value** (default ₹1,000), delivery charge and free-delivery limit are set in the admin.
+- **Minimum order value** (default ₹1,000) is set in the admin (Settings).
+- **Delivery charge** depends on the customer's PIN code and the order weight (admin → Delivery): 4 zones from the shop's PIN code
+  (same city, same state, nearby states, rest of India), each with a price for the first weight step and each extra step,
+  plus a packing weight and a free-delivery limit. Each product has a weight per piece. The charge is worked out on the server
+  (`server/shipping.py`, `/api/delivery-quote`) and saved on the order.
 - **Checkout** saves the order (`/api/orders`). Prices, the printing minimum, the minimum order value and stock are always checked on the server.
   Order numbers look like `RG-1001`. The customer then sends the order on WhatsApp with one tap.
 - **Payment:** Cash on delivery or UPI. With a UPI ID set in the admin, the customer sees a UPI QR code (and an "open UPI app" button)

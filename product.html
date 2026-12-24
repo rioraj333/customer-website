@@ -86,6 +86,7 @@ loadShop().then(() => {
         <dl class="facts">
           ${p.material ? `<dt>Material</dt><dd>${esc(p.material)}</dd>` : ""}
           ${p.sizeInfo ? `<dt>Size</dt><dd>${esc(p.sizeInfo)}</dd>` : ""}
+          ${p.weightG ? `<dt>Weight</dt><dd>${kg(p.weightG)} per piece</dd>` : ""}
           ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
         </dl>
         <ul class="perks">
@@ -167,8 +168,8 @@ loadShop().then(() => {
       if (custom && p.customMoq && qty() < p.customMoq) { toast(`Printing needs at least ${p.customMoq} pieces`); return; }
       const price = base + printExtra(p, custom);
       const line = { p, variant, custom, qty: qty(), price };
-      const shipping = price * qty() >= (SETTINGS.freeShippingAbove || 0) ? 0 : (SETTINGS.shippingFee || 0);
-      window.open(waLink(orderText({ lines: [line], shipping, total: price * qty() + shipping })), "_blank");
+      const free = SETTINGS.freeShippingAbove && price * qty() >= SETTINGS.freeShippingAbove;
+      window.open(waLink(orderText({ lines: [line], subtotal: price * qty(), shipping: free ? 0 : null, total: price * qty() })), "_blank");
     };
     update();
   }

@@ -11,6 +11,7 @@ const ONE = "ONE";
 const STATUSES = ["New", "Confirmed", "Making", "Packed", "Shipped", "Delivered", "Cancelled"];
 const NEXT = { New: ["Confirmed", "Cancelled"], Confirmed: ["Making", "Packed", "New", "Cancelled"], Making: ["Packed", "Confirmed", "Cancelled"],
                Packed: ["Shipped", "Delivered", "Making", "Cancelled"], Shipped: ["Delivered", "Packed", "Cancelled"], Delivered: ["Shipped"], Cancelled: [] };
+const kgText = g => g < 1000 ? `${g} g` : `${(g / 1000).toFixed(1).replace(/\.0$/, "")} kg`;
 const PAY_METHODS = ["Cash", "UPI", "Bank", "Online"];
 const PAY_PREF_TEXT = { COD: "Cash on delivery", UPI: "UPI" };
 const VARIANT_PRESETS = { "Red / Green / Mixed": ["Red", "Green", "Mixed colours"], "Gold / Silver": ["Gold", "Silver"], "Pink / Blue": ["Pink", "Blue"] };
@@ -82,7 +83,7 @@ async function logout() {
 // ---------------------------------------------------------------- shell
 const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/products", "🎁", "Products", "products"],
              ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
-             ["#/settings", "⚙️", "Settings", "settings"]];
+             ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"]];
 
 function shell(active, html) {
   $("#app").innerHTML = `
@@ -129,6 +130,7 @@ async function route() {
     if (parts[0] === "occasions") return viewOccasions();
     if (parts[0] === "slides" && parts[1]) return viewSlide(parts[1] === "new" ? null : +parts[1]);
     if (parts[0] === "slides") return viewSlides();
+    if (parts[0] === "delivery") return viewDelivery();
     if (parts[0] === "settings") return viewSettings();
     location.hash = "#/";
   } catch (e) {
@@ -283,7 +285,7 @@ async function viewOrder(id) {
               <b>${rupee(it.price * it.qty)}</b></div>`).join("")}</div>
           <div class="totals">
             <div><span>Gifts</span><span>${rupee(o.subtotal)}</span></div>
-            <div><span>Delivery</span><span>${o.shipping ? rupee(o.shipping) : "Free"}</span></div>
+            <div><span>Delivery${o.ship_zone ? ` <span class="muted small">(${esc(o.ship_zone)}, ${kgText(o.weight_g)})</span>` : ""}</span><span>${o.shipping ? rupee(o.shipping) : "Free"}</span></div>
             <div class="grand"><span>Total</span><span>${rupee(o.total)}</span></div>
           </div>
         </div>
@@ -372,7 +374,7 @@ async function viewSlip(id) {
       </table>
       <div class="totals" style="max-width:300px;margin-left:auto">
         <div><span>Gifts</span><span>${rupee(o.subtotal)}</span></div>
-        <div><span>Delivery</span><span>${o.shipping ? rupee(o.shipping) : "Free"}</span></div>
+        <div><span>Delivery${o.ship_zone ? ` (${esc(o.ship_zone)}, ${kgText(o.weight_g)})` : ""}</span><span>${o.shipping ? rupee(o.shipping) : "Free"}</span></div>
         <div class="grand"><span>Total</span><span>${rupee(o.total)}</span></div>
         <div><span>Payment</span><span>${o.payment_status === "Paid" ? "Paid (" + esc(o.payment_method) + ")" : esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref) + " – not paid yet"}</span></div>
       </div>
@@ -457,7 +459,7 @@ async function viewProducts() {
 
 async function viewProduct(id) {
   const p = id ? await api("GET", `/products/${id}`) : {
-    name: "", cat: CATS[0] && CATS[0].slug, tiers: [{ min: 1, price: "" }, { min: 50, price: "" }], mrp: "", tag: "",
+    name: "", cat: CATS[0] && CATS[0].slug, tiers: [{ min: 1, price: "" }], mrp: "", weightG: "", tag: "",
     featured: false, active: true, material: "", sizeInfo: "", desc: "", details: [], variants: null, stock: { [ONE]: 100 }, images: [],
     custom: false, customLabel: "", customMax: 40, customExtra: 0, customMoq: 0, makeDays: 0, assorted: false, festival: false };
   document.title = (id ? p.name : "New product") + " | Shop admin";
@@ -484,6 +486,8 @@ async function viewProduct(id) {
             <label class="field"><span>Material</span><input id="f_material" value="${esc(p.material)}" maxlength="80" placeholder="e.g. Brass, Jute, German silver"></label>
             <label class="field"><span>Size</span><input id="f_sizeInfo" value="${esc(p.sizeInfo)}" maxlength="80" placeholder="e.g. 8 x 10 inches, 500 ml"></label>
           </div>
+          <label class="field"><span>Weight of one piece (grams) *</span><input id="f_weightG" type="number" min="1" value="${esc(p.weightG ?? "")}" placeholder="e.g. 150" style="max-width:200px">
+            <small>Weigh one gift as you pack it. Used to work out the <a href="#/delivery"><u>delivery charge</u></a>.</small></label>
           <label class="field"><span>Description</span><textarea id="f_desc" maxlength="2000" placeholder="A few lines about the gift and which functions it suits…">${esc(p.desc)}</textarea></label>
           <label class="field"><span>Details (one per line)</span><textarea id="f_details" placeholder="Packed in a pouch&#10;Gift box included">${esc((p.details || []).join("\n"))}</textarea></label>
         </div>
@@ -672,7 +676,7 @@ async function viewProduct(id) {
     const cleanTiers = [{ min: 1, price: onePrice },
       ...discounts.filter(([m, pr]) => String(m).trim() || String(pr).trim()).map(([m, pr]) => ({ min: m, price: pr }))];
     const v = k => { const el = $("#f_" + k); return el ? el.value : ""; };
-    const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"),
+    const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"), weightG: v("weightG"),
                    desc: v("desc"), details: v("details"), hasVariants, stock, active: $("#f_active").checked, featured: $("#f_featured").checked,
                    custom: $("#f_custom").checked, customLabel: v("customLabel"), customMax: v("customMax") || 40,
                    customExtra: v("customExtra") || 0, customMoq: v("customMoq") || 0, makeDays: v("makeDays") || 0,
@@ -1061,6 +1065,120 @@ async function viewSlide(id) {
   };
 }
 
+// ---------------------------------------------------------------- delivery charges
+// The charge depends on the distance (the customer's PIN code zone) and the order's weight.
+const ZONE_NOTE = {
+  city: pin => `PIN codes starting ${pin.slice(0, 3)}`,
+  state: (pin, st) => st ? `Rest of ${st}` : "The rest of your state",
+  region: pin => `Other states with PIN codes starting ${pin[0]}`,
+  india: () => "Everywhere else in India",
+};
+async function viewDelivery() {
+  document.title = "Delivery | Shop admin";
+  const d = await api("GET", "/delivery");
+  const cfg = d.shipping;
+  shell("delivery", `
+    <div class="top"><h1>Delivery charges</h1></div>
+    <p class="muted small" style="margin-bottom:16px">The delivery charge depends on <b>how far</b> the customer is (worked out from their PIN code)
+      and <b>how heavy</b> the order is (each gift's weight + packing). Customers see it at checkout as soon as they type their PIN code.</p>
+    <div class="grid2">
+      <form class="stack" id="delForm" novalidate>
+        <div class="card">
+          <h2>Your shop</h2>
+          <div class="row">
+            <label class="field"><span>Shop PIN code *</span><input id="d_pin" inputmode="numeric" maxlength="6" value="${esc(cfg.shopPincode)}"><small>Distances are measured from here.</small></label>
+            <label class="field"><span>Free delivery above (₹)</span><input id="d_free" type="number" min="0" value="${esc(d.freeShippingAbove)}"><small>0 = no free delivery</small></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>Prices are per</span><select id="d_slab">${[250, 500, 1000].map(g => `<option value="${g}" ${g === cfg.slabGrams ? "selected" : ""}>${kgText(g)}</option>`).join("")}</select><small>Like couriers: part of a step counts as a full step.</small></label>
+            <label class="field"><span>Packing weight per order (grams)</span><input id="d_pack" type="number" min="0" value="${esc(cfg.packingGrams)}"><small>The box and filling, added once.</small></label>
+          </div>
+        </div>
+        <div class="card table-wrap">
+          <h2>Prices by distance</h2>
+          <table class="zones"><thead><tr><th>Zone</th><th class="right">First <span class="slab">${kgText(cfg.slabGrams)}</span> (₹)</th><th class="right">Each extra <span class="slab">${kgText(cfg.slabGrams)}</span> (₹)</th><th>Delivery time</th><th>Deliver?</th></tr></thead>
+          <tbody>${cfg.zones.map(z => `
+            <tr data-zone="${z.key}"><td><b>${esc(z.name)}</b><div class="small muted zone-note"></div></td>
+              <td class="right"><input type="number" min="0" data-k="first" value="${esc(z.first)}"></td>
+              <td class="right"><input type="number" min="0" data-k="extra" value="${esc(z.extra)}"></td>
+              <td><input data-k="days" value="${esc(z.days)}" maxlength="30" placeholder="2–4 days"></td>
+              <td><label class="check" style="margin:0"><input type="checkbox" data-k="on" ${z.on ? "checked" : ""}> Yes</label></td></tr>`).join("")}</tbody></table>
+          <p class="err" id="derr"></p>
+          <button class="btn" id="dbtn">Save delivery charges</button>
+        </div>
+      </form>
+      <div class="stack">
+        <div class="card">
+          <h2>Try it: delivery charge calculator</h2>
+          <p class="small muted" style="margin-bottom:12px">Uses the prices on this page, even before you save.</p>
+          <div class="row3">
+            <label class="field"><span>Customer PIN code</span><input id="c_pin" inputmode="numeric" maxlength="6" placeholder="600017" value="600017"></label>
+            <label class="field"><span>Gifts weight (grams)</span><input id="c_w" type="number" min="0" value="1500"></label>
+            <label class="field"><span>Gifts value (₹)</span><input id="c_v" type="number" min="0" value="2000"></label>
+          </div>
+          <div class="quote" id="cOut"></div>
+        </div>
+        <div class="card table-wrap">
+          <h2>What customers pay</h2>
+          <p class="small muted" style="margin-bottom:8px">For an order of this weight (packing included), before any free delivery.</p>
+          <div id="grid"></div>
+        </div>
+      </div>
+    </div>`);
+
+  const read = () => ({
+    shopPincode: $("#d_pin").value.trim(), slabGrams: +$("#d_slab").value, packingGrams: $("#d_pack").value,
+    zones: [...document.querySelectorAll("tr[data-zone]")].map(tr => ({ key: tr.dataset.zone,
+      first: tr.querySelector("[data-k=first]").value, extra: tr.querySelector("[data-k=extra]").value,
+      days: tr.querySelector("[data-k=days]").value, on: tr.querySelector("[data-k=on]").checked })),
+  });
+  let shopState = "";
+  function notes() {
+    const pin = $("#d_pin").value.trim(), ok = /^[1-9]\d{5}$/.test(pin);
+    document.querySelectorAll("tr[data-zone]").forEach(tr => tr.querySelector(".zone-note").textContent = ok ? ZONE_NOTE[tr.dataset.zone](pin, shopState) : "");
+    document.querySelectorAll(".slab").forEach(e => e.textContent = kgText(+$("#d_slab").value));
+  }
+  function grid() {
+    const c = read(), slab = +c.slabGrams, pack = +c.packingGrams || 0, ws = [500, 1000, 2000, 5000, 10000];
+    $("#grid").innerHTML = `<table><thead><tr><th>Order weight</th>${c.zones.map(z => `<th class="right">${esc(cfg.zones.find(x => x.key === z.key).name)}</th>`).join("")}</tr></thead><tbody>
+      ${ws.map(w => { const steps = Math.max(1, Math.ceil((w + pack) / slab));
+        return `<tr><td>${kgText(w)} + packing</td>${c.zones.map(z => `<td class="right">${z.on ? rupee(+z.first + (steps - 1) * +z.extra) : '<span class="muted">No delivery</span>'}</td>`).join("")}</tr>`; }).join("")}
+      </tbody></table>`;
+  }
+  let t = null;
+  async function calc() {
+    const out = $("#cOut");
+    try {
+      const q = await api("POST", "/delivery/quote", { shipping: read(), pin: $("#c_pin").value.trim(), weightG: $("#c_w").value || 0,
+                                                      subtotal: $("#c_v").value || 0, freeShippingAbove: $("#d_free").value || 0 });
+      if (q.state && $("#c_pin").value.trim() === $("#d_pin").value.trim()) shopState = q.state;
+      out.innerHTML = q.ok ? `
+        <div><span>Zone</span><b>${esc(q.zone)}${q.state ? ` <span class="muted">(${esc(q.state)})</span>` : ""}</b></div>
+        <div><span>Weight</span><b>${kgText(+$("#c_w").value || 0)} + ${kgText(+$("#d_pack").value || 0)} packing = ${kgText(q.weightG)}</b></div>
+        <div><span>Steps</span><b>${q.slabs} × ${kgText(q.slabGrams)}</b></div>
+        <div><span>Charge</span><b>${rupee(q.first)}${q.slabs > 1 ? ` + ${q.slabs - 1} × ${rupee(q.extra)}` : ""} = ${rupee(q.fullCharge)}</b></div>
+        ${q.free ? `<div><span>Free delivery</span><b class="ok">Yes: the gifts cost ${rupee(+$("#c_v").value)}, above ${rupee(+$("#d_free").value)}</b></div>` : ""}
+        <div class="big"><span>Customer pays</span><b>${q.charge ? rupee(q.charge) : "Free"}</b></div>
+        ${q.days ? `<div><span>Delivery time</span><b>${esc(q.days)}</b></div>` : ""}` : `<p class="err">${esc(q.error)}</p>`;
+    } catch (x) { out.innerHTML = `<p class="err">${esc(x.message)}</p>`; }
+  }
+  const changed = () => { notes(); grid(); clearTimeout(t); t = setTimeout(calc, 250); };
+  document.querySelectorAll("#delForm input, #delForm select, .quote ~ *, #c_pin, #c_w, #c_v").forEach(el => el.addEventListener("input", changed));
+  // the shop's own state name, for the zone notes
+  api("POST", "/delivery/quote", { shipping: cfg, pin: cfg.shopPincode, weightG: 0 }).then(q => { shopState = q.state || ""; notes(); }).catch(() => {});
+  notes(); grid(); calc();
+  $("#delForm").onsubmit = async e => {
+    e.preventDefault(); $("#derr").textContent = "";
+    try {
+      $("#dbtn").disabled = true;
+      await api("PUT", "/delivery", { shipping: read(), freeShippingAbove: $("#d_free").value || 0 });
+      SETTINGS = await api("GET", "/settings");
+      toast("Delivery charges saved ✓");
+    } catch (x) { $("#derr").textContent = x.message; }
+    finally { $("#dbtn").disabled = false; }
+  };
+}
+
 // ---------------------------------------------------------------- settings
 async function viewSettings() {
   document.title = "Settings | Shop admin";
@@ -1080,7 +1198,7 @@ async function viewSettings() {
         <h2 style="margin-top:10px">Orders and payment</h2>
         ${f("upiId", "UPI ID", 'placeholder="shopname@okaxis"', "Customers who choose UPI see a QR code for this ID with the amount filled in. Leave empty to send it on WhatsApp instead.")}
         <div class="row">${f("minOrderValue", "Minimum order value (₹)", 'type="number" min="0"', "0 = no minimum")}${f("customDays", "Extra days for printed gifts", 'type="number" min="0"')}</div>
-        <div class="row3">${f("freeShippingAbove", "Free delivery above (₹)", 'type="number" min="0"')}${f("shippingFee", "Delivery charge (₹)", 'type="number" min="0"', "Below the free limit")}${f("lowStockAt", "Low stock warning at", 'type="number" min="0"')}</div>
+        <div class="row">${f("lowStockAt", "Low stock warning at", 'type="number" min="0"')}<p class="small muted" style="align-self:center">Delivery charges and free delivery are on the <a href="#/delivery"><u>Delivery</u></a> page.</p></div>
         <h2 style="margin-top:10px">Festival section 🪔</h2>
         <div class="row">${f("festivalTitle", "Title on the home page", 'placeholder="e.g. Diwali Special"', "Leave empty to hide the section.")}${f("festivalNote", "Short line under the title", 'placeholder="e.g. Gifts for Diwali and office gifting"')}</div>
         <p class="small muted" style="margin:-6px 0 14px">Pick the gifts for it on each product: "Show in the festival section".</p>
@@ -1100,7 +1218,7 @@ async function viewSettings() {
   $("#sf").onsubmit = async e => {
     e.preventDefault(); $("#serr").textContent = "";
     const data = {};
-    ["shopName", "tagline", "whatsapp", "phone", "email", "mapQuery", "upiId", "minOrderValue", "customDays", "freeShippingAbove", "shippingFee",
+    ["shopName", "tagline", "whatsapp", "phone", "email", "mapQuery", "upiId", "minOrderValue", "customDays",
      "lowStockAt", "festivalTitle", "festivalNote", "instagram", "facebook", "address", "hours"].forEach(k => data[k] = $("#s_" + k).value);
     try { $("#sbtn").disabled = true; SETTINGS = await api("PUT", "/settings", data); toast("Settings saved ✓"); viewSettings(); }
     catch (x) { $("#serr").textContent = x.message; }

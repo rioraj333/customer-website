@@ -22,7 +22,45 @@ const SETTINGS = {
  "upiId": "",
  "minOrderValue": 1000,
  "freeShippingAbove": 5000,
- "shippingFee": 150,
+ "shipping": {
+  "shopPincode": "627001",
+  "slabGrams": 500,
+  "packingGrams": 200,
+  "zones": [
+   {
+    "key": "city",
+    "name": "Same city / district",
+    "first": 40,
+    "extra": 20,
+    "days": "1–2 days",
+    "on": true
+   },
+   {
+    "key": "state",
+    "name": "Same state",
+    "first": 60,
+    "extra": 30,
+    "days": "2–4 days",
+    "on": true
+   },
+   {
+    "key": "region",
+    "name": "Nearby states",
+    "first": 80,
+    "extra": 40,
+    "days": "3–5 days",
+    "on": true
+   },
+   {
+    "key": "india",
+    "name": "Rest of India",
+    "first": 100,
+    "extra": 50,
+    "days": "4–7 days",
+    "on": true
+   }
+  ]
+ },
  "customDays": 3,
  "festivalTitle": "Pongal & Sankranti Special",
  "festivalNote": "Brass, pooja and festive gifts for the harvest festival",
@@ -155,6 +193,7 @@ const PRODUCTS = [
   "makeDays": 2,
   "assorted": false,
   "festival": false,
+  "weightG": 40,
   "img": "images/products/jute-potli-thank-you.jpg",
   "images": [
    "images/products/jute-potli-thank-you.jpg"
@@ -216,6 +255,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": true,
   "festival": false,
+  "weightG": 30,
   "img": "images/products/velvet-potli.jpg",
   "images": [
    "images/products/velvet-potli.jpg"
@@ -268,6 +308,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": true,
+  "weightG": 150,
   "img": "images/products/brass-tealight-holder.jpg",
   "images": [
    "images/products/brass-tealight-holder.jpg"
@@ -320,6 +361,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": true,
+  "weightG": 250,
   "img": "images/products/scented-candle-jar.jpg",
   "images": [
    "images/products/scented-candle-jar.jpg"
@@ -372,6 +414,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": true,
   "festival": true,
+  "weightG": 120,
   "img": "images/products/incense-sticks.jpg",
   "images": [
    "images/products/incense-sticks.jpg"
@@ -424,6 +467,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 200,
   "img": "images/products/floral-sweet-box.jpg",
   "images": [
    "images/products/floral-sweet-box.jpg"
@@ -476,6 +520,7 @@ const PRODUCTS = [
   "makeDays": 5,
   "assorted": false,
   "festival": false,
+  "weightG": 25,
   "img": "images/products/wooden-keychain.jpg",
   "images": [
    "images/products/wooden-keychain.jpg"
@@ -528,6 +573,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 180,
   "img": "images/products/kraft-notebook-pen.jpg",
   "images": [
    "images/products/kraft-notebook-pen.jpg"
@@ -584,6 +630,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 400,
   "img": "images/products/copper-bottle.jpg",
   "images": [
    "images/products/copper-bottle.jpg"
@@ -636,6 +683,7 @@ const PRODUCTS = [
   "makeDays": 4,
   "assorted": false,
   "festival": false,
+  "weightG": 150,
   "img": "images/products/chocolate-gift-box.jpg",
   "images": [
    "images/products/chocolate-gift-box.jpg"
@@ -689,6 +737,7 @@ const PRODUCTS = [
   "makeDays": 2,
   "assorted": true,
   "festival": true,
+  "weightG": 120,
   "img": "images/products/flower-seed-gift-box.jpg",
   "images": [
    "images/products/flower-seed-gift-box.jpg"
@@ -741,6 +790,7 @@ const PRODUCTS = [
   "makeDays": 3,
   "assorted": false,
   "festival": false,
+  "weightG": 30,
   "img": "images/products/flower-seed-packets.jpg",
   "images": [
    "images/products/flower-seed-packets.jpg"
@@ -793,6 +843,7 @@ const PRODUCTS = [
   "makeDays": 3,
   "assorted": false,
   "festival": false,
+  "weightG": 350,
   "img": "images/products/thank-you-mug.jpg",
   "images": [
    "images/products/thank-you-mug.jpg"
@@ -845,6 +896,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 300,
   "img": "images/products/succulent-pot.jpg",
   "images": [
    "images/products/succulent-pot.jpg"
@@ -897,6 +949,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 80,
   "img": "images/products/cotton-tote-bag.jpg",
   "images": [
    "images/products/cotton-tote-bag.jpg"
@@ -949,6 +1002,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 100,
   "img": "images/products/handmade-soap.jpg",
   "images": [
    "images/products/handmade-soap.jpg"
@@ -1001,6 +1055,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 300,
   "img": "images/products/smiley-plant-pot.jpg",
   "images": [
    "images/products/smiley-plant-pot.jpg"
@@ -1059,6 +1114,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": true,
   "festival": false,
+  "weightG": 120,
   "img": "images/products/hand-towel.jpg",
   "images": [
    "images/products/hand-towel.jpg"
@@ -1110,6 +1166,7 @@ const PRODUCTS = [
   "makeDays": 0,
   "assorted": false,
   "festival": false,
+  "weightG": 20,
   "img": "images/products/brass-bookmark.jpg",
   "images": [
    "images/products/brass-bookmark.jpg"
@@ -1162,6 +1219,7 @@ const PRODUCTS = [
   "makeDays": 2,
   "assorted": false,
   "festival": true,
+  "weightG": 250,
   "img": "images/products/cashew-jar.jpg",
   "images": [
    "images/products/cashew-jar.jpg"

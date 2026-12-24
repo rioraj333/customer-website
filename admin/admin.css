@@ -266,3 +266,13 @@ dialog.confirm p{margin-bottom:8px}
 .pages .gap{padding:0 4px;color:var(--muted)}
 .pages [aria-disabled]{opacity:.45;pointer-events:none}
 .pager .per select{width:auto;padding:4px 8px;margin:0 4px}
+
+/* delivery */
+.zones input{width:96px;padding:8px 10px}
+.zones td:nth-child(4) input{width:110px}
+.quote{display:grid;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:14px}
+.quote div{display:flex;justify-content:space-between;gap:12px}
+.quote div span{color:var(--muted)}
+.quote .big{border-top:1px solid var(--line);padding-top:8px;font-size:17px}
+.quote .big b{color:var(--rose-dark)}
+.quote .ok{color:var(--ok)}

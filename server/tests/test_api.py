@@ -99,8 +99,12 @@ def test_order_uses_server_bulk_price_not_browser_price(client):
     d = r.get_json()
     assert d["number"] == "RG-1001"
     assert d["subtotal"] == 30 * 85
-    assert d["shipping"] == 150 and d["total"] == 30 * 85 + 150
+    # delivery: 30 × 150 g + 200 g packing = 4.7 kg = 10 steps of 500 g; Chennai (600017) is in the
+    # shop's state (shop 627001, Tirunelveli): ₹60 for the first 500 g + 9 × ₹30 = ₹330
+    assert d["shipping"] == 330 and d["total"] == 30 * 85 + 330
+    assert d["delivery"]["zone"] == "Same state" and d["delivery"]["weightG"] == 4700
     assert "RG-1001" in d["whatsappText"] and "@ ₹85" in d["whatsappText"]
+    assert "Delivery (Same state, 4.7 kg): ₹330" in d["whatsappText"]
 
 
 def test_bigger_quantity_gets_lower_price(client):
@@ -212,7 +216,7 @@ def test_upi_payment_details(client):
     d = order(client, [{"id": KUMKUM, "qty": 30}], payPref="UPI").get_json()
     p = d["payment"]
     assert p["upiId"] == "giftshop@okaxis"
-    assert p["upiLink"].startswith("upi://pay?pa=giftshop@okaxis&") and "am=2700.00" in p["upiLink"]
+    assert p["upiLink"].startswith("upi://pay?pa=giftshop@okaxis&") and "am=2880.00" in p["upiLink"]
     r = client.get(p["qr"])
     assert r.status_code == 200 and r.mimetype == "image/png"
     assert client.get("/api/upi-qr?amount=100&note=<script>").status_code == 400
@@ -256,7 +260,7 @@ def test_status_flow_and_cancel_restores_stock(client):
 
 def product_body(**kw):
     p = {"name": "Brass Lotus Diya", "cat": "pooja", "tiers": [{"min": 1, "price": 120}, {"min": 24, "price": 99}, {"min": 48, "price": 89}],
-         "hasVariants": False, "stock": {"ONE": 200}, "custom": False}
+         "hasVariants": False, "stock": {"ONE": 200}, "custom": False, "weightG": 120}
     p.update(kw)
     return p
 
@@ -617,3 +621,77 @@ def test_admin_can_add_many_slideshows(client):
         new_show(client, h, title=f"Festival slide {i}")
     titles = [s["title"] for s in client.get("/api/shop").get_json()["slides"]]
     assert [t for t in titles if t.startswith("Festival slide")] == [f"Festival slide {i}" for i in range(1, 6)]
+
+
+
+# ---------------------------------------------------------------- delivery charge by PIN code zone and weight
+
+def test_zones_from_pin_codes():
+    import shipping
+    shop = "627001"  # Tirunelveli, Tamil Nadu
+    assert shipping.zone_key(shop, "627011") == "city"      # same district
+    assert shipping.zone_key(shop, "600017") == "state"     # Chennai
+    assert shipping.zone_key(shop, "682001") == "region"    # Kochi, Kerala (same postal region 6)
+    assert shipping.zone_key(shop, "560001") == "india"     # Bengaluru
+    assert shipping.zone_key(shop, "110001") == "india"     # Delhi
+    assert shipping.state_of("605001") == "Puducherry" and shipping.state_of("403001") == "Goa"
+
+
+def test_quote_by_weight_steps_and_free_delivery():
+    import shipping
+    cfg = shipping.DEFAULT_SHIPPING
+    q = shipping.quote(cfg, "627011", 250, 500)             # 250 g + 200 g packing = 1 step
+    assert (q["zone"], q["weightG"], q["slabs"], q["charge"]) == ("Same city / district", 450, 1, 40)
+    q = shipping.quote(cfg, "560001", 1900, 500)            # 2.1 kg = 5 steps: 100 + 4 × 50
+    assert (q["slabs"], q["charge"], q["days"]) == (5, 300, "4–7 days")
+    q = shipping.quote(cfg, "560001", 1900, 6000, free_above=5000)
+    assert q["free"] and q["charge"] == 0 and q["fullCharge"] == 300
+    assert not shipping.quote(cfg, "012345", 100, 0)["ok"]   # not a PIN code
+
+
+def test_checkout_quote_matches_the_order(client):
+    items = [{"id": KUMKUM, "qty": 30}]
+    q = client.post("/api/delivery-quote", json={"pin": "600017", "items": items}).get_json()
+    assert q["ok"] and q["charge"] == 330 and q["weightG"] == 4700
+    d = order(client, items).get_json()
+    assert d["shipping"] == q["charge"]
+    assert client.post("/api/delivery-quote", json={"pin": "12", "items": items}).get_json()["ok"] is False
+
+
+def test_owner_sets_delivery_prices_and_zones(client):
+    h = login(client)
+    d = client.get("/api/admin/delivery", headers=h).get_json()
+    cfg = d["shipping"]
+    assert cfg["shopPincode"] == "627001" and [z["key"] for z in cfg["zones"]] == ["city", "state", "region", "india"]
+    # try prices before saving: the calculator uses what is sent, not what is saved
+    trial = dict(cfg, zones=[dict(z, first=50, extra=25) if z["key"] == "state" else z for z in cfg["zones"]])
+    q = client.post("/api/admin/delivery/quote", json={"shipping": trial, "pin": "600017", "weightG": 800}, headers=h).get_json()
+    assert q["charge"] == 50 + 1 * 25                       # 800 + 200 g = 2 steps
+    # save: stop delivering outside the region, raise the free delivery limit
+    new = dict(trial, zones=[dict(z, on=False) if z["key"] == "india" else z for z in trial["zones"]])
+    r = client.put("/api/admin/delivery", json={"shipping": new, "freeShippingAbove": 8000}, headers=h)
+    assert r.status_code == 200 and r.get_json()["freeShippingAbove"] == 8000
+    assert client.get("/api/shop").get_json()["settings"]["freeShippingAbove"] == 8000
+    r = order(client, [{"id": KUMKUM, "qty": 30}], pincode="560001")  # Bengaluru: rest of India, now off
+    assert r.status_code == 400 and "don't deliver" in r.get_json()["error"]
+    assert order(client, [{"id": KUMKUM, "qty": 30}]).get_json()["shipping"] == 50 + 9 * 25
+    # bad settings
+    bad = [dict(new, shopPincode="12345"), dict(new, zones=new["zones"][:3]),
+           dict(new, zones=[dict(z, on=False) for z in new["zones"]]), dict(new, slabGrams=10)]
+    for b in bad:
+        assert client.put("/api/admin/delivery", json={"shipping": b, "freeShippingAbove": 0}, headers=h).status_code == 400
+
+
+def test_product_weight(client):
+    h = login(client)
+    p = client.post("/api/admin/products", json=product_body(weightG=275), headers=h).get_json()
+    assert p["weightG"] == 275
+    assert client.post("/api/admin/products", json=product_body(weightG=0), headers=h).status_code == 400
+    assert client.get("/api/shop").get_json()["products"][0]["weightG"] == 40  # sample jute potli
+
+
+def test_order_keeps_its_weight_and_zone(client):
+    order(client, [{"id": KUMKUM, "qty": 30}], pincode="682001")
+    h = login(client)
+    o = client.get("/api/admin/orders/1", headers=h).get_json()
+    assert o["ship_zone"] == "Nearby states" and o["weight_g"] == 4700 and o["shipping"] == 80 + 9 * 40

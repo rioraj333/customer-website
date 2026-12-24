@@ -19,6 +19,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 import payments
+import shipping as delivery
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE_DIR = os.path.dirname(HERE)
@@ -172,6 +173,16 @@ def rupee(n):
     return "₹" + s
 
 
+def kg(grams):
+    return f"{grams} g" if grams < 1000 else f"{grams / 1000:.1f} kg".replace(".0 kg", " kg")
+
+
+def shipping_config(s):
+    """The saved delivery settings, with the defaults for anything missing."""
+    cfg = s.get("shipping") or {}
+    return delivery.DEFAULT_SHIPPING | {k: v for k, v in cfg.items() if k in delivery.DEFAULT_SHIPPING}
+
+
 def today():
     return datetime.date.today()
 
@@ -253,6 +264,7 @@ def product_rows(where="1=1", args=()):
             "custom": bool(r["custom"]), "customLabel": r["custom_label"], "customMax": r["custom_max"],
             "customMoq": r["custom_moq"], "customExtra": r["custom_extra"],
             "makeDays": r["make_days"], "assorted": bool(r["assorted"]), "festival": bool(r["festival"]),
+            "weightG": r["weight_g"],
             "img": imgs[0]["path"] if imgs else "/images/brand/icon.svg",
             "images": imgs,
             "createdAt": r["created_at"], "updatedAt": r["updated_at"],
@@ -543,15 +555,20 @@ def register_routes(app):
             min_value = int(s.get("minOrderValue", 0) or 0)
             if subtotal < min_value:
                 raise ApiError(f"The minimum order value is {rupee(min_value)}. Your gifts come to {rupee(subtotal)}.")
-            shipping = 0 if subtotal >= int(s.get("freeShippingAbove", 0)) else int(s.get("shippingFee", 0))
+            # delivery charge from the customer's PIN code zone and the order's weight
+            weight = sum(p["weight_g"] * qty for p, _v, _c, qty, _pr, _i in lines)
+            dq = delivery.quote(shipping_config(s), pincode, weight, subtotal, int(s.get("freeShippingAbove", 0) or 0))
+            if not dq["ok"]:
+                raise ApiError(dq["error"])
+            shipping = dq["charge"]
             total = subtotal + shipping
             has_custom = 1 if any(l[2] for l in lines) else 0
             cur = c.execute(
                 """INSERT INTO orders (status, customer_name, phone, address, city, pincode, occasion, event_date, notes,
-                   has_custom, pay_pref, subtotal, shipping, total, created_at, updated_at)
-                   VALUES ('New',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   has_custom, pay_pref, subtotal, shipping, total, weight_g, ship_zone, created_at, updated_at)
+                   VALUES ('New',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (name, phone, address, city, pincode, occasion, event_date, notes, has_custom, pay_pref,
-                 subtotal, shipping, total, t, t))
+                 subtotal, shipping, total, dq["weightG"], dq["zone"], t, t))
             oid = cur.lastrowid
             number = f"{ORDER_PREFIX}{1000 + oid}"
             c.execute("UPDATE orders SET number=? WHERE id=?", (number, oid))
@@ -571,12 +588,44 @@ def register_routes(app):
         msg = [f"Hello {s.get('shopName', 'there')}! I placed order {number} on the website:", ""]
         for p, variant, custom_text, qty, price, _ in lines:
             msg.append(f"• {line_label(p['name'], variant, custom_text)} × {qty} @ {rupee(price)} = {rupee(price * qty)}")
-        msg += ["", f"Total: {rupee(total)}" + (f" (incl. {rupee(shipping)} delivery)" if shipping else "")]
+        msg += ["", f"Gifts: {rupee(subtotal)}",
+                f"Delivery ({dq['zone']}, {kg(dq['weightG'])}): " + (rupee(shipping) if shipping else "free"),
+                f"Total: {rupee(total)}"]
         if occasion or event_date:
             msg.append("Function: " + " on ".join(x for x in (occasion, event_date) if x))
         msg += [f"Payment: {payments.PAY_PREFS[pay_pref]}", f"Name: {name}", "Please confirm my order."]
         return {"number": number, "subtotal": subtotal, "shipping": shipping, "total": total, "hasCustom": bool(has_custom),
+                "delivery": dq,
                 "payment": payments.instructions(pay_pref, s, number, total), "whatsappText": "\n".join(msg)}, 201
+
+    @app.post("/api/delivery-quote")
+    def delivery_quote():
+        """The delivery charge for the customer's cart and PIN code, shown at checkout before the order is placed.
+        The order itself is priced again on the server when it is placed."""
+        data = body()
+        raw = data.get("items")
+        if not isinstance(raw, list) or not raw or len(raw) > 30:
+            raise ApiError("Your gift list is empty.")
+        c = conn()
+        per_product, printed, weight = {}, {}, 0
+        rows = {}
+        for it in raw:
+            if not isinstance(it, dict):
+                raise ApiError("Gift list item is not valid.")
+            pid, qty = integer(it, "id", "Product", 1), integer(it, "qty", "Quantity", 1, MAX_QTY)
+            p = rows.get(pid) or c.execute("SELECT * FROM products WHERE id=? AND active=1", (pid,)).fetchone()
+            if not p:
+                continue
+            rows[pid] = p
+            per_product[pid] = per_product.get(pid, 0) + qty
+            if it.get("custom") and p["custom"]:
+                printed[pid] = printed.get(pid, 0) + qty
+            weight += p["weight_g"] * qty
+        subtotal = sum(unit_price(json.loads(rows[pid]["tiers"]), n) * n + rows[pid]["custom_extra"] * printed.get(pid, 0)
+                       for pid, n in per_product.items())
+        s = db.get_settings(c)
+        return delivery.quote(shipping_config(s), str(data.get("pin") or "").strip(), weight, subtotal,
+                              int(s.get("freeShippingAbove", 0) or 0))
 
     # ---------- admin: login ----------
 
@@ -1031,6 +1080,7 @@ def register_routes(app):
             "make_days": integer(data, "makeDays", "Days to make", 0, 90, required=False) or 0,
             "assorted": 1 if data.get("assorted") else 0,
             "festival": 1 if data.get("festival") else 0,
+            "weight_g": integer(data, "weightG", "Weight of one piece (grams)", 1, 100_000),
         }
         if not c.execute("SELECT 1 FROM categories WHERE slug=?", (f["cat"],)).fetchone():
             raise ApiError("Please choose a category.")
@@ -1209,6 +1259,35 @@ def register_routes(app):
                 WHERE {where} ORDER BY m.id DESC LIMIT 200""", args)
         return {"moves": [dict(r) for r in rows]}
 
+    # ---------- admin: delivery charges ----------
+
+    @app.get("/api/admin/delivery")
+    @admin_required
+    def get_delivery():
+        s = db.get_settings(conn())
+        return {"shipping": shipping_config(s), "freeShippingAbove": int(s.get("freeShippingAbove", 0) or 0)}
+
+    @app.put("/api/admin/delivery")
+    @admin_required
+    def put_delivery():
+        data = body()
+        cfg = delivery.clean_config(data.get("shipping"), integer, text, ApiError)
+        free = integer(data, "freeShippingAbove", "Free delivery above", 0, 10_000_000)
+        c = conn()
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('shipping', ?)", (json.dumps(cfg, ensure_ascii=False),))
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('freeShippingAbove', ?)", (json.dumps(free),))
+        return get_delivery()
+
+    @app.post("/api/admin/delivery/quote")
+    @admin_required
+    def admin_delivery_quote():
+        """The calculator on the Delivery page: tries the prices on screen, saved or not."""
+        data = body()
+        cfg = delivery.clean_config(data.get("shipping"), integer, text, ApiError)
+        return delivery.quote(cfg, str(data.get("pin") or "").strip(), integer(data, "weightG", "Weight", 0, 10_000_000),
+                              integer(data, "subtotal", "Order value", 0, 100_000_000, required=False) or 0,
+                              integer(data, "freeShippingAbove", "Free delivery above", 0, 10_000_000, required=False) or 0)
+
     # ---------- admin: settings ----------
 
     @app.get("/api/admin/settings")
@@ -1229,8 +1308,6 @@ def register_routes(app):
             "mapQuery": text(data, "mapQuery", "Map location", 0, 150, required=False),
             "upiId": text(data, "upiId", "UPI ID", 0, 100, required=False).replace(" ", ""),
             "minOrderValue": integer(data, "minOrderValue", "Minimum order value", 0, 1_000_000),
-            "freeShippingAbove": integer(data, "freeShippingAbove", "Free delivery above", 0, 10_000_000),
-            "shippingFee": integer(data, "shippingFee", "Delivery charge", 0, 100_000),
             "customDays": integer(data, "customDays", "Extra days for printed gifts", 0, 60),
             "lowStockAt": integer(data, "lowStockAt", "Low stock warning", 0, 100_000),
             "festivalTitle": text(data, "festivalTitle", "Festival section title", 0, 60, required=False),

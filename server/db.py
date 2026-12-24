@@ -4,6 +4,8 @@ import os
 import sqlite3
 import time
 
+import shipping
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 NO_VARIANT = "ONE"  # stock key for products without options (colours / designs)
 
@@ -161,7 +163,14 @@ INSERT INTO slides (title, kind, active, sort, created_at, updated_at)
 # V4: a slide is now a slideshow with many pictures. kind 'season' = shown between its dates,
 # kind 'default' = the one slideshow shown when no seasonal one is on (the old single picture moves to slide_images)
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]  # add new SQL strings here for future changes; never edit old ones
+SCHEMA_V5 = """
+ALTER TABLE products ADD COLUMN weight_g INTEGER NOT NULL DEFAULT 100;
+ALTER TABLE orders ADD COLUMN weight_g INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN ship_zone TEXT NOT NULL DEFAULT ''
+"""
+# V5: weight of one piece (grams) for the delivery charge; each order keeps its weight and delivery zone
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
@@ -175,8 +184,8 @@ DEFAULT_SETTINGS = {
     "mapQuery": "",
     "upiId": "",                 # e.g. shopname@okaxis. Empty = "we'll send our UPI ID on WhatsApp"
     "minOrderValue": 1000,       # smallest order total accepted (0 = no limit)
-    "freeShippingAbove": 5000,
-    "shippingFee": 150,
+    "freeShippingAbove": 5000,   # 0 = no free delivery
+    "shipping": shipping.DEFAULT_SHIPPING,  # delivery charge by PIN code zone and weight (admin: Delivery)
     "customDays": 3,             # extra working days for gifts with a printed name / message
     "lowStockAt": 50,
     "festivalTitle": "Pongal & Sankranti Special",  # home page festival section; empty = hidden
@@ -254,6 +263,7 @@ def load_seed(conn):
              1 if variants else 0, int(p.get("custom", False)), p.get("customLabel", ""), p.get("customMax", 40),
              p.get("customMoq", 0), p.get("customExtra", 0), p.get("makeDays", 0), int(p.get("assorted", False)),
              int(p.get("festival", False)), t, t))
+        conn.execute("UPDATE products SET weight_g=? WHERE id=?", (p.get("weightG", 100), cur.lastrowid))
         pid = cur.lastrowid
         for j, img in enumerate(p.get("images") or [p["img"]]):
             conn.execute("INSERT INTO product_images (product_id, path, sort) VALUES (?,?,?)", (pid, img, j))
