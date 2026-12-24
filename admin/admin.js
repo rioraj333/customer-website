@@ -942,8 +942,27 @@ const picCount = n => `${n} picture${n === 1 ? "" : "s"}`;
 
 async function slideLinks() {
   if (!CATS.length || CATS[0].products === undefined) CATS = (await api("GET", "/categories")).categories;
-  return [["", "No button"], ["shop.html", "All gifts"], ["shop.html?budget=festival", "Festival gifts"],
-          ...CATS.map(c => [`shop.html?cat=${c.slug}`, `Occasion: ${c.name}`]), ["contact.html", "Contact page"]];
+  return [["", "No button"], ["shop.html", "All gifts"],
+          ["shop.html?budget=festival", SETTINGS.festivalTitle ? `Festival gifts (${SETTINGS.festivalTitle})` : "Festival gifts"],
+          ["shop.html?budget=custom", "Gifts that can have a name printed"],
+          ...CATS.map(c => [`shop.html?cat=${c.slug}`, `Occasion: ${c.name}`]),
+          ["index.html", "Home page"], ["about.html", "About us page"], ["contact.html", "Contact page"], ["wishlist.html", "Wishlist page"]];
+}
+// where a slide's button goes, in words: "Occasion: Wedding" instead of "shop.html?cat=wedding"
+const PAGE_NAMES = { "index.html": "Home page", "shop.html": "All gifts", "about.html": "About us page", "contact.html": "Contact page",
+                     "wishlist.html": "Wishlist page", "checkout.html": "Checkout page", "product.html": "A product page" };
+function linkName(link, links) {
+  const known = links.find(([v]) => v && v === link);
+  if (known) return known[1];
+  if (/^https?:\/\//i.test(link)) { try { return "Another website: " + new URL(link).hostname.replace(/^www\./, ""); } catch (e) { return link; } }
+  const [page, query = ""] = link.split("?"), qs = new URLSearchParams(query);
+  if (page === "shop.html") {
+    const cat = CATS.find(c => c.slug === qs.get("cat"));
+    if (cat) return `Occasion: ${cat.name}`;
+    if (qs.get("q")) return `Gifts matching "${qs.get("q")}"`;
+    if (qs.get("budget")) return "All gifts, filtered by price";
+  }
+  return PAGE_NAMES[page] || link;
 }
 // title, second line, button words and where the button goes
 function wordsFields(s, links, titleNote) {
@@ -1020,7 +1039,7 @@ async function viewSlides() {
           <a href="#/slides/${s.id}">${thumbStrip(s)}</a>
           <div><a href="#/slides/${s.id}"><b>${esc(s.title)}</b></a> ${slidePill(s)}
             <div class="small muted">${esc(dateRange(s))} · ${picCount(s.images.length)}</div>
-            ${s.buttonText ? `<div class="small muted">Button: ${esc(s.buttonText)} → ${esc(s.link)}</div>` : ""}</div>
+            ${s.buttonText ? `<div class="small muted">Button: ${esc(s.buttonText)} → <span title="${esc(s.link)}">${esc(linkName(s.link, links))}</span></div>` : ""}</div>
           <div class="btns" style="flex-wrap:nowrap"><button class="btn ghost sm" data-smv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Move up">▲</button>
             <button class="btn ghost sm" data-smv="${i}" data-d="1" ${i < d.slides.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button>
             <a class="btn ghost sm" href="#/slides/${s.id}">Edit</a></div>
