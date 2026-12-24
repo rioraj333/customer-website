@@ -514,3 +514,13 @@ def test_v2_database_upgrades_to_slides(tmp_path):
     assert c.execute("SELECT active FROM categories").fetchone()[0] == 1
     assert c.execute("SELECT COUNT(*) FROM slides").fetchone()[0] == 0  # no sample slides added to a live shop
     c.close()
+
+
+def test_admin_can_add_many_slides(client):
+    """No limit on slides: the owner can add 4, 5 or more, and all live ones show on the website."""
+    h = login(client)
+    for i in range(1, 6):
+        r = client.post("/api/admin/slides", json=slide_body(title=f"Festival slide {i}"), headers=h)
+        assert r.status_code == 201, r.get_json()
+    titles = [s["title"] for s in client.get("/api/shop").get_json()["slides"]]
+    assert [t for t in titles if t.startswith("Festival slide")] == [f"Festival slide {i}" for i in range(1, 6)]
