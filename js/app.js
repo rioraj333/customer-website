@@ -25,7 +25,6 @@ function loadShop() {
         if (r.ok) {
           const d = await r.json();
           Object.assign(SETTINGS, d.settings);
-          Object.assign(PAY_OPTIONS, d.payOptions);
           CATEGORIES.splice(0, CATEGORIES.length, ...d.categories);
           PRODUCTS.splice(0, PRODUCTS.length, ...d.products);
           SLIDES.splice(0, SLIDES.length, ...(d.slides || []));

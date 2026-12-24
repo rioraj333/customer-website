@@ -25,7 +25,7 @@ Everything below is sample data right now. Tick each one when the real details a
 - [ ] Advance payment for big orders? (now only mentioned in the About questions)
 
 ## Payment
-- [ ] UPI ID: admin **Settings** (then customers get a QR code)
+- [ ] UPI ID: admin **Settings** (put in the confirmation message to customers; there is no payment on the website)
 - [ ] Later: Razorpay or PhonePe PG account (KYC done), then add the gateway (see `server/payments.py`)
 
 ## Hosting

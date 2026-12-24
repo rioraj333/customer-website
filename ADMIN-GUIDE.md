@@ -3,6 +3,8 @@
 Open **your-website/admin/** and log in.
 
 ## Daily work: orders
+Customers don't pay on the website. When they place an order, WhatsApp opens on their phone with the order for the shop's WhatsApp number, so you get it as a message. Every order is also in the admin, even if they don't send the message.
+
 1. **Dashboard** shows new orders, today's sales, unpaid orders, low stock and **functions coming up** (next 14 days).
 2. Open an order. Check the gifts, the **function date** and any **✎ Print** text (names or messages to print).
 3. Click **→ Confirmed**. The admin offers a ready WhatsApp message for the customer, with the total and how to pay.
@@ -75,7 +77,7 @@ Orders take pieces out of stock automatically. Use **Add / remove…** when new 
 **History** shows every change.
 
 ## Settings
-Shop name, WhatsApp number, address, hours, map, **UPI ID** (customers then get a QR code to pay),
+Shop name, WhatsApp number, address, hours, map, **UPI ID** (added to the confirmation message you send customers),
 **minimum order value**, **extra days for printed gifts** and low-stock warning.
 
 ## Delivery (🚚)

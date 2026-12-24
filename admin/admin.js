@@ -140,7 +140,7 @@ async function route() {
 
 const catName = slug => (CATS.find(c => c.slug === slug) || {}).name || slug;
 const statusPill = s => `<span class="pill st-${esc(s)}">${esc(s)}</span>`;
-const payPill = o => o.payment_status === "Paid" ? `<span class="pill pay-Paid">Paid${o.payment_method ? " · " + esc(o.payment_method) : ""}</span>` : `<span class="pill pay-Pending">Unpaid · ${esc(o.pay_pref)}</span>`;
+const payPill = o => o.payment_status === "Paid" ? `<span class="pill pay-Paid">Paid${o.payment_method ? " · " + esc(o.payment_method) : ""}</span>` : `<span class="pill pay-Pending">Unpaid${o.pay_pref ? " · " + esc(o.pay_pref) : ""}</span>`;
 const printPill = o => o.has_custom ? ` <span class="pill print" title="Has names / messages to print">✎ Print</span>` : "";
 const imgUrl = p => p ? (p.startsWith("/") || p.startsWith("http") ? p : "/" + p) : "../images/brand/icon.svg";
 const variantLabel = v => v === ONE ? "" : v;
@@ -240,8 +240,9 @@ function customerMessage(o, status) {
   const first = o.customer_name.split(" ")[0];
   const upi = SETTINGS.upiId || "[UPI ID]";
   const pay = o.payment_status === "Paid" ? "" :
-    o.pay_pref === "UPI" ? `\nPlease pay ${rupee(o.total)} by UPI to: ${upi} and send us the screenshot.` :
-    `\nPlease keep ${rupee(o.total)} ready for cash on delivery.`;
+    o.pay_pref === "COD" ? `\nPlease keep ${rupee(o.total)} ready for cash on delivery.` :
+    SETTINGS.upiId ? `\nPlease pay ${rupee(o.total)} by UPI to: ${upi} and send us the screenshot.` :
+    `\nAmount to pay: ${rupee(o.total)}. We'll share the payment details.`;
   const print = o.has_custom ? "\nWe'll send you a sample of the printed name / message before printing." : "";
   const fn = o.event_date ? ` for your function on ${dateText(o.event_date)}` : "";
   const m = {
@@ -316,10 +317,10 @@ async function viewOrder(id) {
         </div>
         <div class="card">
           <h2>Payment ${payPill(o)}</h2>
-          <p class="small muted" style="margin-bottom:12px">Customer chose: <b>${esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref)}</b>${o.payment_ref ? `<br>Reference: <b>${esc(o.payment_ref)}</b>` : ""}</p>
+          <p class="small muted" style="margin-bottom:12px">${o.pay_pref ? `Customer chose: <b>${esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref)}</b>` : "Agree the payment with the customer, then mark it here when the money comes in."}${o.payment_ref ? `<br>Reference: <b>${esc(o.payment_ref)}</b>` : ""}</p>
           ${o.payment_status === "Paid"
             ? `<button class="btn ghost sm" id="unpay">Mark as not paid</button>`
-            : `<div class="btns"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref) ? "selected" : ""}>${m}</option>`).join("")}</select>
+            : `<div class="btns"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref || "UPI") ? "selected" : ""}>${m}</option>`).join("")}</select>
                <input id="pref" placeholder="UPI ref no. (optional)" maxlength="60" style="max-width:200px">
                <button class="btn sm" id="pay">✓ Mark as paid</button></div>`}
         </div>
@@ -376,7 +377,7 @@ async function viewSlip(id) {
         <div><span>Gifts</span><span>${rupee(o.subtotal)}</span></div>
         <div><span>Delivery${o.ship_zone ? ` (${esc(o.ship_zone)}, ${kgText(o.weight_g)})` : ""}</span><span>${o.shipping ? rupee(o.shipping) : "Free"}</span></div>
         <div class="grand"><span>Total</span><span>${rupee(o.total)}</span></div>
-        <div><span>Payment</span><span>${o.payment_status === "Paid" ? "Paid (" + esc(o.payment_method) + ")" : esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref) + " – not paid yet"}</span></div>
+        <div><span>Payment</span><span>${o.payment_status === "Paid" ? "Paid (" + esc(o.payment_method) + ")" : (o.pay_pref ? esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref) + " – not paid yet" : "Not paid yet")}</span></div>
       </div>
       ${o.notes ? `<p style="margin-top:16px"><b>Customer notes:</b> ${esc(o.notes)}</p>` : ""}
       <p class="foot">Thank you for choosing ${esc(s.shopName)}! ${esc(s.tagline || "")}</p>
@@ -1196,7 +1197,7 @@ async function viewSettings() {
         <label class="field"><span>Shop hours (one line each)</span><textarea id="s_hours">${esc((s.hours || []).join("\n"))}</textarea></label>
         ${f("mapQuery", "Google Maps location", "", 'Shop name and area as you\'d type it in Google Maps.')}
         <h2 style="margin-top:10px">Orders and payment</h2>
-        ${f("upiId", "UPI ID", 'placeholder="shopname@okaxis"', "Customers who choose UPI see a QR code for this ID with the amount filled in. Leave empty to send it on WhatsApp instead.")}
+        ${f("upiId", "UPI ID", 'placeholder="shopname@okaxis"', "Put in the message you send customers when you confirm an order. Customers don't pay on the website.")}
         <div class="row">${f("minOrderValue", "Minimum order value (₹)", 'type="number" min="0"', "0 = no minimum")}${f("customDays", "Extra days for printed gifts", 'type="number" min="0"')}</div>
         <div class="row">${f("lowStockAt", "Low stock warning at", 'type="number" min="0"')}<p class="small muted" style="align-self:center">Delivery charges and free delivery are on the <a href="#/delivery"><u>Delivery</u></a> page.</p></div>
         <h2 style="margin-top:10px">Festival section 🪔</h2>

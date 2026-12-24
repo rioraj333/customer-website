@@ -42,7 +42,6 @@ def main():
 
 const SETTINGS = {dump(settings)};
 
-const PAY_OPTIONS = {{ "COD": "Cash on delivery", "UPI": "UPI (GPay, PhonePe, Paytm)" }};
 
 const CATEGORIES = {dump(seed["categories"])};
 

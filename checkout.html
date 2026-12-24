@@ -46,9 +46,6 @@ loadShop().then(() => {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("rg_customer") || "{}"); } catch (e) {}
   const v = k => esc(saved[k] || "");
-  const payOpts = Object.entries(PAY_OPTIONS).map(([k, label], i) => `
-    <label class="pay-opt"><input type="radio" name="pay" value="${esc(k)}" ${i ? "" : "checked"}><span><b>${esc(label)}</b>
-      <small>${k === "COD" ? "Pay when your gifts are delivered" : k === "UPI" ? (SETTINGS.upiId ? "Pay now with a QR code or your UPI app" : "We'll send our UPI ID on WhatsApp") : ""}</small></span></label>`).join("");
   main.innerHTML = `
     <div class="co">
       <form class="form" id="form" novalidate>
@@ -69,8 +66,6 @@ loadShop().then(() => {
           <label>PIN code<input id="pincode" inputmode="numeric" autocomplete="postal-code" value="${v("pincode")}" required maxlength="6" placeholder="600017"></label>
         </div>
         <label>Notes (optional)<textarea id="notes" maxlength="500" rows="3" placeholder="Packing, delivery time, print colour, anything else…"></textarea></label>
-        <h3 style="margin-top:6px">Payment</h3>
-        <div class="pay">${payOpts}</div>
         <p class="form-err" id="err" role="alert"></p>
       </form>
       <aside class="co-sum">
@@ -82,10 +77,10 @@ loadShop().then(() => {
         <div class="sum-row total"><span>Total</span><b id="tot"></b></div>
         <p class="form-err" id="cartErr"></p>
         <button class="btn btn-main place" id="place" form="form" type="submit">Place order</button>
-        <p class="small">After you place the order, we'll contact you on WhatsApp or phone to confirm it${cartSummary().hasCustom ? " and send a sample of the printed name" : ""}.</p>
+        <p class="small">No payment now. After you place the order, WhatsApp opens with your order for the shop.
+          We'll confirm it${cartSummary().hasCustom ? ", send a sample of the printed name" : ""} and tell you how to pay.</p>
       </aside>
     </div>`;
-  if (saved.payPref) { const r = document.querySelector(`input[name=pay][value="${saved.payPref}"]`); if (r) r.checked = true; }
 
   function summary() {
     const s = cartSummary();
@@ -153,8 +148,7 @@ loadShop().then(() => {
     e.preventDefault();
     err.textContent = "";
     const cust = { name: val("name"), phone: val("phone"), address: val("address"), city: val("city"), pincode: val("pincode"),
-                   occasion: val("occasion"), eventDate: val("eventDate"), notes: val("notes"),
-                   payPref: document.querySelector("input[name=pay]:checked").value };
+                   occasion: val("occasion"), eventDate: val("eventDate"), notes: val("notes") };
     const problem =
       cust.name.length < 2 ? "Please enter your name." :
       !/^\+?\d{10,13}$/.test(cust.phone.replace(/[\s\-()]/g, "")) ? "Please enter a valid phone number." :
@@ -185,7 +179,10 @@ loadShop().then(() => {
       renderCart = _render;  // stop the summary from redirecting once the cart is empty
       cart = []; saveCart();
       history.replaceState(null, "", "checkout.html?placed=1");
-      showDone(d);
+      // send the order to the shop's WhatsApp straight away (the customer taps Send there)
+      let wa = null;
+      try { wa = window.open(waLink(d.whatsappText), "_blank"); if (wa) wa.opener = null; } catch (x) {}
+      showDone(d, !!wa);
       scrollTo(0, 0);
     } catch (x) {
       err.textContent = "We couldn't reach the shop. Please check your internet and try again.";
@@ -195,27 +192,20 @@ loadShop().then(() => {
     }
   };
 
-  function showDone(d) {
+  function showDone(d, opened) {
     document.querySelector(".banner h1").textContent = "Thank you!";
     document.querySelector(".banner p").textContent = "Your order is placed.";
-    const pay = d.payment || {};
     main.innerHTML = `
       <div class="done">
         <div class="tick">✓</div>
         <h2>Order ${esc(d.number)} placed</h2>
         <p>Total <b>${rupee(d.total)}</b>: gifts ${rupee(d.subtotal)} + delivery ${d.shipping ? rupee(d.shipping) : "free"}
           ${d.delivery ? `<br><span class="small">${esc(d.delivery.zone)} · ${kg(d.delivery.weightG)}${d.delivery.days ? ` · usually ${esc(d.delivery.days)}` : ""}</span>` : ""}</p>
-        ${pay.upiLink ? `
-          <div class="upi">
-            <h3>Pay ${rupee(d.total)} by UPI</h3>
-            <img src="${esc(pay.qr)}" alt="UPI QR code to pay ${rupee(d.total)}" width="220" height="220">
-            <p>Scan with GPay, PhonePe, Paytm or any UPI app.<br>UPI ID: <code>${esc(pay.upiId)}</code></p>
-            <a class="btn btn-main" href="${esc(pay.upiLink)}">Open my UPI app</a>
-            <p class="small">${esc(pay.text)}</p>
-          </div>` : `<p>${esc(pay.text || "")}</p>`}
-        ${d.hasCustom ? `<p class="info-box">We'll send you a sample of the printed name / message on WhatsApp before we print.</p>` : ""}
-        <p>We'll confirm your order on WhatsApp soon. To get it confirmed faster, send it to us now:</p>
+        <p class="info-box"><b>One last step:</b> ${opened ? "WhatsApp has opened with your order. Tap <b>Send</b> there so the shop gets it." :
+          "Tap the button below to send your order to the shop on WhatsApp."}
+          If WhatsApp didn't open, use the button.</p>
         <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(d.whatsappText)}">💬 Send order on WhatsApp</a>
+        <p>No payment now. We'll confirm your order${d.hasCustom ? ", send you a sample of the printed name / message" : ""} and tell you how to pay.</p>
         <p><a href="shop.html" class="link">Continue shopping →</a></p>
       </div>`;
   }

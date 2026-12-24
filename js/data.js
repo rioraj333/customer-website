@@ -68,7 +68,6 @@ const SETTINGS = {
  "facebook": ""
 };
 
-const PAY_OPTIONS = { "COD": "Cash on delivery", "UPI": "UPI (GPay, PhonePe, Paytm)" };
 
 const CATEGORIES = [
  {

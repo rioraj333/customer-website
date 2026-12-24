@@ -12,7 +12,7 @@ import time
 import uuid
 from functools import wraps
 
-from flask import Flask, Response, abort, g, jsonify, request, send_from_directory, session
+from flask import Flask, abort, g, jsonify, request, send_from_directory, session
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -421,7 +421,7 @@ def register_routes(app):
         cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories WHERE active=1 ORDER BY sort, name")]
         prods = [public_product(p) for p in product_rows("active=1")]
         return {"settings": public_settings(db.get_settings(c)), "categories": cats, "products": prods,
-                "slides": live_slides(), "defaultSlides": default_slides(), "payOptions": payments.PAY_PREFS}
+                "slides": live_slides(), "defaultSlides": default_slides()}
 
     @app.get("/api/products/<int:pid>")
     def product(pid):
@@ -429,20 +429,6 @@ def register_routes(app):
         if not p:
             raise ApiError("Product not found.", 404)
         return public_product(p[0])
-
-    @app.get("/api/upi-qr")
-    def upi_qr():
-        """QR code for paying the shop's own UPI ID. Only the amount and the note come from the visitor."""
-        amount = integer(request.args, "amount", "Amount", 1, 10_000_000)
-        note = request.args.get("note", "")
-        if not payments.NOTE_RE.match(note):
-            raise ApiError("Note is not valid.")
-        link = payments.upi_link(db.get_settings(conn()), amount, note)
-        if not link:
-            raise ApiError("UPI is not set up yet.", 404)
-        resp = Response(payments.qr_png(link), mimetype="image/png")
-        resp.headers["Cache-Control"] = "public, max-age=3600"
-        return resp
 
     @app.post("/api/orders")
     def place_order():
@@ -471,9 +457,7 @@ def register_routes(app):
             if d > today() + datetime.timedelta(days=400):
                 raise ApiError("The function date is too far away. Please message us on WhatsApp.")
         notes = text(cust, "notes", "Notes", 0, 500, required=False)
-        pay_pref = cust.get("payPref", "COD")
-        if pay_pref not in payments.PAY_PREFS:
-            raise ApiError("Please choose a payment option.")
+        pay_pref = ""  # payment is agreed with the shop after the order, by hand
 
         raw = data.get("items")
         if not isinstance(raw, list) or not raw:
@@ -593,10 +577,10 @@ def register_routes(app):
                 f"Total: {rupee(total)}"]
         if occasion or event_date:
             msg.append("Function: " + " on ".join(x for x in (occasion, event_date) if x))
-        msg += [f"Payment: {payments.PAY_PREFS[pay_pref]}", f"Name: {name}", "Please confirm my order."]
+        msg += [f"Name: {name}", f"Phone: {phone}", f"Address: {address}, {city} – {pincode}", "Please confirm my order."]
         return {"number": number, "subtotal": subtotal, "shipping": shipping, "total": total, "hasCustom": bool(has_custom),
                 "delivery": dq,
-                "payment": payments.instructions(pay_pref, s, number, total), "whatsappText": "\n".join(msg)}, 201
+                "whatsappText": "\n".join(msg)}, 201
 
     @app.post("/api/delivery-quote")
     def delivery_quote():

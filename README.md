@@ -37,9 +37,10 @@ This branch (`return-gifts`) is separate from the Sai Boutique site on `main`. T
   plus a packing weight and a free-delivery limit. Each product has a weight per piece. The charge is worked out on the server
   (`server/shipping.py`, `/api/delivery-quote`) and saved on the order.
 - **Checkout** saves the order (`/api/orders`). Prices, the printing minimum, the minimum order value and stock are always checked on the server.
-  Order numbers look like `RG-1001`. The customer then sends the order on WhatsApp with one tap.
-- **Payment:** Cash on delivery or UPI. With a UPI ID set in the admin, the customer sees a UPI QR code (and an "open UPI app" button)
-  with the amount filled in. The owner marks orders as paid in the admin.
+  Order numbers look like `RG-1001`. Right after the order is saved, WhatsApp opens with the order for the shop's number
+  (the customer taps Send); a button on the thank-you page does the same if it didn't open.
+- **Payment:** there is no payment step on the website. The owner agrees the payment with the customer by hand
+  (UPI, bank transfer or cash) and marks the order as paid in the admin.
   An online gateway (Razorpay / PhonePe PG) can be added later: see the notes at the top of `server/payments.py`.
 - **Without the shop server** (opening the files directly, or static hosting) the site still works from `js/data.js`,
   and orders go only by WhatsApp message.

@@ -43,7 +43,7 @@ def login(client):
 
 def customer(**kw):
     c = {"name": "Priya", "phone": "98765 43210", "address": "12 Temple Street", "city": "Chennai",
-         "pincode": "600017", "payPref": "COD"}
+         "pincode": "600017"}
     c.update(kw)
     return c
 
@@ -78,7 +78,7 @@ def test_shop_lists_seeded_products(client):
     assert bag["custom"] is True and bag["customMax"] == 40
     assert d["products"][KUMKUM - 1]["variants"] is None
     assert "lowStockAt" not in d["settings"]
-    assert set(d["payOptions"]) == {"COD", "UPI"}
+    assert "payOptions" not in d
 
 
 def test_unit_price_levels(app_mod):
@@ -195,7 +195,6 @@ def test_event_date(client):
 def test_bad_customer_details(client):
     assert order(client, [{"id": KUMKUM, "qty": 30}], phone="123").status_code == 400
     assert order(client, [{"id": KUMKUM, "qty": 30}], pincode="12").status_code == 400
-    assert order(client, [{"id": KUMKUM, "qty": 30}], payPref="Bitcoin").status_code == 400
     assert order(client, []).status_code == 400
 
 
@@ -207,23 +206,20 @@ def test_orders_are_rate_limited(client, app_mod):
 
 # ---------------------------------------------------------------- payments
 
-def test_upi_payment_details(client):
+def test_no_payment_step_for_customers(client):
     d = order(client, [{"id": KUMKUM, "qty": 30}], payPref="UPI").get_json()
-    assert d["payment"]["method"] == "UPI" and "upiLink" not in d["payment"]  # no UPI ID set yet
+    assert "payment" not in d and "Payment:" not in d["whatsappText"]
+    assert "Phone: 9876543210" in d["whatsappText"] and "600017" in d["whatsappText"]
+    assert client.get("/api/upi-qr?amount=100&note=RG-1001").status_code == 404
     h = login(client)
+    o = client.get("/api/admin/orders/1", headers=h).get_json()
+    assert o["pay_pref"] == "" and o["payment_status"] == "Pending"
     assert set_settings(client, h, upiId="not a upi").status_code == 400
     assert set_settings(client, h, upiId="giftshop@okaxis").status_code == 200
-    d = order(client, [{"id": KUMKUM, "qty": 30}], payPref="UPI").get_json()
-    p = d["payment"]
-    assert p["upiId"] == "giftshop@okaxis"
-    assert p["upiLink"].startswith("upi://pay?pa=giftshop@okaxis&") and "am=2880.00" in p["upiLink"]
-    r = client.get(p["qr"])
-    assert r.status_code == 200 and r.mimetype == "image/png"
-    assert client.get("/api/upi-qr?amount=100&note=<script>").status_code == 400
 
 
 def test_mark_paid(client):
-    order(client, [{"id": KUMKUM, "qty": 30}], payPref="UPI")
+    order(client, [{"id": KUMKUM, "qty": 30}])
     h = login(client)
     r = client.post("/api/admin/orders/1/payment", json={"paymentStatus": "Paid", "method": "UPI", "ref": "412345678901"}, headers=h)
     assert r.status_code == 200
