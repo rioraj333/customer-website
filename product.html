@@ -105,6 +105,10 @@ loadShop().then(() => {
   if (thumbs) thumbs.onclick = e => {
     const b = e.target.closest(".tb"); if (!b) return;
     showPhoto(b.dataset.i);
+    // a photo that belongs to a colour also picks that colour (if it's in stock)
+    const colour = Object.keys(p.variantImg || {}).find(v => +p.variantImg[v] === +b.dataset.i);
+    const btn = colour && [...document.querySelectorAll("#variants .variant")].find(x => x.dataset.v === colour);
+    if (btn && !btn.disabled && !btn.classList.contains("on")) btn.click();
   };
 
   if (!p.soldOut) {
