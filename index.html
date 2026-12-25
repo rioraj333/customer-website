@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Butterbell Bakery</title>
+<meta name="claude:search" content="A sample online bakery shop. Visitors browse cakes, pastries, pies and cookies, choose weight, eggless and a message on the cake, pick a delivery or pickup time, and get an order message for WhatsApp. Butter yellow and chocolate brown with real food photos. Also a cake shop website or cake ordering demo.">
+<meta name="description" content="Order cakes, cupcakes, pastries and cookies online. Choose the weight, eggless or with egg, and your delivery time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@600;700;800&family=Hind+Madurai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#menu">Skip to the menu</a>
+<header>
+  <a class="logo" href="#top"><img src="img/icon.svg" alt="" width="36" height="36"><span id="shopName">Butterbell Bakery</span></a>
+  <nav aria-label="Main"><a href="#menu">Menu</a><a href="#custom">Custom cakes</a><a href="#delivery">Delivery</a><a href="#visit">Visit us</a></nav>
+  <button class="cartb" id="openCart" type="button"><span>Your box</span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM3 9l3-5h12l3 5M12 4v16"/></svg><b id="count">0</b></button>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="say">
+      <h1>Cakes baked fresh for your day</h1>
+      <p>Choose the weight, eggless or with egg, and the name to write on top. Get it delivered or pick it up.</p>
+      <div class="acts"><a class="btn" href="#menu">See the menu</a><a class="btn line" href="#custom">Ask for a custom cake</a></div>
+      <p class="soon" id="soon"></p>
+    </div>
+    <img src="img/hero.webp" alt="Yellow lemon cake topped with three macarons on a white stand" width="1300" height="1368">
+  </section>
+
+  <section class="band" id="menu">
+    <div class="top"><h2>Our menu</h2>
+      <div class="find"><label class="sr" for="q">Search the menu</label><input id="q" type="search" placeholder="Search, for example chocolate"></div></div>
+    <div class="chips" role="group" aria-label="Filter the menu"><span id="cats"></span><button type="button" id="eggless" aria-pressed="false">Eggless only</button></div>
+    <div class="grid" id="grid" aria-live="polite"></div>
+  </section>
+
+  <section class="band pink" id="custom">
+    <div class="two">
+      <div><h2>Tell us about your cake</h2>
+        <p>A theme, a photo on top, extra tiers or a flavour that is not on the menu. Send your idea and we reply with the price before you decide.</p>
+        <img src="img/custom.webp" alt="Birthday cake in pink and blue cream with gold stars" width="1000" height="667" loading="lazy"></div>
+      <form id="ask" novalidate>
+        <div class="row"><label>Occasion<select id="aFor"><option>Birthday</option><option>Wedding</option><option>Anniversary</option><option>Baby shower</option><option>Office party</option><option>Something else</option></select></label>
+        <label>Needed on<input type="date" id="aDate"></label></div>
+        <div class="row"><label>Number of guests<input type="number" id="aGuests" min="1" max="2000" inputmode="numeric" placeholder="25"></label>
+        <label>Sponge<select id="aEgg"><option>Eggless</option><option>With egg</option></select></label></div>
+        <label>Your idea<textarea id="aIdea" rows="4" maxlength="500" placeholder="Jungle theme for a first birthday, chocolate inside"></textarea></label>
+        <p class="err" id="aErr" role="alert"></p>
+        <button class="btn">Send on WhatsApp</button>
+        <p class="fine">You can add your reference photo in the WhatsApp chat.</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="band dark" id="delivery">
+    <h2>Delivery and pickup</h2>
+    <div class="two">
+      <div><p class="big" id="freeLine"></p>
+        <ul class="fees" id="fees"></ul></div>
+      <dl>
+        <div><dt>How early should I order a cake?</dt><dd>One to two days before, and five for a tiered cake. Doughnuts, eclairs, macarons and cookies can be ordered for the same day.</dd></div>
+        <div><dt>Can I pick up my order?</dt><dd>Yes, pickup is free. Choose your time when you order.</dd></div>
+        <div><dt>How do I pay?</dt><dd>We confirm your order on WhatsApp and share the UPI details there. You do not pay on this website.</dd></div>
+        <div><dt>Do you make eggless cakes?</dt><dd>Yes. Most cakes can be eggless, and you choose it when you add the cake.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band visit" id="visit">
+    <div><h2>Visit the bakery</h2><p id="addr"></p><p id="hours"></p><p>Phone <a id="tel"></a></p></div>
+    <img src="img/visit.webp" alt="A bakery counter full of bread and pastries, with two bakers behind it" width="1300" height="963" loading="lazy">
+  </section>
+</main>
+<footer><span id="foot"></span><details><summary>Photo credits</summary><ul id="credits"></ul></details></footer>
+
+<dialog id="item" aria-labelledby="iName"></dialog>
+<dialog id="cart" aria-labelledby="cTitle"></dialog>
+<dialog id="sent" aria-labelledby="sTitle"></dialog>
+<p id="toast" role="status"></p>
+<script src="js/config.js"></script>
+<script src="js/products.js"></script>
+<script src="js/shop.js"></script>
+</body>
+</html>
