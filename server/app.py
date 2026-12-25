@@ -1192,6 +1192,7 @@ def register_routes(app):
             sets = ",".join(f"{k}=?" for k in f)
             c.execute(f"UPDATE products SET {sets}, updated_at=? WHERE id=?", list(f.values()) + [db.now(), pid])
             write_stock(pid, clean, "Stock updated in product form")
+            set_colour_photos(c, pid, body().get("photoFor"), clean if f.get("has_variants") else {})
             c.execute("COMMIT")
         except Exception:
             c.execute("ROLLBACK")
@@ -1238,6 +1239,25 @@ def register_routes(app):
         c.execute("DELETE FROM product_images WHERE id=?", (iid,))
         remove_upload(row["path"])
         return get_product(pid)
+
+    def set_colour_photos(c, pid, photo_for, colours):
+        """photoFor = {colour: photo id or null} from the product form. Missing = leave as it is."""
+        if photo_for is None:
+            return
+        if not isinstance(photo_for, dict):
+            raise ApiError("Colour photos are not valid. Please refresh and try again.")
+        have = {r["id"] for r in c.execute("SELECT id FROM product_images WHERE product_id=?", (pid,))}
+        c.execute("UPDATE product_images SET variant='' WHERE product_id=?", (pid,))
+        for colour, iid in photo_for.items():
+            if iid in (None, "", 0) or str(colour).strip() not in colours:
+                continue
+            try:
+                iid = int(iid)
+            except (TypeError, ValueError):
+                iid = -1
+            if iid not in have:
+                raise ApiError("A chosen photo was deleted. Please refresh and try again.")
+            c.execute("UPDATE product_images SET variant=? WHERE id=? AND variant=''", (str(colour).strip(), iid))
 
     @app.put("/api/admin/products/<int:pid>/images/<int:iid>")
     @admin_required

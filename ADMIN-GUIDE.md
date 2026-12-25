@@ -43,7 +43,7 @@ to see more at once. Search and the occasion filter start again from page 1.
 - **Colours / designs**: tick it if the gift comes in options. Each option has its own stock.
   All options count together for the bulk price.
 - **Photos**: save the product first, then add up to 8 photos. The first one is the main photo.
-- **A photo for each colour**: under each photo, pick the colour it shows. When a customer clicks that colour on the shop page, its photo comes up. Leave it on "Any colour" for general photos.
+- **A photo for each colour**: photos are numbered (Photo 1, Photo 2, ...). In the colour list, each colour has a **Photo** menu: pick the photo that shows that colour, then click **Save**. When a customer clicks that colour on the shop page, its photo comes up. "No photo" keeps the picture as it is.
 - **Delete**: a product that already has orders is hidden from the website instead.
 
 ## Occasions

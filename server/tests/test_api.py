@@ -782,3 +782,28 @@ def test_photo_for_a_colour(client):
     assert r.status_code == 400
     client.put(f"/api/admin/products/{pid}/images/{new_id}", json={"variant": ""}, headers=h)
     assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {}
+
+
+def test_colour_photos_saved_from_the_product_form(client):
+    """In the colour list each colour picks a photo by number; Save stores it."""
+    h = login(client)
+    pid = client.post("/api/admin/products", json=product_body(hasVariants=True, stock={"Red": 5, "Blue": 5}), headers=h).get_json()["id"]
+    for colour in ("red", "blue"):
+        prod = client.post(f"/api/admin/products/{pid}/images", data={"photo": (picture(colour), "p.png")}, headers=h,
+                           content_type="multipart/form-data").get_json()
+    one, two = [i["id"] for i in prod["images"]]
+    body = product_body(hasVariants=True, stock={"Red": 5, "Blue": 5}, photoFor={"Red": two, "Blue": None})
+    r = client.put(f"/api/admin/products/{pid}", json=body, headers=h)
+    assert r.status_code == 200, r.get_json()
+    assert {i["id"]: i["variant"] for i in r.get_json()["images"]} == {one: "", two: "Red"}
+    assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {"Red": 1}
+    # renamed colour + a deleted photo id
+    body = product_body(hasVariants=True, stock={"Crimson": 5, "Blue": 5}, photoFor={"Crimson": two, "Blue": one})
+    r = client.put(f"/api/admin/products/{pid}", json=body, headers=h)
+    assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {"Crimson": 1, "Blue": 0}
+    body["photoFor"] = {"Blue": 99999}
+    assert client.put(f"/api/admin/products/{pid}", json=body, headers=h).status_code == 400
+    # without photoFor the links stay
+    body.pop("photoFor")
+    client.put(f"/api/admin/products/{pid}", json=body, headers=h)
+    assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {"Crimson": 1, "Blue": 0}

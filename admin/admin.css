@@ -117,7 +117,7 @@ textarea{min-height:90px;resize:vertical}
 .stockchips span.zero{border-color:#f2c6c6;background:#fdecec}
 .stockchips span.low{border-color:#f7d3bd;background:#fff4ec}
 .sizes-ed{display:grid;gap:8px}
-.size-row{display:grid;grid-template-columns:1fr 120px auto;gap:8px;align-items:center}
+.size-row{display:grid;grid-template-columns:1fr 110px auto auto;gap:8px;align-items:center}
 .photos{display:flex;gap:12px;flex-wrap:wrap}
 .ph{width:120px;display:grid;gap:6px}
 .ph .img{aspect-ratio:1;border-radius:8px;background:#f7efe3 center/cover;border:1px solid var(--line);position:relative}
@@ -125,7 +125,9 @@ textarea{min-height:90px;resize:vertical}
 .ph .acts{display:flex;gap:4px;justify-content:center}
 .ph .acts button{border:1px solid var(--line);background:#fff;border-radius:6px;width:32px;height:28px;cursor:pointer}
 .ph .acts button:hover{background:var(--blush)}
-.ph select{width:100%;font-size:12px;padding:4px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.ph .ph-no{font-size:12px;text-align:center;color:var(--muted,#7a6a5a)}
+.ph .ph-no span{color:var(--ink,#3a2a22);font-weight:600}
+.size-row select{padding:6px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}
 .upload{width:120px;aspect-ratio:1;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;padding:8px}
 .upload:hover{border-color:var(--rose);color:var(--rose)}
 .upload input{display:none}

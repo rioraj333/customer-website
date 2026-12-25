@@ -511,7 +511,9 @@ async function viewProduct(id) {
   let onePrice = p.tiers[0] ? p.tiers[0].price : "";                 // price for 1 piece
   let discounts = p.tiers.slice(1).map(t => [t.min, t.price]);       // [pieces or more, price each]
   let hasVariants = !!p.variants;
-  let rows = hasVariants ? p.variants.map(v => [v, p.stock[v]]) : [];
+  let images = p.images || [];   // current photos (kept up to date by photos())
+  const photoOf = v => (images.find(im => im.variant === v) || {}).id || "";
+  let rows = hasVariants ? p.variants.map(v => [v, p.stock[v], photoOf(v)]) : [];
   let single = hasVariants ? 0 : (p.stock[ONE] ?? 0);
 
   shell("products", `
@@ -656,20 +658,21 @@ async function viewProduct(id) {
     ed.innerHTML = `
       <div class="small muted" style="margin-bottom:8px">Quick fill: ${Object.keys(VARIANT_PRESETS).map(k => `<button type="button" class="btn ghost sm" data-preset="${esc(k)}">${esc(k)}</button>`).join(" ")}</div>
       <div class="sizes-ed">${rows.map(([s, n], i) => `
-        <div class="size-row"><input value="${esc(s)}" data-i="${i}" data-k="s" placeholder="Colour / design" maxlength="30"><input type="number" min="0" value="${n}" data-i="${i}" data-k="n" placeholder="Pieces"><button type="button" class="btn ghost sm" data-del="${i}" title="Remove">✕</button></div>`).join("")}
+        <div class="size-row"><input value="${esc(s)}" data-i="${i}" data-k="s" placeholder="Colour / design" maxlength="30"><input type="number" min="0" value="${n}" data-i="${i}" data-k="n" placeholder="Pieces">${images.length ? `<select data-i="${i}" data-k="ph" title="Photo shown when the customer picks this colour"><option value="">No photo</option>${images.map((im, k) => `<option value="${im.id}" ${String(im.id) === String(rows[i][2] || "") ? "selected" : ""}>Photo ${k + 1}</option>`).join("")}</select>` : ""}<button type="button" class="btn ghost sm" data-del="${i}" title="Remove">✕</button></div>`).join("")}
       </div>
+      ${id ? `<p class="small muted" style="margin-top:6px">${images.length ? "Photo = which photo (numbered under Photos below) the shop shows when this colour is picked. Click Save after choosing." : "Add photos below, then pick a photo for each colour here."}</p>` : ""}
       <button type="button" class="btn line sm" id="addVar" style="margin-top:10px">+ Add colour / design</button>`;
-    ed.querySelectorAll("[data-i]").forEach(inp => inp.oninput = () => { const r = rows[inp.dataset.i]; if (inp.dataset.k === "s") r[0] = inp.value; else r[1] = inp.value; });
+    ed.querySelectorAll("[data-i]").forEach(inp => inp.oninput = () => { const r = rows[inp.dataset.i]; if (inp.dataset.k === "s") r[0] = inp.value; else if (inp.dataset.k === "ph") r[2] = inp.value; else r[1] = inp.value; });
     ed.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { rows.splice(+b.dataset.del, 1); stockEditor(); });
     ed.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
       const have = Object.fromEntries(rows.map(([s, n]) => [String(s), n]));
-      rows = VARIANT_PRESETS[b.dataset.preset].map(s => [s, have[s] ?? 0]); stockEditor();
+      rows = VARIANT_PRESETS[b.dataset.preset].map(s => [s, have[s] ?? 0, ""]); stockEditor();
     });
-    $("#addVar").onclick = () => { rows.push(["", 0]); stockEditor(); ed.querySelector(".size-row:last-child input").focus(); };
+    $("#addVar").onclick = () => { rows.push(["", 0, ""]); stockEditor(); ed.querySelector(".size-row:last-child input").focus(); };
   }
   $("#f_var").onchange = e => {
     hasVariants = e.target.checked;
-    if (hasVariants && !rows.length) rows = [["", single || 0]];
+    if (hasVariants && !rows.length) rows = [["", single || 0, ""]];
     stockEditor();
   };
   stockEditor();
@@ -677,22 +680,20 @@ async function viewProduct(id) {
   function photos(prod) {
     const el = $("#photos");
     if (!el) return;
+    const keep = rows.map(r => r[2]);   // photo ids chosen in the colour list (not saved yet)
+    images = prod.images;
+    rows.forEach((r, k) => { if (keep[k] && !images.some(im => String(im.id) === String(keep[k]))) r[2] = ""; });
+    if (hasVariants) stockEditor();
     el.innerHTML = prod.images.map((im, i) => `
       <div class="ph"><div class="img" style="background-image:url('${esc(imgUrl(im.path))}')">${i ? "" : "<b>Main</b>"}</div>
+        <div class="ph-no">Photo ${i + 1}${im.variant ? ` · <span>${esc(im.variant)}</span>` : ""}</div>
         <div class="acts"><button type="button" data-mv="${i}" data-d="-1" title="Move left" ${i ? "" : "disabled"}>◀</button>
           <button type="button" data-rm="${im.id}" title="Delete photo">🗑</button>
-          <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < prod.images.length - 1 ? "" : "disabled"}>▶</button></div>
-        ${prod.variants ? `<select data-pv="${im.id}" title="Show this photo when the customer picks this colour">
-          <option value="">Any colour</option>${prod.variants.map(v => `<option ${v === im.variant ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>` : ""}</div>`).join("")
+          <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < prod.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
       + (prod.images.length < 8 ? `<label class="upload" id="up">📷<br>Add photos<input type="file" accept="image/*" multiple id="file"></label>` : "");
     el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       if (!confirm("Delete this photo?")) return;
       const r = await act(b, () => api("DELETE", `/products/${prod.id}/images/${b.dataset.rm}`), "Photo deleted");
-      if (r) photos(r);
-    });
-    el.querySelectorAll("[data-pv]").forEach(s => s.onchange = async () => {
-      const r = await act(s, () => api("PUT", `/products/${prod.id}/images/${s.dataset.pv}`, { variant: s.value }),
-        s.value ? `Shown when "${s.value}" is picked` : "Photo set to any colour");
       if (r) photos(r);
     });
     el.querySelectorAll("[data-mv]").forEach(b => b.onclick = async () => {
@@ -733,6 +734,7 @@ async function viewProduct(id) {
                    custom: $("#f_custom").checked, customLabel: v("customLabel"), customMax: v("customMax") || 40,
                    customExtra: v("customExtra") || 0, customMoq: v("customMoq") || 0, makeDays: v("makeDays") || 0,
                    assorted: $("#f_assorted").checked, festival: $("#f_festival").checked };
+    if (id && hasVariants) data.photoFor = Object.fromEntries(rows.filter(([s]) => String(s).trim()).map(([s, , ph]) => [String(s).trim(), ph ? Number(ph) : null]));
     try {
       $("#saveBtn").disabled = true;
       const r = await api(id ? "PUT" : "POST", id ? `/products/${id}` : "/products", data);
