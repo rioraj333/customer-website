@@ -49,25 +49,36 @@ function openItem(id) { const p = product(id); pick = {id, size: 0, egg: p.egg =
 function drawItem() {
   const p = product(pick.id), first = earliest([pick]);
   const opts = (name, list, on) => `<div class="opts">${list.map(([v, t]) => `<button type="button" id="${name}${v}" data-k="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
-  $('item').innerHTML = `<button class="x" type="button" data-close aria-label="Close">×</button><div class="pd"><img src="img/${p.img}.webp" alt="${esc(p.alt || p.name)}" width="640" height="640"><form>
+  $('item').innerHTML = `<button class="x" type="button" data-close aria-label="Close">×</button><div class="pd"><div class="ph"><img src="img/${p.img}.webp" alt="${esc(p.alt || p.name)}" width="640" height="640">${p.message ? '<div class="ice" id="ice" hidden aria-hidden="true"></div>' : ''}</div><form>
     <div><h2 id="iName">${esc(p.name)}</h2><p>${esc(p.text)}</p></div>
     <fieldset><legend>Size</legend>${opts('size', p.sizes.map((s, i) => [i, `${esc(s.name)} <small>${rs(s.price)}</small>`]), pick.size)}</fieldset>
     ${p.egg === 'choice' ? `<fieldset><legend>Sponge</legend>${opts('egg', [['Eggless', 'Eggless'], ['With egg', 'With egg']], pick.egg)}</fieldset>` : `<p>${p.egg === 'none' ? 'This item is always eggless.' : 'This item contains egg.'}</p>`}
     ${p.message ? `<label for="msg">Message on the cake (optional)<input id="msg" maxlength="30" value="${esc(pick.msg)}" placeholder="Happy birthday Anu"></label>` : ''}
     <p class="fine">Earliest: ${nice(first)}</p>
     <div class="sum"><div class="qty"><button type="button" data-q="-1" aria-label="One less">−</button><b id="iQty">${pick.qty}</b><button type="button" data-q="1" aria-label="One more">+</button></div><strong id="iTot">${rs(unit(pick) * pick.qty)}</strong><button class="btn">Add to box</button></div></form></div>`;
+  ice(true);
+}
+// the message, written in icing on a plaque over the picture. Only new letters are animated.
+let iced = '';
+function ice(still) {
+  const box = $('ice'); if (!box) return;
+  const t = pick.msg, keep = still ? t.length : [...t].findIndex((c, i) => c !== iced[i]);
+  box.hidden = !t.trim();
+  box.innerHTML = t.split(/( )/).reduce((o, w) => { o.html += w === ' ' ? ' ' : `<span>${[...w].map((c, i) => `<b${keep >= 0 && o.n + i >= keep ? ' class="new"' : ''}>${esc(c)}</b>`).join('')}</span>`; o.n += w.length; return o; }, {html: '', n: 0}).html;
+  iced = t;
 }
 $('item').addEventListener('click', e => {
   const o = e.target.closest('[data-k]'), q = e.target.closest('[data-q]');
   if (o) { pick[o.dataset.k] = o.dataset.k === 'size' ? +o.dataset.v : o.dataset.v; drawItem(); $(o.id).focus(); }
   if (q) { pick.qty = Math.min(50, Math.max(1, pick.qty + +q.dataset.q)); $('iQty').textContent = pick.qty; $('iTot').textContent = rs(unit(pick) * pick.qty); }
 });
-$('item').addEventListener('input', e => { if (e.target.id === 'msg') pick.msg = e.target.value; });
+$('item').addEventListener('input', e => { if (e.target.id === 'msg') { pick.msg = e.target.value; ice(); } });
 $('item').addEventListener('submit', e => {
   e.preventDefault(); pick.msg = pick.msg.trim();
   const same = cart.find(l => ['id', 'size', 'egg', 'msg'].every(k => l[k] === pick[k]));
   if (same) same.qty = Math.min(50, same.qty + pick.qty); else cart.push({...pick});
-  save(); $('item').close(); toast(`${product(pick.id).name} added to your box`);
+  const from = $('item').querySelector('img').getBoundingClientRect(), src = $('item').querySelector('img').src;
+  save(); $('item').close(); window.fly?.(src, from); toast(`${product(pick.id).name} added to your box`);
 });
 
 // ---------- the box and checkout ----------
@@ -146,12 +157,12 @@ $('ask').addEventListener('input', () => store.set('ask', Object.fromEntries(ask
 // ---------- page ----------
 document.addEventListener('click', e => {
   const i = e.target.closest('[data-item]'), c = e.target.closest('[data-cat]');
-  if (i) openItem(i.dataset.item);
-  if (c) { cat = c.dataset.cat; menu(); document.querySelector(`[data-cat="${cat}"]`).focus(); }
+  if (i) { iced = ''; openItem(i.dataset.item); }
+  if (c) { cat = c.dataset.cat; menu(); window.popCards?.(); document.querySelector(`[data-cat="${cat}"]`).focus(); }
   if (e.target.closest('[data-close]') || e.target.tagName === 'DIALOG') e.target.closest('dialog').close();
   if (e.target.id === 'reset') { cat = ''; eggless = false; $('q').value = ''; menu(); }
 });
-$('eggless').addEventListener('click', () => { eggless = !eggless; menu(); });
+$('eggless').addEventListener('click', () => { eggless = !eggless; menu(); window.popCards?.(); });
 $('q').addEventListener('input', menu);
 $('openCart').addEventListener('click', () => { drawCart(); $('cart').showModal(); });
 $('shopName').textContent = SHOP.name; $('addr').textContent = SHOP.address; $('hours').textContent = 'Open ' + SHOP.hours[0].toLowerCase() + SHOP.hours.slice(1);
@@ -164,4 +175,5 @@ $('aDate').min = iso(day(1));
 const cakeDay = earliest([{id: PRODUCTS.find(p => p.cat === 'cakes').id}]);
 $('soon').textContent = `Order now and get your cake from ${nice(cakeDay)}.`;
 menu(); save();
+window.bakery = {openItem, price: id => `from ${rs(product(id).sizes[0].price)}`, name: id => product(id).name};
 }

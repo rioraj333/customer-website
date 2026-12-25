@@ -68,3 +68,40 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:600;padding:0 0 6px}.opt
 @media(max-width:620px){header{gap:2px 8px}.logo{font-size:clamp(17px,5.2vw,21px);gap:8px;flex:1 1 0}.cartb{padding-left:12px}.cartb span{position:absolute;clip-path:inset(50%)}.cartb svg{display:block}nav{margin-inline:-9px}nav a{padding:9px;font-size:15px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 14px}.card h3{font-size:18px}.card p{font-size:15px}.card .buy{display:grid;gap:8px}.add{width:100%}.find{flex:1 1 100%}
 .pd{grid-template-columns:minmax(0,1fr)}.pd>img{max-height:260px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+
+/* ---------- movement ---------- */
+:root{--field:#ffd54a;--fink:#2e1510}
+header{background:var(--field);color:var(--fink);transition:background-color .6s,color .6s}
+.hero{position:relative;overflow:hidden;background:var(--field);color:var(--fink);transition:background-color .6s,color .6s}
+#rain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.say{position:relative}.say h1 span{display:inline-block}
+.hero .btn.line{color:inherit;border-color:currentColor}.hero .btn.line:hover{background:var(--fink);color:var(--field)}
+.stage{position:relative;display:grid;align-content:end;justify-items:center;padding:28px var(--g) 22px 0}
+.hero .stage .cake{grid-area:1/1;width:min(100%,64vh,620px);height:auto;max-height:none;border-radius:0;object-fit:contain;transform-origin:50% 100%;position:relative}
+.shadow{grid-area:1/1;align-self:end;width:min(46%,280px);height:26px;margin-bottom:-9px;border-radius:50%;background:#2e151040}
+.pickr{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 22px;margin-top:20px}.pickr p{font-size:18px}.pickr strong{font:700 22px/1.1 "Baloo Thambi 2",sans-serif}
+.pickr>div{display:flex;gap:6px}.pickr button{width:44px;height:44px;padding:9px;border:2px solid currentColor;border-radius:10px;background:none}.pickr button:hover{background:var(--fink);color:var(--field)}
+.pickr svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.cartb{border:2px solid transparent}.hero .btn{border-color:var(--cherry)}header .cartb{box-shadow:0 0 0 2px #ffffff40}
+.ph{position:relative}.ph>img{width:100%;height:100%;object-fit:cover}
+.ice{position:absolute;left:50%;bottom:7%;translate:-50% 0;rotate:-3deg;width:max-content;max-width:84%;padding:10px 22px 14px;border-radius:16px;background:#fffaf0;box-shadow:inset 0 0 0 3px #f1dcc0,0 6px 14px #2e151059;color:#7a1f12;font:400 clamp(24px,3vw,34px)/1.15 "Kaushan Script","Brush Script MT",cursive;text-align:center}
+.ice span{display:inline-block}.ice b{display:inline-block;font-weight:400}.ice .new{animation:ice .34s cubic-bezier(.3,1.6,.5,1)}
+@keyframes ice{from{transform:translateY(-22px) scale(1.7);opacity:0}}
+.flying{position:fixed;z-index:20;object-fit:cover;pointer-events:none}
+.card .pic:hover img{animation:wig .5s ease-in-out}
+@keyframes wig{25%{rotate:-2.5deg}60%{rotate:2deg}}
+.btn,.add{transition:transform .15s,background-color .2s}.btn:active,.add:active{transform:scale(.94)}
+dialog[open]{animation:up .32s cubic-bezier(.2,1.2,.4,1)}#cart[open]{animation:side .3s ease-out}
+@keyframes up{from{transform:translateY(60px) scale(.94)}}@keyframes side{from{transform:translateX(100%)}}
+.route{position:relative;margin:26px 0 14px;container-type:inline-size}.route img{width:clamp(96px,13vw,150px);margin-left:calc(100% - clamp(96px,13vw,150px))}
+.route i{display:block;height:6px;border-radius:3px;background:var(--butter)}.route p{display:flex;justify-content:space-between;padding-top:10px;font-weight:600;font-size:18px}
+@media(max-width:860px){.stage{padding:0 var(--g) 24px}.hero .stage .cake{width:min(86%,46vh);margin:0}}
+@media(max-width:620px){.ph>img{height:300px}.ice{font-size:26px}}
+@media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){
+.card .pic{animation:rise linear both;animation-timeline:view();animation-range:entry 0% cover 28%}
+@keyframes rise{from{transform:translateY(46px) rotate(-3deg) scale(.88)}}
+.route img{animation:ride linear both;animation-timeline:view();animation-range:cover 12% cover 62%}
+@keyframes ride{from{transform:translateX(calc(-100cqw + 100%)) rotate(0)}30%,70%{rotate:-3deg}}
+.pink .two img,.visit img{animation:zoom linear both;animation-timeline:view()}.pink .two>div,.visit{overflow:clip}
+@keyframes zoom{from{scale:1.12}to{scale:1}}}}
+@media(prefers-reduced-motion:reduce){*,dialog[open]{animation:none!important}}

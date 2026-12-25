@@ -15,6 +15,7 @@ Plain HTML, CSS and JavaScript, with no build step and no server. There is no ad
 | `js/config.js` | shop name, WhatsApp number, address, delivery areas and charges, times |
 | `js/products.js` | menu, prices and photo credits |
 | `js/shop.js` | how the shop works |
+| `js/motion.js` | everything that moves: the cakes in the top section, sprinkles, flying items |
 | `css/style.css` | the look |
 | `img/` | pictures |
 
