@@ -681,11 +681,18 @@ async function viewProduct(id) {
       <div class="ph"><div class="img" style="background-image:url('${esc(imgUrl(im.path))}')">${i ? "" : "<b>Main</b>"}</div>
         <div class="acts"><button type="button" data-mv="${i}" data-d="-1" title="Move left" ${i ? "" : "disabled"}>◀</button>
           <button type="button" data-rm="${im.id}" title="Delete photo">🗑</button>
-          <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < prod.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
+          <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < prod.images.length - 1 ? "" : "disabled"}>▶</button></div>
+        ${prod.variants ? `<select data-pv="${im.id}" title="Show this photo when the customer picks this colour">
+          <option value="">Any colour</option>${prod.variants.map(v => `<option ${v === im.variant ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>` : ""}</div>`).join("")
       + (prod.images.length < 8 ? `<label class="upload" id="up">📷<br>Add photos<input type="file" accept="image/*" multiple id="file"></label>` : "");
     el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       if (!confirm("Delete this photo?")) return;
       const r = await act(b, () => api("DELETE", `/products/${prod.id}/images/${b.dataset.rm}`), "Photo deleted");
+      if (r) photos(r);
+    });
+    el.querySelectorAll("[data-pv]").forEach(s => s.onchange = async () => {
+      const r = await act(s, () => api("PUT", `/products/${prod.id}/images/${s.dataset.pv}`, { variant: s.value }),
+        s.value ? `Shown when "${s.value}" is picked` : "Photo set to any colour");
       if (r) photos(r);
     });
     el.querySelectorAll("[data-mv]").forEach(b => b.onclick = async () => {

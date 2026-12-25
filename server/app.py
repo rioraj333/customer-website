@@ -249,8 +249,8 @@ def product_rows(where="1=1", args=()):
     ids = [r["id"] for r in rows]
     marks = ",".join("?" * len(ids))
     images, stock = {}, {}
-    for r in c.execute(f"SELECT id, product_id, path FROM product_images WHERE product_id IN ({marks}) ORDER BY sort, id", ids):
-        images.setdefault(r["product_id"], []).append({"id": r["id"], "path": r["path"]})
+    for r in c.execute(f"SELECT id, product_id, path, variant FROM product_images WHERE product_id IN ({marks}) ORDER BY sort, id", ids):
+        images.setdefault(r["product_id"], []).append({"id": r["id"], "path": r["path"], "variant": r["variant"]})
     for r in c.execute(f"SELECT product_id, variant, qty FROM stock WHERE product_id IN ({marks}) ORDER BY sort, variant", ids):
         stock.setdefault(r["product_id"], []).append((r["variant"], r["qty"]))
     out = []
@@ -283,6 +283,11 @@ def product_rows(where="1=1", args=()):
 
 def public_product(p):
     p = {k: v for k, v in p.items() if k not in ("active", "createdAt", "updatedAt")}
+    # variantImg: colour -> index of its first photo, so the shop can show it when that colour is picked
+    p["variantImg"] = {}
+    for n, i in enumerate(p["images"]):
+        if i["variant"] and i["variant"] in (p["variants"] or []):
+            p["variantImg"].setdefault(i["variant"], n)
     p["images"] = [i["path"] for i in p["images"]]
     return p
 
@@ -1232,6 +1237,19 @@ def register_routes(app):
             raise ApiError("Photo not found.", 404)
         c.execute("DELETE FROM product_images WHERE id=?", (iid,))
         remove_upload(row["path"])
+        return get_product(pid)
+
+    @app.put("/api/admin/products/<int:pid>/images/<int:iid>")
+    @admin_required
+    def set_image_variant(pid, iid):
+        p = get_product(pid)
+        v = str(body().get("variant") or "").strip()
+        if v and v not in (p["variants"] or []):
+            raise ApiError("That colour / design is not on this product.")
+        c = conn()
+        if not c.execute("SELECT 1 FROM product_images WHERE id=? AND product_id=?", (iid, pid)).fetchone():
+            raise ApiError("Photo not found.", 404)
+        c.execute("UPDATE product_images SET variant=? WHERE id=?", (v, iid))
         return get_product(pid)
 
     @app.post("/api/admin/products/<int:pid>/images/order")

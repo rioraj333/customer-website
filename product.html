@@ -98,10 +98,13 @@ loadShop().then(() => {
     </div>`;
 
   const thumbs = document.querySelector(".thumbs");
+  const showPhoto = i => {
+    document.getElementById("mainImg").style.backgroundImage = `url('${photos[i]}')`;
+    if (thumbs) thumbs.querySelectorAll(".tb").forEach(x => x.classList.toggle("on", +x.dataset.i === +i));
+  };
   if (thumbs) thumbs.onclick = e => {
     const b = e.target.closest(".tb"); if (!b) return;
-    document.getElementById("mainImg").style.backgroundImage = `url('${photos[b.dataset.i]}')`;
-    thumbs.querySelectorAll(".tb").forEach(x => x.classList.toggle("on", x === b));
+    showPhoto(b.dataset.i);
   };
 
   if (!p.soldOut) {
@@ -142,6 +145,8 @@ loadShop().then(() => {
       if (!b || b.disabled) return;
       variant = b.dataset.v;
       varEl.querySelectorAll(".variant").forEach(x => x.classList.toggle("on", x === b));
+      const pi = (p.variantImg || {})[variant];   // this colour's photo, if the owner set one
+      if (pi !== undefined && photos[pi]) showPhoto(pi);
       document.getElementById("varErr").style.display = "none";
       update();
     };

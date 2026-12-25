@@ -175,7 +175,12 @@ SCHEMA_V6 = """
 ALTER TABLE orders ADD COLUMN email TEXT NOT NULL DEFAULT ''
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]  # add new SQL strings here for future changes; never edit old ones
+# V7: a product photo can belong to one colour / design (the shop shows it when that colour is picked)
+SCHEMA_V7 = """
+ALTER TABLE product_images ADD COLUMN variant TEXT NOT NULL DEFAULT ''
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {

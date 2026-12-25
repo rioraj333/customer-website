@@ -759,3 +759,26 @@ def test_order_keeps_its_weight_and_zone(client):
     h = login(client)
     o = client.get("/api/admin/orders/1", headers=h).get_json()
     assert o["ship_zone"] == "Nearby states" and o["weight_g"] == 4500 and o["shipping"] == 4.5 * 80
+
+
+def test_photo_for_a_colour(client):
+    """A photo can be tied to one colour; the shop gets colour -> photo index."""
+    h = login(client)
+    pid = POTLI
+    for colour in ("red", "green"):
+        r = client.post(f"/api/admin/products/{pid}/images", data={"photo": (picture(colour), "p.png")}, headers=h,
+                        content_type="multipart/form-data")
+        assert r.status_code == 201
+    prod = r.get_json()
+    colour = prod["variants"][1]
+    new_id = prod["images"][-1]["id"]
+    r = client.put(f"/api/admin/products/{pid}/images/{new_id}", json={"variant": colour}, headers=h)
+    assert r.status_code == 200 and r.get_json()["images"][-1]["variant"] == colour
+    shop = client.get(f"/api/products/{pid}").get_json()
+    assert shop["variantImg"] == {colour: len(prod["images"]) - 1}
+    assert all(isinstance(i, str) for i in shop["images"])
+    # a colour the product doesn't have is refused; empty clears it
+    r = client.put(f"/api/admin/products/{pid}/images/{new_id}", json={"variant": "Purple"}, headers=h)
+    assert r.status_code == 400
+    client.put(f"/api/admin/products/{pid}/images/{new_id}", json={"variant": ""}, headers=h)
+    assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {}
