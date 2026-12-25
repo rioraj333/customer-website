@@ -19,6 +19,9 @@ const VARIANT_PRESETS = { "Red / Green / Mixed": ["Red", "Green", "Mixed colours
 let ME = null, CSRF = "", CATS = [], SETTINGS = {}, NEW_COUNT = 0;
 
 // ---------------------------------------------------------------- api
+// answers that come from the web server in front of the shop server, without a message of their own
+const BUSY = "The shop server isn't answering, so this was not saved. Wait a minute and try again.";
+const HTTP_ERRORS = { 413: "This photo file is too big. It must be under 12 MB.", 502: BUSY, 503: BUSY, 504: BUSY };
 async function api(method, path, data, isForm) {
   const opts = { method, headers: {}, credentials: "same-origin" };
   if (method !== "GET") opts.headers["X-CSRF-Token"] = CSRF;
@@ -29,7 +32,7 @@ async function api(method, path, data, isForm) {
   catch (e) { throw new Error("Can't reach the shop server. Check your internet connection."); }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== "/login") { ME = null; showLogin(); throw new Error(d.error || "Please log in."); }
-  if (!r.ok) throw new Error(d.error || `Something went wrong (${r.status}).`);
+  if (!r.ok) throw new Error(d.error || HTTP_ERRORS[r.status] || `The shop server could not do this (error ${r.status}). Please try again.`);
   return d;
 }
 
@@ -44,6 +47,93 @@ async function act(btn, fn, okMsg) {
   try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
   catch (e) { toast(e.message, true); }
   finally { if (btn) btn.disabled = false; }
+}
+
+// ---------------------------------------------------------------- adding photos
+const PHOTO_MAX_BYTES = 12 * 1024 * 1024 - 10000;   // the server's limit is for the whole message, a little more than the file
+// Uploads photos one after another. Returns the last good answer, how many were added, and why the others were not.
+async function uploadPhotos(files, path, room, progress) {
+  const out = { last: null, added: 0, errors: [] };
+  for (let k = 0; k < files.length; k++) {
+    const f = files[k];
+    try {
+      if (out.added >= room) throw new Error("There is no space for more pictures here. Delete one first.");
+      if (f.size > PHOTO_MAX_BYTES) throw new Error(`This photo file is too big (${(f.size / 1048576).toFixed(1)} MB). It must be under 12 MB.`);
+      progress(files.length > 1 ? `Uploading ${k + 1} of ${files.length}…` : "Uploading…");
+      const fd = new FormData(); fd.append("photo", f);
+      out.last = await api("POST", path, fd, true);
+      out.added++;
+    } catch (e) { out.errors.push([f.name, e.message]); }
+  }
+  return out;
+}
+// after the photos are drawn again: say what was added, and list each photo that was not, with the reason
+function photoResult(box, { added, errors }) {
+  if (added && !errors.length) return toast(added === 1 ? "Photo added ✓" : `${added} photos added ✓`);
+  if (!errors.length || !box) return;
+  box.insertAdjacentHTML("beforeend", `<div class="photo-errs" role="alert"><b>${errors.length === 1 ? "This photo was not added" : `${errors.length} photos were not added`}:</b>
+    <ul>${errors.map(([n, m]) => `<li><b>${esc(n)}</b><br>${esc(m)}</li>`).join("")}</ul></div>`);
+  box.lastElementChild.scrollIntoView({ block: "nearest" });
+  if (added) toast(added === 1 ? "The other photo was added ✓" : `The other ${added} photos were added ✓`);
+}
+
+// ---------------------------------------------------------------- unsaved changes
+// Each view guards its forms after drawing them. Leaving a page asks first if a guarded form differs from what was drawn or saved.
+let GUARDS = [], HERE = "";   // HERE = address of the page on screen
+const controls = g => [...g.el.querySelectorAll("input,select,textarea")].filter(x => x.type !== "file" && !g.skip.includes(x.id));
+const formState = g => JSON.stringify(controls(g).map(x => [x.id, x.type === "checkbox" ? x.checked : x.value]));
+const isDirty = g => g.el.isConnected && formState(g) !== g.saved;
+const unsaved = () => GUARDS.some(isDirty);
+function guard(el, skip = []) { if (el) { const g = { el, skip }; g.saved = formState(g); GUARDS.push(g); } }
+function markSaved(el) { GUARDS.filter(g => g.el === el).forEach(g => g.saved = formState(g)); }
+
+let asking = false;
+// true if nothing is unsaved, or the owner chooses to lose it
+function okToLeave() {
+  if (!unsaved()) return Promise.resolve(true);
+  if (asking) return Promise.resolve(false);
+  asking = true;
+  return new Promise(resolve => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "card confirm";
+    dlg.id = "leaveDlg";
+    dlg.innerHTML = `
+      <h2>You have unsaved changes</h2>
+      <p>If you leave this page now, the changes you made here will be lost. To keep them, go back and click Save.</p>
+      <div class="btns" style="margin-top:16px"><button class="btn" id="stay">Keep editing</button>
+        <button class="btn danger" id="leave">Leave without saving</button></div>`;
+    document.body.appendChild(dlg);
+    const done = ok => { asking = false; dlg.close(); dlg.remove(); if (ok) GUARDS = []; resolve(ok); };
+    dlg.addEventListener("cancel", e => { e.preventDefault(); done(false); });
+    dlg.querySelector("#stay").onclick = () => done(false);
+    dlg.querySelector("#leave").onclick = () => done(true);
+    dlg.showModal();
+  });
+}
+const goTo = async hash => { if (await okToLeave()) location.hash = hash || "#/"; };
+// menu and other links inside the admin
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || a.target || e.ctrlKey || e.metaKey || e.shiftKey || a.getAttribute("href") === location.hash || !unsaved()) return;
+  e.preventDefault();
+  goTo(a.getAttribute("href"));
+});
+// closing the tab or refreshing: the browser shows its own message
+window.addEventListener("beforeunload", e => { if (unsaved()) { e.preventDefault(); e.returnValue = ""; } });
+
+// Redraw the page after an action (a photo, a status) without losing what is typed in its other forms.
+// saved = the form that was just saved, if any
+async function redraw(view, saved) {
+  const typed = GUARDS.filter(g => g.el !== saved && isDirty(g)).flatMap(controls).filter(x => x.id)
+    .map(x => [x.id, x.type === "checkbox" ? x.checked : x.value]);
+  await view();
+  typed.forEach(([id, v]) => {
+    const x = document.getElementById(id);
+    if (!x) return;
+    if (x.type === "checkbox") x.checked = v; else x.value = v;
+    x.dispatchEvent(new Event("change"));
+    const box = x.closest("details"); if (box) box.open = true;
+  });
 }
 
 // ---------------------------------------------------------------- login
@@ -76,21 +166,23 @@ function showLogin(msg) {
 }
 
 async function logout() {
+  if (!await okToLeave()) return;
   await api("POST", "/logout").catch(() => {});
   ME = null; CSRF = ""; location.hash = ""; showLogin("You have logged out.");
 }
 
 // ---------------------------------------------------------------- shell
-const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/products", "🎁", "Products", "products"],
+const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/reports", "📈", "Sales report", "reports"], ["#/products", "🎁", "Products", "products"],
              ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
              ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"]];
 
 function shell(active, html) {
+  GUARDS = [];
   $("#app").innerHTML = `
     <div class="shell">
       <aside class="side">
         <a class="brand" href="#/"><img src="../images/brand/icon.svg" alt=""><span><b>${esc(SETTINGS.shopName || "Shop")}</b><small>Shop admin</small></span></a>
-        <nav class="nav">${NAV.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
+        <nav class="nav">${NAV.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
         <div class="bottom">
           <a href="../" target="_blank" rel="noopener">↗ View website</a>
           <button id="logoutBtn">⎋ Log out (${esc(ME)})</button>
@@ -111,9 +203,17 @@ async function start() {
   route();
 }
 
-window.addEventListener("hashchange", () => ME && route());
+window.addEventListener("hashchange", () => {
+  if (!ME) return;
+  if (unsaved()) {   // the Back button: keep this page's address while asking
+    const to = location.hash;
+    history.pushState(null, "", HERE || "#/");
+    goTo(to);
+  } else route();
+});
 
 async function route() {
+  HERE = location.hash;
   const h = location.hash.replace(/^#/, "") || "/";
   const parts = h.split("?")[0].split("/").filter(Boolean);
   try {
@@ -123,6 +223,7 @@ async function route() {
     if (parts[0] === "orders" && parts[1] && parts[2] === "print") return viewSlip(+parts[1]);
     if (parts[0] === "orders" && parts[1]) return viewOrder(+parts[1]);
     if (parts[0] === "orders") return viewOrders(new URLSearchParams(h.split("?")[1] || ""), d);
+    if (parts[0] === "reports") return viewReport(new URLSearchParams(h.split("?")[1] || ""), d.todayDate);
     if (parts[0] === "products" && parts[1]) return viewProduct(parts[1] === "new" ? null : +parts[1]);
     if (parts[0] === "products") return viewProducts();
     if (parts[0] === "inventory") return viewInventory();
@@ -170,11 +271,11 @@ function viewDashboard(d) {
       <td>${eventCell(o)}</td><td class="right">${rupee(o.total)}</td><td>${statusPill(o.status)}</td></tr>`).join("");
   shell("dash", `
     <div class="top"><h1>Hello, ${esc(ME)} 👋</h1><a class="btn" href="#/products/new">+ Add product</a></div>
-    <div class="stats">
+    <div class="stats six">
       <a class="stat ${d.counts.New ? "hl" : ""}" href="#/orders?status=New"><small>New orders</small><b>${d.counts.New}</b><span>waiting for you to confirm</span></a>
-      <div class="stat"><small>Today</small><b>${rupee(d.today.amount)}</b><span>${d.today.orders} order${d.today.orders === 1 ? "" : "s"}</span></div>
-      <div class="stat"><small>This month</small><b>${rupee(d.month.amount)}</b><span>${d.month.orders} order${d.month.orders === 1 ? "" : "s"}</span></div>
-      <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${d.unpaid.orders} order${d.unpaid.orders === 1 ? "" : "s"}</span></a>
+      <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)}</span></a>
+      ${[["Today's sales", d.today, "today"], ["This month", d.month, "month"], ["Last month", d.lastMonth, "last-month"], ["Last 12 months", d.year, "year"]].map(([t, s, r]) =>
+        `<a class="stat" href="#/reports?range=${r}"><small>${t}</small><b>${rupee(s.amount)}</b><span>${orderCount(s.orders)} · see report →</span></a>`).join("")}
     </div>
     <div class="grid2">
       <div class="stack">
@@ -205,6 +306,92 @@ function bindRowLinks() {
     if (e.target.closest("a,button,input,select")) return;  // links and buttons in the row do their own thing
     location.hash = tr.dataset.href;
   });
+}
+
+// ---------------------------------------------------------------- sales report
+const orderCount = n => `${n} order${n === 1 ? "" : "s"}`;
+const isoDate = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);  // m counts from 0 and may go below it
+const REPORT_RANGES = [["today", "Today"], ["month", "This month"], ["last-month", "Last month"], ["year", "Last 12 months"]];
+function reportRange(name, today) {
+  const [y, m] = [+today.slice(0, 4), +today.slice(5, 7) - 1];
+  return { today: [today, today], month: [isoDate(y, m, 1), today], "last-month": [isoDate(y, m - 1, 1), isoDate(y, m, 0)],
+           year: [isoDate(y, m - 11, 1), today] }[name];
+}
+const reportDay = (iso, opts) => new Date(iso + (iso.length === 7 ? "-01" : "") + "T00:00:00").toLocaleDateString("en-IN", opts);
+
+async function viewReport(qs, today) {
+  document.title = "Sales report | Shop admin";
+  const own = qs.get("from") && qs.get("to");
+  const range = own ? "" : reportRange(qs.get("range"), today) ? qs.get("range") : "month";
+  const [from, to] = own ? [qs.get("from"), qs.get("to")] : reportRange(range, today);
+  let d = null, problem = "";
+  try { d = await api("GET", `/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`); }
+  catch (e) { if (!ME) return; problem = e.message; }
+  const long = { day: "numeric", month: "short", year: "numeric" };
+  const rowName = r => d.by === "month" ? reportDay(r.date, { month: "long", year: "numeric" }) : reportDay(r.date, { weekday: "short", ...long });
+  const t = d && d.totals;
+  shell("reports", `
+    <div class="top"><h1>Sales report</h1>${t && t.orders ? `<button class="btn ghost" id="csv">⬇ Download for Excel</button>` : ""}</div>
+    <div class="tabs">${REPORT_RANGES.map(([k, n]) => `<a class="tab ${k === range ? "on" : ""}" href="#/reports?range=${k}">${n}</a>`).join("")}</div>
+    <form class="filters dates" id="rf">
+      <label>From <input type="date" id="rfrom" value="${esc(from)}" max="${esc(today)}" required></label>
+      <label>To <input type="date" id="rto" value="${esc(to)}" max="${esc(today)}" required></label>
+      <button class="btn">Show report</button>
+    </form>
+    ${problem ? `<div class="card"><p class="empty">${esc(problem)}</p></div>` : `
+    <p class="muted report-dates">${d.from === d.to ? reportDay(d.from, long) : `${reportDay(d.from, long)} to ${reportDay(d.to, long)}`}</p>
+    <div class="stats">
+      <div class="stat"><small>Sales</small><b>${rupee(t.amount)}</b><span>gifts ${rupee(t.gifts)} + delivery ${rupee(t.delivery)}</span></div>
+      <div class="stat"><small>Orders</small><b>${t.orders}</b><span>${t.pieces.toLocaleString("en-IN")} pieces</span></div>
+      <div class="stat"><small>Paid</small><b>${rupee(t.paid)}</b><span>money received</span></div>
+      <div class="stat"><small>Not paid yet</small><b>${rupee(t.unpaid)}</b><span>still to collect</span></div>
+    </div>
+    ${t.orders ? `
+    ${d.rows.length > 1 ? `<div class="card" style="margin-bottom:20px"><h2>Sales by ${d.by}</h2>${salesChart(d, rowName)}</div>` : ""}
+    <div class="grid2">
+      <div class="card table-wrap"><h2>${d.by === "month" ? "Each month" : "Days with sales"}</h2>
+        <table><thead><tr><th>${d.by === "month" ? "Month" : "Date"}</th><th class="right">Orders</th><th class="right hide-m">Pieces</th><th class="right">Sales</th></tr></thead>
+        <tbody>${d.rows.filter(r => d.by === "month" || r.orders).reverse().map(r => `<tr><td>${rowName(r)}</td><td class="right">${r.orders}</td><td class="right hide-m">${r.pieces.toLocaleString("en-IN")}</td><td class="right"><b>${rupee(r.amount)}</b></td></tr>`).join("")}</tbody></table>
+      </div>
+      <div class="card table-wrap"><h2>Best-selling gifts <span class="small muted">(without delivery)</span></h2>
+        <table><tbody>${d.top.map(p => `<tr class="click" data-href="#/products/${p.id}"><td>${esc(p.name)}<div class="small muted">${p.pieces.toLocaleString("en-IN")} pieces</div></td><td class="right"><b>${rupee(p.amount)}</b></td></tr>`).join("")}</tbody></table>
+      </div>
+    </div>` : `<div class="card"><p class="empty">No sales on these dates.</p></div>`}
+    <p class="small muted" style="margin-top:14px">Orders are counted on the day they were placed.${d.cancelled.orders ? ` Not counted: ${orderCount(d.cancelled.orders)} cancelled (${rupee(d.cancelled.amount)}).` : " Cancelled orders are not counted."}</p>`}`);
+  $("#rf").onsubmit = e => {
+    e.preventDefault();
+    const [a, b] = [$("#rfrom").value, $("#rto").value];
+    if (a > b) return toast("The From date must be before the To date.", true);
+    location.hash = `#/reports?from=${a}&to=${b}`;
+  };
+  if ($("#csv")) $("#csv").onclick = () => {
+    const lines = [[d.by === "month" ? "Month" : "Date", "Orders", "Pieces", "Sales (Rs)"], ...d.rows.map(r => [r.date, r.orders, r.pieces, r.amount]), ["Total", t.orders, t.pieces, t.amount]];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.map(l => l.join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = `sales-${d.from}-to-${d.to}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  bindRowLinks();
+}
+
+// one bar for each day or month; point at a bar (or tap it) to see its numbers
+function salesChart(d, rowName) {
+  const most = Math.max(...d.rows.map(r => r.amount), 1);
+  const size = 10 ** Math.floor(Math.log10(most / 2));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map(n => n * size).find(s => s * 3 >= most) || most);
+  const top = Math.ceil(most / step) * step;
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const short = n => n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)} Cr` : n >= 1e5 ? `₹${+(n / 1e5).toFixed(2)} L` : rupee(n);
+  const n = d.rows.length, every = Math.ceil(n / 6);
+  const label = r => d.by === "month" ? reportDay(r.date, { month: "short", year: "2-digit" }) : reportDay(r.date, { day: "numeric", month: "short" });
+  return `<div class="chart" role="group" aria-label="Sales by ${d.by}">
+    ${ticks.map(v => `<div class="tick" style="bottom:${v / top * 100}%"><span>${short(v)}</span></div>`).join("")}
+    <div class="bars">${d.rows.map((r, i) => `<div class="col" tabindex="0" aria-label="${esc(`${rowName(r)}: ${rupee(r.amount)}, ${orderCount(r.orders)}`)}">
+      ${r.amount ? `<i style="height:${r.amount / top * 100}%"></i>` : ""}
+      <div class="tip ${i < n / 3 ? "l" : i >= n * 2 / 3 ? "r" : ""}"><b>${rupee(r.amount)}</b>${rowName(r)}<br>${orderCount(r.orders)}</div>
+      ${i % every === 0 ? `<em class="${i && i > n - 1 - every / 2 ? "end" : ""}">${label(r)}</em>` : ""}</div>`).join("")}</div>
+  </div>`;
 }
 
 // ---------------------------------------------------------------- orders
@@ -327,7 +514,7 @@ async function viewOrder(id) {
           <p class="small muted" style="margin-bottom:12px">${o.pay_pref ? `Customer chose: <b>${esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref)}</b>` : "Agree the payment with the customer, then mark it here when the money comes in."}${o.payment_ref ? `<br>Reference: <b>${esc(o.payment_ref)}</b>` : ""}</p>
           ${o.payment_status === "Paid"
             ? `<button class="btn ghost sm" id="unpay">Mark as not paid</button>`
-            : `<div class="btns"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref || "UPI") ? "selected" : ""}>${m}</option>`).join("")}</select>
+            : `<div class="btns" id="payBox"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref || "UPI") ? "selected" : ""}>${m}</option>`).join("")}</select>
                <input id="pref" placeholder="UPI ref no. (optional)" maxlength="60" style="max-width:200px">
                <button class="btn sm" id="pay">✓ Mark as paid</button></div>`}
         </div>
@@ -339,20 +526,22 @@ async function viewOrder(id) {
     if (st === "Cancelled" && !confirm(`Cancel order ${o.number}? The items will go back into stock.`)) return;
     const done = await act(b, () => api("POST", `/orders/${o.id}/status`, { status: st }), `Order moved to ${st}`);
     if (done) {
-      viewOrder(o.id);
+      redraw(() => viewOrder(o.id));
       if (st !== "New" && confirm(`Send ${o.customer_name} a WhatsApp message that the order is ${st.toLowerCase()}?`))
         window.open(waUrl(o.phone, customerMessage(done, st)), "_blank");
     }
   });
   const pay = $("#pay"), unpay = $("#unpay");
-  if (pay) pay.onclick = async () => { if (await act(pay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Paid", method: $("#pm").value, ref: $("#pref").value }), "Marked as paid")) viewOrder(o.id); };
-  if (unpay) unpay.onclick = async () => { if (await act(unpay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Pending" }), "Marked as not paid")) viewOrder(o.id); };
+  if (pay) pay.onclick = async () => { if (await act(pay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Paid", method: $("#pm").value, ref: $("#pref").value }), "Marked as paid")) redraw(() => viewOrder(o.id), $("#payBox")); };
+  if (unpay) unpay.onclick = async () => { if (await act(unpay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Pending" }), "Marked as not paid")) redraw(() => viewOrder(o.id)); };
   $("#noteForm").onsubmit = async e => {
     e.preventDefault();
     if (!$("#note").value.trim()) return;
-    if (await act(null, () => api("POST", `/orders/${o.id}/note`, { note: $("#note").value }), "Note added")) viewOrder(o.id);
+    if (await act(null, () => api("POST", `/orders/${o.id}/note`, { note: $("#note").value }), "Note added")) redraw(() => viewOrder(o.id), $("#noteForm"));
   };
-  $("#mailBill").onclick = () => emailBill(o, () => viewOrder(o.id));
+  $("#mailBill").onclick = () => emailBill(o, () => redraw(() => viewOrder(o.id)));
+  guard($("#noteForm"));
+  guard($("#payBox"));
   $("#copyAddr").onclick = () => {
     const t = `${o.customer_name}\n${o.address}\n${o.city} - ${o.pincode}\nPhone: ${o.phone}`;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Address copied"), () => prompt("Copy the address:", t));
@@ -552,7 +741,7 @@ async function viewProduct(id) {
         </div>
         <div class="card">
           <h2>Photos</h2>
-          ${id ? `<p class="small muted" style="margin-bottom:12px">The first photo is the main one. Photos are cropped to a square automatically. Up to 8.</p>
+          ${id ? `<p class="small muted" style="margin-bottom:12px">The first photo is the main one. Photos are cropped to a square automatically. Up to 8. JPG, PNG or WebP, at least 400 × 400 pixels, under 12 MB.</p>
             <div class="photos" id="photos"></div>`
             : `<p class="muted small">Save the product first, then you can add photos.</p>`}
         </div>
@@ -680,6 +869,7 @@ async function viewProduct(id) {
   function photos(prod) {
     const el = $("#photos");
     if (!el) return;
+    const clean = !unsaved();   // photos save by themselves, so they don't count as unsaved changes
     const keep = rows.map(r => r[2]);   // photo ids chosen in the colour list (not saved yet)
     images = prod.images;
     rows.forEach((r, k) => { if (keep[k] && !images.some(im => String(im.id) === String(keep[k]))) r[2] = ""; });
@@ -691,6 +881,7 @@ async function viewProduct(id) {
           <button type="button" data-rm="${im.id}" title="Delete photo">🗑</button>
           <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < prod.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
       + (prod.images.length < 8 ? `<label class="upload" id="up">📷<br>Add photos<input type="file" accept="image/*" multiple id="file"></label>` : "");
+    if (clean) markSaved($("#prodForm"));
     el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       if (!confirm("Delete this photo?")) return;
       const r = await act(b, () => api("DELETE", `/products/${prod.id}/images/${b.dataset.rm}`), "Photo deleted");
@@ -704,19 +895,15 @@ async function viewProduct(id) {
     });
     const file = $("#file");
     if (file) file.onchange = async () => {
-      const files = [...file.files].slice(0, 8 - prod.images.length);
-      let latest = prod;
-      for (let k = 0; k < files.length; k++) {
-        $("#up").innerHTML = `Uploading ${k + 1} of ${files.length}…`;
-        const fd = new FormData(); fd.append("photo", files[k]);
-        try { latest = await api("POST", `/products/${prod.id}/images`, fd, true); }
-        catch (e) { toast(`${files[k].name}: ${e.message}`, true); }
-      }
-      photos(latest);
-      if (files.length) toast(files.length === 1 ? "Photo added" : `${files.length} photos added`);
+      const up = $("#up");
+      const res = await uploadPhotos([...file.files], `/products/${prod.id}/images`, 8 - prod.images.length, t => up.textContent = t);
+      if (!up.isConnected) return;   // the owner has gone to another page
+      photos(res.last || prod);
+      photoResult(el, res);
     };
   }
   if (id) photos(p);
+  guard($("#prodForm"));
 
   $("#prodForm").onsubmit = async e => {
     e.preventDefault();
@@ -739,6 +926,7 @@ async function viewProduct(id) {
       $("#saveBtn").disabled = true;
       const r = await api(id ? "PUT" : "POST", id ? `/products/${id}` : "/products", data);
       toast(id ? "Saved ✓" : "Product added ✓ Now add photos.");
+      GUARDS = [];
       if (!id) location.hash = `#/products/${r.id}`; else viewProduct(id);
     } catch (x) { $("#perr").textContent = x.message; }
     finally { const b = $("#saveBtn"); if (b) b.disabled = false; }
@@ -747,7 +935,7 @@ async function viewProduct(id) {
   if (del) del.onclick = async () => {
     if (!confirm(`Delete "${p.name}"? This can't be undone.`)) return;
     const r = await act(del, () => api("DELETE", `/products/${id}`));
-    if (r) { toast(r.deleted ? "Product deleted" : r.message); location.hash = "#/products"; }
+    if (r) { GUARDS = []; toast(r.deleted ? "Product deleted" : r.message); location.hash = "#/products"; }
   };
 }
 
@@ -874,17 +1062,19 @@ async function viewOccasions() {
     </div>`);
   document.querySelectorAll("[data-mv]").forEach(b => b.onclick = async () => {
     const slugs = swapped(CATS.map(c => c.slug), +b.dataset.mv, +b.dataset.d);
-    if (await act(b, () => api("POST", "/categories/order", { slugs }))) viewOccasions();
+    if (await act(b, () => api("POST", "/categories/order", { slugs }))) redraw(viewOccasions);
   });
   document.querySelectorAll("[data-odel]").forEach(b => b.onclick = async () => {
-    if (await deleteOccasion(CATS.find(c => c.slug === b.dataset.odel))) viewOccasions();
+    if (await deleteOccasion(CATS.find(c => c.slug === b.dataset.odel))) redraw(viewOccasions);
   });
+  guard($("#newOcc"));
   $("#newOcc").onsubmit = async e => {
     e.preventDefault(); $("#oerr").textContent = "";
     try {
       $("#obtn").disabled = true;
       const r = await api("POST", "/categories", { name: $("#o_name").value, note: $("#o_note").value });
       CATS = r.categories; toast("Occasion added ✓ Now add a photo.");
+      GUARDS = [];
       location.hash = `#/occasions/${encodeURIComponent(r.slug)}`;
     } catch (x) { $("#oerr").textContent = x.message; }
     finally { const b = $("#obtn"); if (b) b.disabled = false; }
@@ -914,7 +1104,7 @@ async function viewOccasion(slug) {
       <div class="stack">
         <div class="card">
           <h2>Photo</h2>
-          <p class="small muted" style="margin-bottom:12px">Shown on the home page. Cropped to a square.</p>
+          <p class="small muted" style="margin-bottom:12px">Shown on the home page. Cropped to a square. JPG, PNG or WebP, at least 300 × 300 pixels, under 12 MB.</p>
           <div class="photos"><div class="ph"><div class="img" style="background-image:url('${esc(imgUrl(c.img))}')"></div></div>
             <label class="upload" id="up">📷<br>${c.img ? "Change photo" : "Add photo"}<input type="file" accept="image/*" id="file"></label></div>
         </div>
@@ -930,14 +1120,14 @@ async function viewOccasion(slug) {
     } catch (x) { $("#oerr").textContent = x.message; }
     finally { const b = $("#obtn"); if (b) b.disabled = false; }
   };
-  $("#odel").onclick = async () => { if (await deleteOccasion(c)) location.hash = "#/occasions"; };
+  guard($("#occForm"));
+  $("#odel").onclick = async () => { if (await deleteOccasion(c)) { GUARDS = []; location.hash = "#/occasions"; } };
   $("#file").onchange = async () => {
-    const f = $("#file").files[0]; if (!f) return;
-    $("#up").innerHTML = "Uploading…";
-    const fd = new FormData(); fd.append("photo", f);
-    try { await api("POST", `/categories/${encodeURIComponent(slug)}/image`, fd, true); toast("Photo saved ✓"); }
-    catch (x) { toast(x.message, true); }
-    viewOccasion(slug);
+    const up = $("#up"), f = $("#file").files[0]; if (!f) return;
+    const res = await uploadPhotos([f], `/categories/${encodeURIComponent(slug)}/image`, 1, t => up.textContent = t);
+    if (!up.isConnected) return;   // the owner has gone to another page
+    await redraw(() => viewOccasion(slug));
+    photoResult($(".photos"), res);
   };
 }
 
@@ -1001,7 +1191,7 @@ function pictureManager(el, show, max, after) {
           <button type="button" data-rm="${im.id}" title="Delete picture">🗑</button>
           <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < show.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")}
       ${show.images.length < max ? `<label class="upload wide">📷<br>Add pictures<input type="file" accept="image/*" multiple></label>` : ""}</div>
-    <p class="small muted" style="margin-top:8px">${picCount(show.images.length)} of up to ${max}. Wide pictures work best (cropped to 1600 × 640). Keep the left side plain if the slideshow has words.</p>`;
+    <p class="small muted" style="margin-top:8px">${picCount(show.images.length)} of up to ${max}. Use wide pictures: best 1600 × 640 pixels, at least 1000 × 400. JPG, PNG or WebP, under 12 MB. Keep the left side plain if the slideshow has words.</p>`;
   const reload = d => after(show.kind === "default" ? d.default : d.slides.find(x => x.id === show.id));
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
     if (!confirm("Delete this picture?")) return;
@@ -1015,16 +1205,11 @@ function pictureManager(el, show, max, after) {
   });
   const file = el.querySelector("input[type=file]");
   if (file) file.onchange = async () => {
-    const files = [...file.files].slice(0, max - show.images.length);
-    let last = null;
-    for (let k = 0; k < files.length; k++) {
-      file.parentElement.firstChild.textContent = `Uploading ${k + 1} of ${files.length}…`;
-      const fd = new FormData(); fd.append("photo", files[k]);
-      try { last = await api("POST", `/slides/${show.id}/images`, fd, true); }
-      catch (e) { toast(`${files[k].name}: ${e.message}`, true); }
-    }
-    if (last) { toast(files.length === 1 ? "Picture added" : `${files.length} pictures added`); reload(last); }
-    else reload(await api("GET", "/slides"));
+    const up = file.parentElement;
+    const res = await uploadPhotos([...file.files], `/slides/${show.id}/images`, max - show.images.length, t => up.textContent = t);
+    if (!up.isConnected) return;   // the owner has gone to another page
+    if (res.last) reload(res.last); else after(show);
+    photoResult(el, res);
   };
 }
 const thumbStrip = show => `<div class="strip">${show.images.slice(0, 4).map(im => `<span style="background-image:url('${esc(imgUrl(im.path))}')"></span>`).join("")}
@@ -1066,15 +1251,16 @@ async function viewSlides() {
     </div>` : ""}`);
   document.querySelectorAll("[data-smv]").forEach(b => b.onclick = async () => {
     const ids = swapped(d.slides.map(s => s.id), +b.dataset.smv, +b.dataset.d);
-    if (await act(b, () => api("POST", "/slides/order", { ids }))) viewSlides();
+    if (await act(b, () => api("POST", "/slides/order", { ids }))) redraw(viewSlides);
   });
   if (!def) return;
   const pics = show => pictureManager($("#defPics"), show, d.maxImages, pics);
   pics(def);
   bindWords();
+  guard($("#defForm"));
   $("#defForm").onsubmit = async e => {
     e.preventDefault(); $("#derr").textContent = "";
-    try { $("#dbtn").disabled = true; await api("PUT", `/slides/${def.id}`, readWords()); toast("Saved ✓"); }
+    try { $("#dbtn").disabled = true; await api("PUT", `/slides/${def.id}`, readWords()); markSaved($("#defForm")); toast("Saved ✓"); }
     catch (x) { $("#derr").textContent = x.message; }
     finally { const b = $("#dbtn"); if (b) b.disabled = false; }
   };
@@ -1120,6 +1306,7 @@ async function viewSlide(id) {
     </form>`);
   bindWords();
   if (id) { const pics = show => pictureManager($("#pics"), show, d.maxImages, pics); pics(s); }
+  guard($("#slideForm"));
   $("#slideForm").onsubmit = async e => {
     e.preventDefault(); $("#serr").textContent = "";
     const data = { ...readWords(), startDate: $("#s_start").value, endDate: $("#s_end").value, active: $("#s_active").checked };
@@ -1127,6 +1314,7 @@ async function viewSlide(id) {
       $("#sbtn").disabled = true;
       const r = await api(id ? "PUT" : "POST", id ? `/slides/${id}` : "/slides", data);
       toast(id ? "Saved ✓" : "Slideshow added ✓ Now add its pictures.");
+      GUARDS = [];
       if (!id) location.hash = `#/slides/${r.id}`; else viewSlide(id);
     } catch (x) { $("#serr").textContent = x.message; }
     finally { const b = $("#sbtn"); if (b) b.disabled = false; }
@@ -1134,7 +1322,7 @@ async function viewSlide(id) {
   const del = $("#sdel");
   if (del) del.onclick = async () => {
     if (!confirm(`Delete the slideshow "${s.title}" and its pictures?`)) return;
-    if (await act(del, () => api("DELETE", `/slides/${id}`), "Slideshow deleted")) location.hash = "#/slides";
+    if (await act(del, () => api("DELETE", `/slides/${id}`), "Slideshow deleted")) { GUARDS = []; location.hash = "#/slides"; }
   };
 }
 
@@ -1216,6 +1404,7 @@ async function viewDelivery() {
   }
   let t = null, seq = 0;
   async function calc() {
+    if (!$("#cOut")) return;   // the owner has already gone to another page
     const out = $("#cOut"), pin = $("#c_pin").value.trim(), w = +$("#c_w").value || 0, v = +$("#c_v").value || 0;
     if (!/^\d{6}$/.test(pin)) { out.innerHTML = `<p class="muted">Type the customer's 6-digit PIN code.</p>`; return; }
     const mine = ++seq;  // only the newest answer is shown, even if an older one arrives late
@@ -1238,11 +1427,13 @@ async function viewDelivery() {
   // the shop's own state name, for the zone notes
   api("POST", "/delivery/quote", { shipping: cfg, pin: cfg.shopPincode, weightKg: 0 }).then(q => { shopState = q.state || ""; notes(); }).catch(() => {});
   notes(); grid(); calc();
+  guard($("#delForm"));
   $("#delForm").onsubmit = async e => {
     e.preventDefault(); $("#derr").textContent = "";
     try {
       $("#dbtn").disabled = true;
       await api("PUT", "/delivery", { shipping: read(), freeShippingAbove: $("#d_free").value || 0 });
+      markSaved($("#delForm"));
       SETTINGS = await api("GET", "/settings");
       toast("Delivery charges saved ✓");
     } catch (x) { $("#derr").textContent = x.message; }
@@ -1288,12 +1479,14 @@ async function viewSettings() {
         <button class="btn" id="pwbtn">Change password</button>
       </form>
     </div>`);
+  guard($("#sf"));
+  guard($("#pwf"), ["pw0"]);   // browsers fill in the current password by themselves
   $("#sf").onsubmit = async e => {
     e.preventDefault(); $("#serr").textContent = "";
     const data = {};
     ["shopName", "tagline", "whatsapp", "phone", "email", "mapQuery", "upiId", "minOrderValue", "customDays",
      "lowStockAt", "festivalTitle", "festivalNote", "instagram", "facebook", "address", "hours"].forEach(k => data[k] = $("#s_" + k).value);
-    try { $("#sbtn").disabled = true; SETTINGS = await api("PUT", "/settings", data); toast("Settings saved ✓"); viewSettings(); }
+    try { $("#sbtn").disabled = true; SETTINGS = await api("PUT", "/settings", data); toast("Settings saved ✓"); redraw(viewSettings, $("#sf")); }
     catch (x) { $("#serr").textContent = x.message; }
     finally { const b = $("#sbtn"); if (b) b.disabled = false; }
   };

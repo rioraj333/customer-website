@@ -279,3 +279,38 @@ dialog.confirm p{margin-bottom:8px}
 .quote .big{border-top:1px solid var(--line);padding-top:8px;font-size:17px}
 .quote .big b{color:var(--rose-dark)}
 .quote .ok{color:var(--ok)}
+
+/* sales report */
+.stats.six{grid-template-columns:repeat(3,1fr)}
+a.stat:hover{border-color:var(--rose)}
+.dates{align-items:center}
+.dates label{display:flex;align-items:center;gap:8px;font-size:14px}
+.dates input{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.report-dates{margin-bottom:12px}
+.chart{position:relative;height:220px;margin:14px 0 30px 64px}
+.chart .tick{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.chart .tick span{position:absolute;right:100%;top:0;transform:translateY(-50%);padding-right:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.chart .bars{position:absolute;inset:0;display:flex}
+.chart .col{flex:1;min-width:0;position:relative;display:flex;align-items:flex-end;justify-content:center;outline:none}
+.chart .col:hover,.chart .col:focus{background:rgba(138,75,85,.08)}
+.chart i{width:calc(100% - 2px);max-width:24px;min-height:2px;background:var(--rose);border-radius:4px 4px 0 0}
+.chart em{position:absolute;top:100%;left:50%;transform:translateX(-50%);padding-top:8px;font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
+.chart em.end{left:auto;right:0;transform:none}
+.chart .tip{display:none;position:absolute;bottom:60%;left:50%;transform:translateX(-50%);z-index:5;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(92,47,56,.16);padding:8px 12px;font-size:13px;color:var(--muted);white-space:nowrap;pointer-events:none}
+.chart .tip b{display:block;font-size:16px;color:var(--ink)}
+.chart .tip.l{left:0;transform:none}
+.chart .tip.r{left:auto;right:0;transform:none}
+.chart .col:hover .tip,.chart .col:focus .tip{display:block}
+@media (max-width:900px){
+  .nav a.side-only{display:none}  /* phones: open it from the dashboard's sales boxes */
+  .stats,.stats.six{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .stat{padding:14px}
+  .stat b{font-size:22px}
+  .chart{margin-left:52px}
+}
+
+/* photos that could not be added, with the reason */
+.photo-errs{flex-basis:100%;margin-top:12px;background:#fdecec;border:1px solid #f2c6c6;border-radius:10px;padding:12px 14px;font-size:14px}
+.photo-errs>b{color:var(--bad)}
+.photo-errs ul{margin:6px 0 0 18px;display:grid;gap:6px}
+.photo-errs li b{font-weight:600;overflow-wrap:anywhere}

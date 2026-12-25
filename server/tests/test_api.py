@@ -232,6 +232,50 @@ def test_order_list_pages(client):
     assert d["per"] == 20 and len(d["orders"]) == 5
 
 
+def test_sales_report(client, app_mod):
+    import db
+    h = login(client)
+    report = lambda a, b: client.get(f"/api/admin/reports/sales?from={a}&to={b}", headers=h)
+    for _ in range(6):
+        assert order(client, [{"id": KUMKUM, "qty": 30}]).status_code == 201
+    now = datetime.date.today()
+    month = now.replace(day=1)
+    last_end = month - datetime.timedelta(days=1)
+    last_start = last_end.replace(day=1)
+    at = lambda d, hh, mm: int(datetime.datetime(d.year, d.month, d.day, hh, mm).timestamp())
+    c = db.connect(app_mod.DB_PATH)
+    # first and last minute of last month, the minute before and after it, a cancelled one, and one from 2 years ago
+    times = [at(last_start, 0, 0), at(last_end, 23, 59), at(last_start - datetime.timedelta(days=1), 23, 59), at(month, 0, 0),
+             at(last_end, 12, 0), at(now - datetime.timedelta(days=730), 12, 0)]
+    for i, t in enumerate(times, 1):
+        c.execute("UPDATE orders SET created_at=?, subtotal=1000, shipping=50, total=1050 WHERE id=?", (t, i))
+    c.execute("UPDATE orders SET status='Cancelled' WHERE id=5")
+    c.execute("UPDATE orders SET payment_status='Paid' WHERE id=1")
+    c.close()
+    d = report(last_start, last_end).get_json()
+    assert d["totals"] == {"orders": 2, "pieces": 60, "amount": 2100, "gifts": 2000, "delivery": 100, "paid": 1050, "unpaid": 1050}
+    assert d["cancelled"] == {"orders": 1, "amount": 1050}
+    assert d["by"] == "day" and len(d["rows"]) == last_end.day
+    assert d["rows"][0]["amount"] == d["rows"][-1]["amount"] == 1050
+    assert d["top"][0]["id"] == KUMKUM and d["top"][0]["pieces"] == 60
+    dash = client.get("/api/admin/dashboard", headers=h).get_json()
+    assert dash["lastMonth"] == {"orders": 2, "amount": 2100}
+    assert dash["month"] == {"orders": 1, "amount": 1050} and dash["year"] == {"orders": 4, "amount": 4200}
+    year = report(app_mod.months_back(month, 11), now).get_json()
+    assert year["by"] == "month" and len(year["rows"]) == 12 and year["totals"]["orders"] == 4
+    assert report(now, last_start).status_code == 400 and report("", now).status_code == 400
+    assert report("2001-01-01", now).status_code == 400  # too long
+
+
+def test_months_back(app_mod):
+    assert app_mod.months_back(datetime.date(2026, 12, 1), 11) == datetime.date(2026, 1, 1)
+    assert app_mod.months_back(datetime.date(2026, 1, 1), 1) == datetime.date(2025, 12, 1)
+
+
+def test_sales_report_needs_login(client):
+    assert client.get("/api/admin/reports/sales?from=2026-01-01&to=2026-01-31").status_code == 401
+
+
 def test_email_bill(client, tmp_path, monkeypatch):
     import email
     h = login(client)
@@ -524,7 +568,7 @@ def picture(colour="orange", size=(1000, 1000)):
 
 
 def add_picture(client, h, sid, colour="orange"):
-    r = client.post(f"/api/admin/slides/{sid}/images", data={"photo": (picture(colour), "p.png")}, headers=h,
+    r = client.post(f"/api/admin/slides/{sid}/images", data={"photo": (picture(colour, (1600, 640)), "p.png")}, headers=h,
                     content_type="multipart/form-data")
     assert r.status_code == 201, r.get_json()
     return r.get_json()
@@ -640,6 +684,31 @@ def test_v2_database_upgrades_to_slides(tmp_path):
     assert c.execute("SELECT COUNT(*) FROM slides WHERE kind='season'").fetchone()[0] == 0  # no samples added to a live shop
     assert c.execute("SELECT COUNT(*) FROM slides WHERE kind='default'").fetchone()[0] == 1
     c.close()
+
+
+def test_photo_errors_say_what_is_wrong(client):
+    h = login(client)
+    sid = client.get("/api/admin/slides", headers=h).get_json()["default"]["id"]
+    slide, product, occasion = f"slides/{sid}/images", f"products/{KUMKUM}/images", "categories/wedding/image"
+
+    def error(path, data):
+        r = client.post(f"/api/admin/{path}", data={"photo": (data if hasattr(data, "read") else io.BytesIO(data), "p.png")},
+                        headers=h, content_type="multipart/form-data")
+        assert r.status_code in (400, 413), (path, r.status_code)
+        return r.get_json()["error"]
+    assert "1080 × 1920" in error(slide, picture(size=(1080, 1920))) and "too tall" in error(slide, picture(size=(1080, 1920)))
+    assert "too square" in error(slide, picture(size=(1000, 1000)))
+    assert "at least 1000 × 400" in error(slide, picture(size=(800, 320)))
+    assert "at least 400 × 400" in error(product, picture(size=(1600, 300)))
+    assert "at least 300 × 300" in error(occasion, picture(size=(1, 5000)))
+    for path in (slide, product, occasion):
+        assert "too many pixels (11000 × 9000)" in error(path, picture(size=(11000, 9000)))
+        assert "HEIC" in error(path, b"\0\0\0\x18ftypheic" + b"\0" * 100)
+        assert "isn't a photo" in error(path, b"%PDF-1.4 not a photo")
+        assert "empty" in error(path, b"")
+        good = picture(size=(1600, 640)).read()
+        assert "damaged" in error(path, good[:len(good) // 2])
+        assert "under 12 MB" in error(path, b"x" * (13 * 1024 * 1024))
 
 
 def test_v3_single_picture_slides_keep_their_picture(tmp_path):
@@ -797,6 +866,14 @@ def test_colour_photos_saved_from_the_product_form(client):
     assert r.status_code == 200, r.get_json()
     assert {i["id"]: i["variant"] for i in r.get_json()["images"]} == {one: "", two: "Red"}
     assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {"Red": 1}
+    # an order line keeps the photo of the chosen colour, or the main photo
+    set_settings(client, h, minOrderValue=0)
+    r = order(client, [{"id": pid, "variant": "Red", "qty": 2}, {"id": pid, "variant": "Blue", "qty": 1}])
+    assert r.status_code == 201, r.get_json()
+    items = client.get("/api/admin/orders/1", headers=h).get_json()["items"]
+    paths = [i["path"] for i in prod["images"]]
+    assert {i["variant"]: i["img"] for i in items} == {"Red": paths[1], "Blue": paths[0]}
+    client.post("/api/admin/orders/1/status", json={"status": "Cancelled"}, headers=h)
     # renamed colour + a deleted photo id
     body = product_body(hasVariants=True, stock={"Crimson": 5, "Blue": 5}, photoFor={"Crimson": two, "Blue": one})
     r = client.put(f"/api/admin/products/{pid}", json=body, headers=h)

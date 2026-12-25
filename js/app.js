@@ -227,7 +227,7 @@ function loadCart() {
 }
 function saveCart(render = true) {
   try { localStorage.setItem("rg_cart", JSON.stringify(cart)); } catch (e) { /* private mode */ }
-  if (render) renderCart();
+  if (render) { renderCart(); document.dispatchEvent(new Event("cartchange")); }
 }
 const sameLine = (a, b) => a.id == b.id && a.variant === b.variant && (a.custom || "") === (b.custom || "");
 // pieces of this product (and colour) already in the cart
@@ -246,6 +246,18 @@ function addToCart(id, variant, qty, custom) {
   if (have) have.qty += add; else cart.push(line);
   saveCart();
   return add;
+}
+// the cart's line for this gift, colour and printed text, if there is one
+function cartLine(id, variant, custom) { return cart.find(l => sameLine(l, { id, variant, custom: (custom || "").trim() })); }
+// Makes the cart hold exactly this many pieces (up to what's in stock). Returns how many it holds now.
+function setInCart(id, variant, qty, custom) {
+  const line = cartLine(id, variant, custom);
+  const others = inCart(id, variant) - (line ? line.qty : 0);   // same colour, other printed text
+  const n = Math.min(qty, MAX_QTY, stockOf(productById(id), variant) - others);
+  if (n <= 0) return 0;
+  if (line) line.qty = n; else cart.push({ id, variant, custom: (custom || "").trim(), qty: n });
+  saveCart();
+  return n;
 }
 function setLineQty(i, value) {
   const l = cart[i]; if (!l) return;
@@ -288,6 +300,11 @@ function cartSummary() {
   return { lines, subtotal, shipping: freeDelivery ? 0 : null, total: subtotal, weightG, freeDelivery, count, problems,
            hasCustom: lines.some(l => l.custom) };
 }
+// the photo of the chosen colour, or the main photo
+function variantPhoto(p, variant) {
+  const im = (p.images || [])[(p.variantImg || {})[variant]];
+  return (im && im.path) || im || p.img;
+}
 function variantLabel(v) { return v && v !== NO_VARIANT ? v : ""; }
 
 function renderCart() {
@@ -301,7 +318,7 @@ function renderCart() {
     hinted.add(l.p.id);
     return `
     <div class="item">
-      <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${esc(l.p.img)}')" aria-label="${esc(l.p.name)}"></a>
+      <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${esc(variantPhoto(l.p, l.variant))}')" aria-label="${esc(l.p.name)}"></a>
       <div>
         <div class="t">${esc(l.p.name)}
           ${variantLabel(l.variant) ? `<small>${esc(l.variant)}</small>` : ""}

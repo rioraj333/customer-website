@@ -45,6 +45,9 @@ loadShop().then(() => {
     return `<tr data-min="${t.min}"><td>${range} ${t.min === 1 && next && next.min === 2 ? "piece" : "pieces"}</td><td><b>${rupee(t.price)}</b> each</td>
       <td>${i ? `<span class="save">Save ${savePct(p, t.price)}%</span>` : `<span class="muted">Single price</span>`}</td></tr>`;
   }).join("");
+  const facts = [["Material", p.material], ["Size", p.sizeInfo], ["Weight", p.weightG ? `${p.weightG} g per piece` : ""],
+    ...(p.details || []).map((d, i) => [i ? "" : "Details", d])]
+    .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
   document.getElementById("pd").innerHTML = `
     <div class="pd">
       <div class="gallery">
@@ -83,17 +86,18 @@ loadShop().then(() => {
             <button class="btn btn-wa" id="buy">${LIVE ? "⚡ Buy now" : "💬 Order on WhatsApp"}</button>
           </div>`}
         ${heartButton(p.id, true)}
-        <dl class="facts">
-          ${p.material ? `<dt>Material</dt><dd>${esc(p.material)}</dd>` : ""}
-          ${p.sizeInfo ? `<dt>Size</dt><dd>${esc(p.sizeInfo)}</dd>` : ""}
-          ${p.weightG ? `<dt>Weight</dt><dd>${p.weightG} g per piece</dd>` : ""}
-          ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
-        </dl>
-        <ul class="perks">
-          <li>Bigger quantity = lower price per piece</li>
-          <li>Ask for real photos or a video on WhatsApp before you order</li>
-          <li>Packed with care and delivered before your function</li>
-        </ul>
+        <div class="ask"><i>📷</i><div><b>See it before you order</b><span>Ask us for real photos or a video on WhatsApp.</span></div>
+          <a class="link" target="_blank" rel="noopener" href="${waLink(`Hello! Please send me real photos or a video of "${p.name}".`)}">Ask for photos →</a></div>
+      </div>
+      <div class="pd-more">
+        ${facts ? `<div class="pd-card"><h2>Product details</h2><dl class="facts">${facts}</dl></div>` : ""}
+        <div class="pd-card">
+          <h2>Good to know</h2>
+          <ul class="know">
+            <li><i>🚚</i><div><b>Delivery</b><span>${SETTINGS.freeShippingAbove ? `Free delivery for orders of ${rupee(SETTINGS.freeShippingAbove)} or more. For smaller orders, the` : "The"} charge depends on your PIN code and is shown at checkout.</span></div></li>
+            <li><i>📦</i><div><b>Packed with care</b><span>Tell us your function date at checkout, so we can plan your delivery before it.</span></div></li>
+          </ul>
+        </div>
       </div>
     </div>`;
 
@@ -116,12 +120,20 @@ loadShop().then(() => {
     const customEl = document.getElementById("custom");
     const qty = () => Math.max(0, Math.floor(Number(qtyEl.value) || 0));
 
+    // The box shows the number of pieces the cart should have. If this gift and colour is already in the cart,
+    // it starts at the cart's number, and the buttons change that number instead of adding to it.
+    let typed = 1;   // what the customer typed for gifts not in the cart yet
+    const line = () => cartLine(p.id, variant, customEl ? customEl.value : "");
+    function showCartQty() { const l = line(); qtyEl.value = l ? l.qty : typed; update(); }
+
     function update() {
-      const already = inCart(p.id);
+      const mine = line(), had = mine ? mine.qty : 0;
+      const already = inCart(p.id) - had;   // other colours or printed text of this gift
       const combined = qty() + already;
       const customText = customEl ? customEl.value.trim() : "";
+      document.getElementById("add").textContent = had ? "🛒 Update cart" : "🛒 Add to cart";
       const price = unitPrice(p, combined) + printExtra(p, customText);
-      const printedAlready = cart.filter(l => l.id == p.id && l.custom).reduce((s, l) => s + l.qty, 0);
+      const printedAlready = cart.filter(l => l.id == p.id && l.custom).reduce((s, l) => s + l.qty, 0) - (customText ? had : 0);
       const printShort = customText && p.customMoq ? p.customMoq - (qty() + printedAlready) : 0;
       document.querySelectorAll("#tiers tbody tr").forEach((tr, i) => {
         const next = p.tiers[i + 1];
@@ -130,18 +142,20 @@ loadShop().then(() => {
       const box = document.getElementById("lineTotal");
       if (!qty()) { box.innerHTML = `<p class="hint warn">Please enter how many pieces you need.</p>`; return; }
       const next = nextLevel(p, combined);
-      const left = variant ? stockOf(p, variant) - inCart(p.id, variant) : null;
+      const left = variant ? stockOf(p, variant) - inCart(p.id, variant) + had : null;
       const saved = (p.price + printExtra(p, customText) - price) * qty();
       box.innerHTML = `<div>${qty()} × ${rupee(price)} = <b>${rupee(price * qty())}</b></div>`
         + (saved > 0 ? `<p class="hint">Bulk price: you save ${rupee(saved)} on ${qty()} pieces.</p>` : "")
-        + (already ? `<p class="small" style="margin-top:4px">Price includes the ${already} already in your cart.</p>` : "")
+        + (had ? `<p class="small" style="margin-top:4px">In your cart now: <strong>${had}</strong>.${qty() !== had ? ` Click "Update cart" to make it ${qty()}.` : ""}</p>` : "")
+        + (already ? `<p class="small" style="margin-top:4px">The price per piece also counts ${already} more of this gift in your cart.</p>` : "")
         + (printExtra(p, customText) ? `<p class="small" style="margin-top:4px">Includes ${rupee(p.customExtra)} per piece for printing.</p>` : "")
         + (printShort > 0 ? `<p class="hint warn">Printing needs at least ${p.customMoq} pieces. Add ${printShort} more, or leave the print text empty.</p>` : "")
         + (next ? `<p class="hint">Order ${next.min - combined} more to pay ${rupee(next.price + printExtra(p, customText))} each.</p>` : "")
         + (left !== null && qty() > left ? `<p class="hint warn">Only ${Math.max(0, left)} pieces${variant !== NO_VARIANT ? ` in ${esc(variant)}` : ""} available right now.</p>` : "");
     }
-    qtyEl.oninput = update;
-    document.querySelectorAll(".quick").forEach(b => b.onclick = () => { qtyEl.value = b.dataset.q; update(); });
+    const typedQty = () => { typed = qty() || 1; update(); };
+    qtyEl.oninput = typedQty;
+    document.querySelectorAll(".quick").forEach(b => b.onclick = () => { qtyEl.value = b.dataset.q; typedQty(); });
     if (customEl) customEl.oninput = () => { document.getElementById("cc").textContent = customEl.value.length; update(); };
     const varEl = document.getElementById("variants");
     if (varEl) varEl.onclick = e => {
@@ -152,7 +166,7 @@ loadShop().then(() => {
       const pi = (p.variantImg || {})[variant];   // this colour's photo, if the owner set one
       if (pi !== undefined && photos[pi]) showPhoto(pi);
       document.getElementById("varErr").style.display = "none";
-      update();
+      showCartQty();
     };
     if (varEl) {   // start with a colour picked: the main photo's colour, else the first one in stock
       const btns = [...varEl.querySelectorAll(".variant")].filter(x => !x.disabled);
@@ -167,11 +181,11 @@ loadShop().then(() => {
       return true;
     };
     const add = () => {
-      const n = addToCart(p.id, variant, qty(), customEl ? customEl.value : "");
+      const want = qty(), had = line();
+      const n = setInCart(p.id, variant, want, customEl ? customEl.value : "");
       if (!n) toast("No more pieces available");
-      else if (n < qty()) toast(`Added ${n} (that's all we have)`);
-      else toast("Added to your cart ✓");
-      update();
+      else if (n < want) toast(`Your cart has ${n} (that's all we have)`);
+      else toast(had ? `Your cart now has ${n} ✓` : "Added to your cart ✓");
       return n;
     };
     document.getElementById("add").onclick = () => { if (ready()) add(); };
@@ -186,7 +200,8 @@ loadShop().then(() => {
       const free = SETTINGS.freeShippingAbove && price * qty() >= SETTINGS.freeShippingAbove;
       window.open(waLink(orderText({ lines: [line], subtotal: price * qty(), shipping: free ? 0 : null, total: price * qty() })), "_blank");
     };
-    update();
+    document.addEventListener("cartchange", showCartQty);   // also when the number is changed in the cart itself
+    showCartQty();
   }
 
   const same = PRODUCTS.filter(x => x.cat === p.cat && x.id !== p.id && !x.soldOut);
