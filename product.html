@@ -154,6 +154,12 @@ loadShop().then(() => {
       document.getElementById("varErr").style.display = "none";
       update();
     };
+    if (varEl) {   // start with a colour picked: the main photo's colour, else the first one in stock
+      const btns = [...varEl.querySelectorAll(".variant")].filter(x => !x.disabled);
+      const mainColour = Object.keys(p.variantImg || {}).find(v => +p.variantImg[v] === 0);
+      const first = btns.find(x => x.dataset.v === mainColour) || btns[0];
+      if (first) first.click();
+    }
 
     const ready = () => {
       if (!variant) { document.getElementById("varErr").style.display = "block"; return false; }
