@@ -45,6 +45,9 @@ loadShop().then(() => {
     return `<tr data-min="${t.min}"><td>${range} ${t.min === 1 && next && next.min === 2 ? "piece" : "pieces"}</td><td><b>${rupee(t.price)}</b> each</td>
       <td>${i ? `<span class="save">Save ${savePct(p, t.price)}%</span>` : `<span class="muted">Single price</span>`}</td></tr>`;
   }).join("");
+  const facts = [["Material", p.material], ["Size", p.sizeInfo], ["Weight", p.weightG ? `${p.weightG} g per piece` : ""],
+    ...(p.details || []).map((d, i) => [i ? "" : "Details", d])]
+    .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
   document.getElementById("pd").innerHTML = `
     <div class="pd">
       <div class="gallery">
@@ -83,17 +86,18 @@ loadShop().then(() => {
             <button class="btn btn-wa" id="buy">${LIVE ? "⚡ Buy now" : "💬 Order on WhatsApp"}</button>
           </div>`}
         ${heartButton(p.id, true)}
-        <dl class="facts">
-          ${p.material ? `<dt>Material</dt><dd>${esc(p.material)}</dd>` : ""}
-          ${p.sizeInfo ? `<dt>Size</dt><dd>${esc(p.sizeInfo)}</dd>` : ""}
-          ${p.weightG ? `<dt>Weight</dt><dd>${p.weightG} g per piece</dd>` : ""}
-          ${(p.details || []).map((d, i) => `<dt>${i ? "" : "Details"}</dt><dd>${esc(d)}</dd>`).join("")}
-        </dl>
-        <ul class="perks">
-          <li>Bigger quantity = lower price per piece</li>
-          <li>Ask for real photos or a video on WhatsApp before you order</li>
-          <li>Packed with care and delivered before your function</li>
-        </ul>
+        <div class="ask"><i>📷</i><div><b>See it before you order</b><span>Ask us for real photos or a video on WhatsApp.</span></div>
+          <a class="link" target="_blank" rel="noopener" href="${waLink(`Hello! Please send me real photos or a video of "${p.name}".`)}">Ask for photos →</a></div>
+      </div>
+      <div class="pd-more">
+        ${facts ? `<div class="pd-card"><h2>Product details</h2><dl class="facts">${facts}</dl></div>` : ""}
+        <div class="pd-card">
+          <h2>Good to know</h2>
+          <ul class="know">
+            <li><i>🚚</i><div><b>Delivery</b><span>${SETTINGS.freeShippingAbove ? `Free delivery for orders of ${rupee(SETTINGS.freeShippingAbove)} or more. For smaller orders, the` : "The"} charge depends on your PIN code and is shown at checkout.</span></div></li>
+            <li><i>📦</i><div><b>Packed with care</b><span>Tell us your function date at checkout, so we can plan your delivery before it.</span></div></li>
+          </ul>
+        </div>
       </div>
     </div>`;
 
