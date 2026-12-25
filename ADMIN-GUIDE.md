@@ -3,7 +3,7 @@
 Open **your-website/admin/** and log in.
 
 **Unsaved changes:** if you change something and go to another page before saving, the admin asks first.
-Choose **Stay and save** to go back and click Save, or **Leave without saving** to drop the changes.
+Choose **Keep editing** to go back and click Save, or **Leave without saving** to drop the changes.
 Photos, stock pieces and ▲ ▼ order are saved straight away.
 
 ## Daily work: orders

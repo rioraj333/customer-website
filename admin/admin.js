@@ -68,8 +68,8 @@ function okToLeave() {
     dlg.id = "leaveDlg";
     dlg.innerHTML = `
       <h2>You have unsaved changes</h2>
-      <p>If you leave this page now, the changes you made here will be lost.</p>
-      <div class="btns" style="margin-top:16px"><button class="btn" id="stay">Stay and save</button>
+      <p>If you leave this page now, the changes you made here will be lost. To keep them, go back and click Save.</p>
+      <div class="btns" style="margin-top:16px"><button class="btn" id="stay">Keep editing</button>
         <button class="btn danger" id="leave">Leave without saving</button></div>`;
     document.body.appendChild(dlg);
     const done = ok => { asking = false; dlg.close(); dlg.remove(); if (ok) GUARDS = []; resolve(ok); };
