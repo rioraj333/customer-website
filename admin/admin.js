@@ -46,6 +46,65 @@ async function act(btn, fn, okMsg) {
   finally { if (btn) btn.disabled = false; }
 }
 
+// ---------------------------------------------------------------- unsaved changes
+// Each view guards its forms after drawing them. Leaving a page asks first if a guarded form differs from what was drawn or saved.
+let GUARDS = [], HERE = "";   // HERE = address of the page on screen
+const controls = g => [...g.el.querySelectorAll("input,select,textarea")].filter(x => x.type !== "file" && !g.skip.includes(x.id));
+const formState = g => JSON.stringify(controls(g).map(x => [x.id, x.type === "checkbox" ? x.checked : x.value]));
+const isDirty = g => g.el.isConnected && formState(g) !== g.saved;
+const unsaved = () => GUARDS.some(isDirty);
+function guard(el, skip = []) { if (el) { const g = { el, skip }; g.saved = formState(g); GUARDS.push(g); } }
+function markSaved(el) { GUARDS.filter(g => g.el === el).forEach(g => g.saved = formState(g)); }
+
+let asking = false;
+// true if nothing is unsaved, or the owner chooses to lose it
+function okToLeave() {
+  if (!unsaved()) return Promise.resolve(true);
+  if (asking) return Promise.resolve(false);
+  asking = true;
+  return new Promise(resolve => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "card confirm";
+    dlg.id = "leaveDlg";
+    dlg.innerHTML = `
+      <h2>You have unsaved changes</h2>
+      <p>If you leave this page now, the changes you made here will be lost.</p>
+      <div class="btns" style="margin-top:16px"><button class="btn" id="stay">Stay and save</button>
+        <button class="btn danger" id="leave">Leave without saving</button></div>`;
+    document.body.appendChild(dlg);
+    const done = ok => { asking = false; dlg.close(); dlg.remove(); if (ok) GUARDS = []; resolve(ok); };
+    dlg.addEventListener("cancel", e => { e.preventDefault(); done(false); });
+    dlg.querySelector("#stay").onclick = () => done(false);
+    dlg.querySelector("#leave").onclick = () => done(true);
+    dlg.showModal();
+  });
+}
+const goTo = async hash => { if (await okToLeave()) location.hash = hash || "#/"; };
+// menu and other links inside the admin
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || a.target || e.ctrlKey || e.metaKey || e.shiftKey || a.getAttribute("href") === location.hash || !unsaved()) return;
+  e.preventDefault();
+  goTo(a.getAttribute("href"));
+});
+// closing the tab or refreshing: the browser shows its own message
+window.addEventListener("beforeunload", e => { if (unsaved()) { e.preventDefault(); e.returnValue = ""; } });
+
+// Redraw the page after an action (a photo, a status) without losing what is typed in its other forms.
+// saved = the form that was just saved, if any
+async function redraw(view, saved) {
+  const typed = GUARDS.filter(g => g.el !== saved && isDirty(g)).flatMap(controls).filter(x => x.id)
+    .map(x => [x.id, x.type === "checkbox" ? x.checked : x.value]);
+  await view();
+  typed.forEach(([id, v]) => {
+    const x = document.getElementById(id);
+    if (!x) return;
+    if (x.type === "checkbox") x.checked = v; else x.value = v;
+    x.dispatchEvent(new Event("change"));
+    const box = x.closest("details"); if (box) box.open = true;
+  });
+}
+
 // ---------------------------------------------------------------- login
 function showLogin(msg) {
   document.title = "Log in | Shop admin";
@@ -76,6 +135,7 @@ function showLogin(msg) {
 }
 
 async function logout() {
+  if (!await okToLeave()) return;
   await api("POST", "/logout").catch(() => {});
   ME = null; CSRF = ""; location.hash = ""; showLogin("You have logged out.");
 }
@@ -86,6 +146,7 @@ const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders",
              ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"]];
 
 function shell(active, html) {
+  GUARDS = [];
   $("#app").innerHTML = `
     <div class="shell">
       <aside class="side">
@@ -111,9 +172,17 @@ async function start() {
   route();
 }
 
-window.addEventListener("hashchange", () => ME && route());
+window.addEventListener("hashchange", () => {
+  if (!ME) return;
+  if (unsaved()) {   // the Back button: keep this page's address while asking
+    const to = location.hash;
+    history.pushState(null, "", HERE || "#/");
+    goTo(to);
+  } else route();
+});
 
 async function route() {
+  HERE = location.hash;
   const h = location.hash.replace(/^#/, "") || "/";
   const parts = h.split("?")[0].split("/").filter(Boolean);
   try {
@@ -414,7 +483,7 @@ async function viewOrder(id) {
           <p class="small muted" style="margin-bottom:12px">${o.pay_pref ? `Customer chose: <b>${esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref)}</b>` : "Agree the payment with the customer, then mark it here when the money comes in."}${o.payment_ref ? `<br>Reference: <b>${esc(o.payment_ref)}</b>` : ""}</p>
           ${o.payment_status === "Paid"
             ? `<button class="btn ghost sm" id="unpay">Mark as not paid</button>`
-            : `<div class="btns"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref || "UPI") ? "selected" : ""}>${m}</option>`).join("")}</select>
+            : `<div class="btns" id="payBox"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref || "UPI") ? "selected" : ""}>${m}</option>`).join("")}</select>
                <input id="pref" placeholder="UPI ref no. (optional)" maxlength="60" style="max-width:200px">
                <button class="btn sm" id="pay">✓ Mark as paid</button></div>`}
         </div>
@@ -426,20 +495,22 @@ async function viewOrder(id) {
     if (st === "Cancelled" && !confirm(`Cancel order ${o.number}? The items will go back into stock.`)) return;
     const done = await act(b, () => api("POST", `/orders/${o.id}/status`, { status: st }), `Order moved to ${st}`);
     if (done) {
-      viewOrder(o.id);
+      redraw(() => viewOrder(o.id));
       if (st !== "New" && confirm(`Send ${o.customer_name} a WhatsApp message that the order is ${st.toLowerCase()}?`))
         window.open(waUrl(o.phone, customerMessage(done, st)), "_blank");
     }
   });
   const pay = $("#pay"), unpay = $("#unpay");
-  if (pay) pay.onclick = async () => { if (await act(pay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Paid", method: $("#pm").value, ref: $("#pref").value }), "Marked as paid")) viewOrder(o.id); };
-  if (unpay) unpay.onclick = async () => { if (await act(unpay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Pending" }), "Marked as not paid")) viewOrder(o.id); };
+  if (pay) pay.onclick = async () => { if (await act(pay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Paid", method: $("#pm").value, ref: $("#pref").value }), "Marked as paid")) redraw(() => viewOrder(o.id), $("#payBox")); };
+  if (unpay) unpay.onclick = async () => { if (await act(unpay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Pending" }), "Marked as not paid")) redraw(() => viewOrder(o.id)); };
   $("#noteForm").onsubmit = async e => {
     e.preventDefault();
     if (!$("#note").value.trim()) return;
-    if (await act(null, () => api("POST", `/orders/${o.id}/note`, { note: $("#note").value }), "Note added")) viewOrder(o.id);
+    if (await act(null, () => api("POST", `/orders/${o.id}/note`, { note: $("#note").value }), "Note added")) redraw(() => viewOrder(o.id), $("#noteForm"));
   };
-  $("#mailBill").onclick = () => emailBill(o, () => viewOrder(o.id));
+  $("#mailBill").onclick = () => emailBill(o, () => redraw(() => viewOrder(o.id)));
+  guard($("#noteForm"));
+  guard($("#payBox"));
   $("#copyAddr").onclick = () => {
     const t = `${o.customer_name}\n${o.address}\n${o.city} - ${o.pincode}\nPhone: ${o.phone}`;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Address copied"), () => prompt("Copy the address:", t));
@@ -767,6 +838,7 @@ async function viewProduct(id) {
   function photos(prod) {
     const el = $("#photos");
     if (!el) return;
+    const clean = !unsaved();   // photos save by themselves, so they don't count as unsaved changes
     const keep = rows.map(r => r[2]);   // photo ids chosen in the colour list (not saved yet)
     images = prod.images;
     rows.forEach((r, k) => { if (keep[k] && !images.some(im => String(im.id) === String(keep[k]))) r[2] = ""; });
@@ -778,6 +850,7 @@ async function viewProduct(id) {
           <button type="button" data-rm="${im.id}" title="Delete photo">🗑</button>
           <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < prod.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
       + (prod.images.length < 8 ? `<label class="upload" id="up">📷<br>Add photos<input type="file" accept="image/*" multiple id="file"></label>` : "");
+    if (clean) markSaved($("#prodForm"));
     el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       if (!confirm("Delete this photo?")) return;
       const r = await act(b, () => api("DELETE", `/products/${prod.id}/images/${b.dataset.rm}`), "Photo deleted");
@@ -804,6 +877,7 @@ async function viewProduct(id) {
     };
   }
   if (id) photos(p);
+  guard($("#prodForm"));
 
   $("#prodForm").onsubmit = async e => {
     e.preventDefault();
@@ -826,6 +900,7 @@ async function viewProduct(id) {
       $("#saveBtn").disabled = true;
       const r = await api(id ? "PUT" : "POST", id ? `/products/${id}` : "/products", data);
       toast(id ? "Saved ✓" : "Product added ✓ Now add photos.");
+      GUARDS = [];
       if (!id) location.hash = `#/products/${r.id}`; else viewProduct(id);
     } catch (x) { $("#perr").textContent = x.message; }
     finally { const b = $("#saveBtn"); if (b) b.disabled = false; }
@@ -834,7 +909,7 @@ async function viewProduct(id) {
   if (del) del.onclick = async () => {
     if (!confirm(`Delete "${p.name}"? This can't be undone.`)) return;
     const r = await act(del, () => api("DELETE", `/products/${id}`));
-    if (r) { toast(r.deleted ? "Product deleted" : r.message); location.hash = "#/products"; }
+    if (r) { GUARDS = []; toast(r.deleted ? "Product deleted" : r.message); location.hash = "#/products"; }
   };
 }
 
@@ -961,17 +1036,19 @@ async function viewOccasions() {
     </div>`);
   document.querySelectorAll("[data-mv]").forEach(b => b.onclick = async () => {
     const slugs = swapped(CATS.map(c => c.slug), +b.dataset.mv, +b.dataset.d);
-    if (await act(b, () => api("POST", "/categories/order", { slugs }))) viewOccasions();
+    if (await act(b, () => api("POST", "/categories/order", { slugs }))) redraw(viewOccasions);
   });
   document.querySelectorAll("[data-odel]").forEach(b => b.onclick = async () => {
-    if (await deleteOccasion(CATS.find(c => c.slug === b.dataset.odel))) viewOccasions();
+    if (await deleteOccasion(CATS.find(c => c.slug === b.dataset.odel))) redraw(viewOccasions);
   });
+  guard($("#newOcc"));
   $("#newOcc").onsubmit = async e => {
     e.preventDefault(); $("#oerr").textContent = "";
     try {
       $("#obtn").disabled = true;
       const r = await api("POST", "/categories", { name: $("#o_name").value, note: $("#o_note").value });
       CATS = r.categories; toast("Occasion added ✓ Now add a photo.");
+      GUARDS = [];
       location.hash = `#/occasions/${encodeURIComponent(r.slug)}`;
     } catch (x) { $("#oerr").textContent = x.message; }
     finally { const b = $("#obtn"); if (b) b.disabled = false; }
@@ -1017,14 +1094,15 @@ async function viewOccasion(slug) {
     } catch (x) { $("#oerr").textContent = x.message; }
     finally { const b = $("#obtn"); if (b) b.disabled = false; }
   };
-  $("#odel").onclick = async () => { if (await deleteOccasion(c)) location.hash = "#/occasions"; };
+  guard($("#occForm"));
+  $("#odel").onclick = async () => { if (await deleteOccasion(c)) { GUARDS = []; location.hash = "#/occasions"; } };
   $("#file").onchange = async () => {
     const f = $("#file").files[0]; if (!f) return;
     $("#up").innerHTML = "Uploading…";
     const fd = new FormData(); fd.append("photo", f);
     try { await api("POST", `/categories/${encodeURIComponent(slug)}/image`, fd, true); toast("Photo saved ✓"); }
     catch (x) { toast(x.message, true); }
-    viewOccasion(slug);
+    redraw(() => viewOccasion(slug));
   };
 }
 
@@ -1153,15 +1231,16 @@ async function viewSlides() {
     </div>` : ""}`);
   document.querySelectorAll("[data-smv]").forEach(b => b.onclick = async () => {
     const ids = swapped(d.slides.map(s => s.id), +b.dataset.smv, +b.dataset.d);
-    if (await act(b, () => api("POST", "/slides/order", { ids }))) viewSlides();
+    if (await act(b, () => api("POST", "/slides/order", { ids }))) redraw(viewSlides);
   });
   if (!def) return;
   const pics = show => pictureManager($("#defPics"), show, d.maxImages, pics);
   pics(def);
   bindWords();
+  guard($("#defForm"));
   $("#defForm").onsubmit = async e => {
     e.preventDefault(); $("#derr").textContent = "";
-    try { $("#dbtn").disabled = true; await api("PUT", `/slides/${def.id}`, readWords()); toast("Saved ✓"); }
+    try { $("#dbtn").disabled = true; await api("PUT", `/slides/${def.id}`, readWords()); markSaved($("#defForm")); toast("Saved ✓"); }
     catch (x) { $("#derr").textContent = x.message; }
     finally { const b = $("#dbtn"); if (b) b.disabled = false; }
   };
@@ -1207,6 +1286,7 @@ async function viewSlide(id) {
     </form>`);
   bindWords();
   if (id) { const pics = show => pictureManager($("#pics"), show, d.maxImages, pics); pics(s); }
+  guard($("#slideForm"));
   $("#slideForm").onsubmit = async e => {
     e.preventDefault(); $("#serr").textContent = "";
     const data = { ...readWords(), startDate: $("#s_start").value, endDate: $("#s_end").value, active: $("#s_active").checked };
@@ -1214,6 +1294,7 @@ async function viewSlide(id) {
       $("#sbtn").disabled = true;
       const r = await api(id ? "PUT" : "POST", id ? `/slides/${id}` : "/slides", data);
       toast(id ? "Saved ✓" : "Slideshow added ✓ Now add its pictures.");
+      GUARDS = [];
       if (!id) location.hash = `#/slides/${r.id}`; else viewSlide(id);
     } catch (x) { $("#serr").textContent = x.message; }
     finally { const b = $("#sbtn"); if (b) b.disabled = false; }
@@ -1221,7 +1302,7 @@ async function viewSlide(id) {
   const del = $("#sdel");
   if (del) del.onclick = async () => {
     if (!confirm(`Delete the slideshow "${s.title}" and its pictures?`)) return;
-    if (await act(del, () => api("DELETE", `/slides/${id}`), "Slideshow deleted")) location.hash = "#/slides";
+    if (await act(del, () => api("DELETE", `/slides/${id}`), "Slideshow deleted")) { GUARDS = []; location.hash = "#/slides"; }
   };
 }
 
@@ -1303,6 +1384,7 @@ async function viewDelivery() {
   }
   let t = null, seq = 0;
   async function calc() {
+    if (!$("#cOut")) return;   // the owner has already gone to another page
     const out = $("#cOut"), pin = $("#c_pin").value.trim(), w = +$("#c_w").value || 0, v = +$("#c_v").value || 0;
     if (!/^\d{6}$/.test(pin)) { out.innerHTML = `<p class="muted">Type the customer's 6-digit PIN code.</p>`; return; }
     const mine = ++seq;  // only the newest answer is shown, even if an older one arrives late
@@ -1325,11 +1407,13 @@ async function viewDelivery() {
   // the shop's own state name, for the zone notes
   api("POST", "/delivery/quote", { shipping: cfg, pin: cfg.shopPincode, weightKg: 0 }).then(q => { shopState = q.state || ""; notes(); }).catch(() => {});
   notes(); grid(); calc();
+  guard($("#delForm"));
   $("#delForm").onsubmit = async e => {
     e.preventDefault(); $("#derr").textContent = "";
     try {
       $("#dbtn").disabled = true;
       await api("PUT", "/delivery", { shipping: read(), freeShippingAbove: $("#d_free").value || 0 });
+      markSaved($("#delForm"));
       SETTINGS = await api("GET", "/settings");
       toast("Delivery charges saved ✓");
     } catch (x) { $("#derr").textContent = x.message; }
@@ -1375,12 +1459,14 @@ async function viewSettings() {
         <button class="btn" id="pwbtn">Change password</button>
       </form>
     </div>`);
+  guard($("#sf"));
+  guard($("#pwf"), ["pw0"]);   // browsers fill in the current password by themselves
   $("#sf").onsubmit = async e => {
     e.preventDefault(); $("#serr").textContent = "";
     const data = {};
     ["shopName", "tagline", "whatsapp", "phone", "email", "mapQuery", "upiId", "minOrderValue", "customDays",
      "lowStockAt", "festivalTitle", "festivalNote", "instagram", "facebook", "address", "hours"].forEach(k => data[k] = $("#s_" + k).value);
-    try { $("#sbtn").disabled = true; SETTINGS = await api("PUT", "/settings", data); toast("Settings saved ✓"); viewSettings(); }
+    try { $("#sbtn").disabled = true; SETTINGS = await api("PUT", "/settings", data); toast("Settings saved ✓"); redraw(viewSettings, $("#sf")); }
     catch (x) { $("#serr").textContent = x.message; }
     finally { const b = $("#sbtn"); if (b) b.disabled = false; }
   };

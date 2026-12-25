@@ -2,6 +2,10 @@
 
 Open **your-website/admin/** and log in.
 
+**Unsaved changes:** if you change something and go to another page before saving, the admin asks first.
+Choose **Stay and save** to go back and click Save, or **Leave without saving** to drop the changes.
+Photos, stock pieces and ▲ ▼ order are saved straight away.
+
 ## Daily work: orders
 Customers don't pay on the website. When they place an order, WhatsApp opens on their phone with the order for the shop's WhatsApp number, so you get it as a message. Every order is also in the admin, even if they don't send the message.
 
