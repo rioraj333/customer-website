@@ -24,3 +24,16 @@ Open `index.html` in a browser, or run `python3 -m http.server 8003` in this fol
 ## Take real orders
 Put the bakery's WhatsApp number in `js/config.js`. While it is empty, the order button only shows the message.
 Replace the pictures with the bakery's own photos first: the cake pictures are computer-generated samples.
+
+## Put it on the server
+For a server that already runs Nginx, such as the one with the other shops:
+```bash
+git clone --single-branch -b bakery https://github.com/rioraj333/customer-website.git ~/bakery
+cd ~/bakery
+sudo bash deploy/publish.sh bakery.15-206-201-64.sslip.io
+sudo certbot --nginx -d bakery.15-206-201-64.sslip.io
+```
+To update it later:
+```bash
+cd ~/bakery && git pull && sudo bash deploy/publish.sh bakery.15-206-201-64.sslip.io
+```
