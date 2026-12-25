@@ -192,6 +192,30 @@ def shipping_config(s):
     return delivery.normalize(s.get("shipping"))
 
 
+REPORT_DAILY_DAYS = 62      # shorter reports show each day, longer ones each month
+REPORT_MAX_DAYS = 5 * 366
+
+
+def day_range(first, last):
+    """The times from the start of the first day up to the start of the day after the last one."""
+    return tuple(int(time.mktime(d.timetuple())) for d in (first, last + datetime.timedelta(days=1)))
+
+
+def months_back(month_start, n):
+    y, m = divmod(month_start.year * 12 + month_start.month - 1 - n, 12)
+    return datetime.date(y, m + 1, 1)
+
+
+def report_date(key, label):
+    try:
+        d = datetime.date.fromisoformat(request.args.get(key, ""))
+    except ValueError:
+        raise ApiError(f"{label}: please choose a date.")
+    if not 2000 <= d.year <= 2100:
+        raise ApiError(f"{label}: please choose a date.")
+    return d
+
+
 def today():
     return datetime.date.today()
 
@@ -682,16 +706,17 @@ def register_routes(app):
     @admin_required
     def dashboard():
         c = conn()
-        lt = time.localtime()
-        day_start = int(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)))
-        month_start = int(time.mktime((lt.tm_year, lt.tm_mon, 1, 0, 0, 0, 0, 0, -1)))
+        now = today()
+        month = now.replace(day=1)
+        last_month_end = month - datetime.timedelta(days=1)
+        year_start = months_back(month, 11)  # 12 months, counting this one
         counts = {s: 0 for s in STATUSES}
         for r in c.execute("SELECT status, COUNT(*) n FROM orders GROUP BY status"):
             counts[r["status"]] = r["n"]
 
-        def sales(since):
-            r = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status!='Cancelled' AND created_at>=?",
-                          (since,)).fetchone()
+        def sales(first, last):
+            r = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status!='Cancelled' "
+                          "AND created_at>=? AND created_at<?", day_range(first, last)).fetchone()
             return {"orders": r["n"], "amount": r["s"]}
         unpaid = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status NOT IN ('Cancelled') "
                            "AND payment_status!='Paid'").fetchone()
@@ -705,9 +730,53 @@ def register_routes(app):
             f"""SELECT * FROM orders WHERE status IN ({marks}) AND event_date!='' AND event_date<=?
                 ORDER BY event_date, id LIMIT 20""", (*OPEN_STATUSES, soon))]
         recent = [order_dict(r, items=False) for r in c.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 6")]
-        return {"counts": counts, "today": sales(day_start), "month": sales(month_start),
+        return {"counts": counts, "today": sales(now, now), "month": sales(month, now),
+                "lastMonth": sales(last_month_end.replace(day=1), last_month_end), "year": sales(year_start, now),
                 "unpaid": {"orders": unpaid["n"], "amount": unpaid["s"]}, "lowStock": low, "lowStockAt": low_at,
                 "upcoming": upcoming, "recent": recent, "todayDate": today().isoformat()}
+
+    # ---------- admin: sales report ----------
+
+    @app.get("/api/admin/reports/sales")
+    @admin_required
+    def sales_report():
+        """Sales between two dates (both included), by the day the order was placed. Cancelled orders don't count."""
+        first, last = report_date("from", "From date"), report_date("to", "To date")
+        if first > last:
+            raise ApiError("The From date must be before the To date.")
+        if (last - first).days > REPORT_MAX_DAYS:
+            raise ApiError("Please choose 5 years or less.")
+        c = conn()
+        span = day_range(first, last)
+        by_month = (last - first).days >= REPORT_DAILY_DAYS
+        rows, d = {}, first
+        while d <= last:  # days and months without sales are shown too
+            rows.setdefault(d.isoformat()[:7] if by_month else d.isoformat(), {"orders": 0, "pieces": 0, "amount": 0})
+            d += datetime.timedelta(days=1)
+        t = {"orders": 0, "pieces": 0, "amount": 0, "gifts": 0, "delivery": 0, "paid": 0, "unpaid": 0}
+        for o in c.execute(
+                """SELECT created_at, subtotal, shipping, total, payment_status,
+                          (SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=orders.id) AS pieces
+                   FROM orders WHERE status!='Cancelled' AND created_at>=? AND created_at<?""", span):
+            placed = datetime.date.fromtimestamp(o["created_at"]).isoformat()
+            row = rows[placed[:7] if by_month else placed]
+            for x in (t, row):
+                x["orders"] += 1
+                x["pieces"] += o["pieces"]
+                x["amount"] += o["total"]
+            t["gifts"] += o["subtotal"]
+            t["delivery"] += o["shipping"]
+            t["paid" if o["payment_status"] == "Paid" else "unpaid"] += o["total"]
+        cancelled = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status='Cancelled' "
+                              "AND created_at>=? AND created_at<?", span).fetchone()
+        top = [dict(r) for r in c.execute(
+            """SELECT i.product_id AS id, COALESCE(p.name, MAX(i.name)) AS name, SUM(i.qty) AS pieces, SUM(i.qty*i.price) AS amount
+               FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON p.id=i.product_id
+               WHERE o.status!='Cancelled' AND o.created_at>=? AND o.created_at<?
+               GROUP BY i.product_id ORDER BY amount DESC, pieces DESC LIMIT 10""", span)]
+        return {"from": first.isoformat(), "to": last.isoformat(), "by": "month" if by_month else "day", "totals": t,
+                "cancelled": {"orders": cancelled["n"], "amount": cancelled["s"]},
+                "rows": [{"date": k, **v} for k, v in rows.items()], "top": top}
 
     # ---------- admin: orders ----------
 

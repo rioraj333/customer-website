@@ -20,6 +20,14 @@ The order list comes in pages, newest first (choose 20, 50 or 100 per page at th
 Tabs on the Orders page: **✎ To print** shows open orders that need printing. **Not paid** shows orders still waiting for money.
 **Packing slip / bill** prints a bill with the print text and the function date.
 
+## Sales report
+Click a sales box on the **Dashboard** (Today, This month, Last month, Last 12 months), or **Sales report** in the menu on a computer.
+- For your own dates, choose **From** and **To**, then click **Show report**. Up to 5 years at a time.
+- It shows sales, orders, pieces, money paid and not paid yet, a chart, and the 10 best-selling gifts.
+  Up to 2 months is shown day by day, longer dates month by month.
+- Orders count on the day they were placed, with delivery included. Cancelled orders are not counted.
+- **⬇ Download for Excel** saves the days or months as a file that Excel opens.
+
 ## Products
 The list shows 20 products a page: use the page numbers or **Next ›** under it, and **Show 20 / 50 / 100 per page**
 to see more at once. Search and the occasion filter start again from page 1.

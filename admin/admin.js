@@ -81,7 +81,7 @@ async function logout() {
 }
 
 // ---------------------------------------------------------------- shell
-const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/products", "🎁", "Products", "products"],
+const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/reports", "📈", "Sales report", "reports"], ["#/products", "🎁", "Products", "products"],
              ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
              ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"]];
 
@@ -90,7 +90,7 @@ function shell(active, html) {
     <div class="shell">
       <aside class="side">
         <a class="brand" href="#/"><img src="../images/brand/icon.svg" alt=""><span><b>${esc(SETTINGS.shopName || "Shop")}</b><small>Shop admin</small></span></a>
-        <nav class="nav">${NAV.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
+        <nav class="nav">${NAV.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
         <div class="bottom">
           <a href="../" target="_blank" rel="noopener">↗ View website</a>
           <button id="logoutBtn">⎋ Log out (${esc(ME)})</button>
@@ -123,6 +123,7 @@ async function route() {
     if (parts[0] === "orders" && parts[1] && parts[2] === "print") return viewSlip(+parts[1]);
     if (parts[0] === "orders" && parts[1]) return viewOrder(+parts[1]);
     if (parts[0] === "orders") return viewOrders(new URLSearchParams(h.split("?")[1] || ""), d);
+    if (parts[0] === "reports") return viewReport(new URLSearchParams(h.split("?")[1] || ""), d.todayDate);
     if (parts[0] === "products" && parts[1]) return viewProduct(parts[1] === "new" ? null : +parts[1]);
     if (parts[0] === "products") return viewProducts();
     if (parts[0] === "inventory") return viewInventory();
@@ -170,11 +171,11 @@ function viewDashboard(d) {
       <td>${eventCell(o)}</td><td class="right">${rupee(o.total)}</td><td>${statusPill(o.status)}</td></tr>`).join("");
   shell("dash", `
     <div class="top"><h1>Hello, ${esc(ME)} 👋</h1><a class="btn" href="#/products/new">+ Add product</a></div>
-    <div class="stats">
+    <div class="stats six">
       <a class="stat ${d.counts.New ? "hl" : ""}" href="#/orders?status=New"><small>New orders</small><b>${d.counts.New}</b><span>waiting for you to confirm</span></a>
-      <div class="stat"><small>Today</small><b>${rupee(d.today.amount)}</b><span>${d.today.orders} order${d.today.orders === 1 ? "" : "s"}</span></div>
-      <div class="stat"><small>This month</small><b>${rupee(d.month.amount)}</b><span>${d.month.orders} order${d.month.orders === 1 ? "" : "s"}</span></div>
-      <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${d.unpaid.orders} order${d.unpaid.orders === 1 ? "" : "s"}</span></a>
+      <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)}</span></a>
+      ${[["Today's sales", d.today, "today"], ["This month", d.month, "month"], ["Last month", d.lastMonth, "last-month"], ["Last 12 months", d.year, "year"]].map(([t, s, r]) =>
+        `<a class="stat" href="#/reports?range=${r}"><small>${t}</small><b>${rupee(s.amount)}</b><span>${orderCount(s.orders)} · see report →</span></a>`).join("")}
     </div>
     <div class="grid2">
       <div class="stack">
@@ -205,6 +206,92 @@ function bindRowLinks() {
     if (e.target.closest("a,button,input,select")) return;  // links and buttons in the row do their own thing
     location.hash = tr.dataset.href;
   });
+}
+
+// ---------------------------------------------------------------- sales report
+const orderCount = n => `${n} order${n === 1 ? "" : "s"}`;
+const isoDate = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);  // m counts from 0 and may go below it
+const REPORT_RANGES = [["today", "Today"], ["month", "This month"], ["last-month", "Last month"], ["year", "Last 12 months"]];
+function reportRange(name, today) {
+  const [y, m] = [+today.slice(0, 4), +today.slice(5, 7) - 1];
+  return { today: [today, today], month: [isoDate(y, m, 1), today], "last-month": [isoDate(y, m - 1, 1), isoDate(y, m, 0)],
+           year: [isoDate(y, m - 11, 1), today] }[name];
+}
+const reportDay = (iso, opts) => new Date(iso + (iso.length === 7 ? "-01" : "") + "T00:00:00").toLocaleDateString("en-IN", opts);
+
+async function viewReport(qs, today) {
+  document.title = "Sales report | Shop admin";
+  const own = qs.get("from") && qs.get("to");
+  const range = own ? "" : reportRange(qs.get("range"), today) ? qs.get("range") : "month";
+  const [from, to] = own ? [qs.get("from"), qs.get("to")] : reportRange(range, today);
+  let d = null, problem = "";
+  try { d = await api("GET", `/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`); }
+  catch (e) { if (!ME) return; problem = e.message; }
+  const long = { day: "numeric", month: "short", year: "numeric" };
+  const rowName = r => d.by === "month" ? reportDay(r.date, { month: "long", year: "numeric" }) : reportDay(r.date, { weekday: "short", ...long });
+  const t = d && d.totals;
+  shell("reports", `
+    <div class="top"><h1>Sales report</h1>${t && t.orders ? `<button class="btn ghost" id="csv">⬇ Download for Excel</button>` : ""}</div>
+    <div class="tabs">${REPORT_RANGES.map(([k, n]) => `<a class="tab ${k === range ? "on" : ""}" href="#/reports?range=${k}">${n}</a>`).join("")}</div>
+    <form class="filters dates" id="rf">
+      <label>From <input type="date" id="rfrom" value="${esc(from)}" max="${esc(today)}" required></label>
+      <label>To <input type="date" id="rto" value="${esc(to)}" max="${esc(today)}" required></label>
+      <button class="btn">Show report</button>
+    </form>
+    ${problem ? `<div class="card"><p class="empty">${esc(problem)}</p></div>` : `
+    <p class="muted report-dates">${d.from === d.to ? reportDay(d.from, long) : `${reportDay(d.from, long)} to ${reportDay(d.to, long)}`}</p>
+    <div class="stats">
+      <div class="stat"><small>Sales</small><b>${rupee(t.amount)}</b><span>gifts ${rupee(t.gifts)} + delivery ${rupee(t.delivery)}</span></div>
+      <div class="stat"><small>Orders</small><b>${t.orders}</b><span>${t.pieces.toLocaleString("en-IN")} pieces</span></div>
+      <div class="stat"><small>Paid</small><b>${rupee(t.paid)}</b><span>money received</span></div>
+      <div class="stat"><small>Not paid yet</small><b>${rupee(t.unpaid)}</b><span>still to collect</span></div>
+    </div>
+    ${t.orders ? `
+    ${d.rows.length > 1 ? `<div class="card" style="margin-bottom:20px"><h2>Sales by ${d.by}</h2>${salesChart(d, rowName)}</div>` : ""}
+    <div class="grid2">
+      <div class="card table-wrap"><h2>${d.by === "month" ? "Each month" : "Days with sales"}</h2>
+        <table><thead><tr><th>${d.by === "month" ? "Month" : "Date"}</th><th class="right">Orders</th><th class="right hide-m">Pieces</th><th class="right">Sales</th></tr></thead>
+        <tbody>${d.rows.filter(r => d.by === "month" || r.orders).reverse().map(r => `<tr><td>${rowName(r)}</td><td class="right">${r.orders}</td><td class="right hide-m">${r.pieces.toLocaleString("en-IN")}</td><td class="right"><b>${rupee(r.amount)}</b></td></tr>`).join("")}</tbody></table>
+      </div>
+      <div class="card table-wrap"><h2>Best-selling gifts <span class="small muted">(without delivery)</span></h2>
+        <table><tbody>${d.top.map(p => `<tr class="click" data-href="#/products/${p.id}"><td>${esc(p.name)}<div class="small muted">${p.pieces.toLocaleString("en-IN")} pieces</div></td><td class="right"><b>${rupee(p.amount)}</b></td></tr>`).join("")}</tbody></table>
+      </div>
+    </div>` : `<div class="card"><p class="empty">No sales on these dates.</p></div>`}
+    <p class="small muted" style="margin-top:14px">Orders are counted on the day they were placed.${d.cancelled.orders ? ` Not counted: ${orderCount(d.cancelled.orders)} cancelled (${rupee(d.cancelled.amount)}).` : " Cancelled orders are not counted."}</p>`}`);
+  $("#rf").onsubmit = e => {
+    e.preventDefault();
+    const [a, b] = [$("#rfrom").value, $("#rto").value];
+    if (a > b) return toast("The From date must be before the To date.", true);
+    location.hash = `#/reports?from=${a}&to=${b}`;
+  };
+  if ($("#csv")) $("#csv").onclick = () => {
+    const lines = [[d.by === "month" ? "Month" : "Date", "Orders", "Pieces", "Sales (Rs)"], ...d.rows.map(r => [r.date, r.orders, r.pieces, r.amount]), ["Total", t.orders, t.pieces, t.amount]];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.map(l => l.join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = `sales-${d.from}-to-${d.to}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  bindRowLinks();
+}
+
+// one bar for each day or month; point at a bar (or tap it) to see its numbers
+function salesChart(d, rowName) {
+  const most = Math.max(...d.rows.map(r => r.amount), 1);
+  const size = 10 ** Math.floor(Math.log10(most / 2));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map(n => n * size).find(s => s * 3 >= most) || most);
+  const top = Math.ceil(most / step) * step;
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const short = n => n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)} Cr` : n >= 1e5 ? `₹${+(n / 1e5).toFixed(2)} L` : rupee(n);
+  const n = d.rows.length, every = Math.ceil(n / 6);
+  const label = r => d.by === "month" ? reportDay(r.date, { month: "short", year: "2-digit" }) : reportDay(r.date, { day: "numeric", month: "short" });
+  return `<div class="chart" role="group" aria-label="Sales by ${d.by}">
+    ${ticks.map(v => `<div class="tick" style="bottom:${v / top * 100}%"><span>${short(v)}</span></div>`).join("")}
+    <div class="bars">${d.rows.map((r, i) => `<div class="col" tabindex="0" aria-label="${esc(`${rowName(r)}: ${rupee(r.amount)}, ${orderCount(r.orders)}`)}">
+      ${r.amount ? `<i style="height:${r.amount / top * 100}%"></i>` : ""}
+      <div class="tip ${i < n / 3 ? "l" : i >= n * 2 / 3 ? "r" : ""}"><b>${rupee(r.amount)}</b>${rowName(r)}<br>${orderCount(r.orders)}</div>
+      ${i % every === 0 ? `<em class="${i && i > n - 1 - every / 2 ? "end" : ""}">${label(r)}</em>` : ""}</div>`).join("")}</div>
+  </div>`;
 }
 
 // ---------------------------------------------------------------- orders

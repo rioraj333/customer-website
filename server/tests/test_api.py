@@ -232,6 +232,50 @@ def test_order_list_pages(client):
     assert d["per"] == 20 and len(d["orders"]) == 5
 
 
+def test_sales_report(client, app_mod):
+    import db
+    h = login(client)
+    report = lambda a, b: client.get(f"/api/admin/reports/sales?from={a}&to={b}", headers=h)
+    for _ in range(6):
+        assert order(client, [{"id": KUMKUM, "qty": 30}]).status_code == 201
+    now = datetime.date.today()
+    month = now.replace(day=1)
+    last_end = month - datetime.timedelta(days=1)
+    last_start = last_end.replace(day=1)
+    at = lambda d, hh, mm: int(datetime.datetime(d.year, d.month, d.day, hh, mm).timestamp())
+    c = db.connect(app_mod.DB_PATH)
+    # first and last minute of last month, the minute before and after it, a cancelled one, and one from 2 years ago
+    times = [at(last_start, 0, 0), at(last_end, 23, 59), at(last_start - datetime.timedelta(days=1), 23, 59), at(month, 0, 0),
+             at(last_end, 12, 0), at(now - datetime.timedelta(days=730), 12, 0)]
+    for i, t in enumerate(times, 1):
+        c.execute("UPDATE orders SET created_at=?, subtotal=1000, shipping=50, total=1050 WHERE id=?", (t, i))
+    c.execute("UPDATE orders SET status='Cancelled' WHERE id=5")
+    c.execute("UPDATE orders SET payment_status='Paid' WHERE id=1")
+    c.close()
+    d = report(last_start, last_end).get_json()
+    assert d["totals"] == {"orders": 2, "pieces": 60, "amount": 2100, "gifts": 2000, "delivery": 100, "paid": 1050, "unpaid": 1050}
+    assert d["cancelled"] == {"orders": 1, "amount": 1050}
+    assert d["by"] == "day" and len(d["rows"]) == last_end.day
+    assert d["rows"][0]["amount"] == d["rows"][-1]["amount"] == 1050
+    assert d["top"][0]["id"] == KUMKUM and d["top"][0]["pieces"] == 60
+    dash = client.get("/api/admin/dashboard", headers=h).get_json()
+    assert dash["lastMonth"] == {"orders": 2, "amount": 2100}
+    assert dash["month"] == {"orders": 1, "amount": 1050} and dash["year"] == {"orders": 4, "amount": 4200}
+    year = report(app_mod.months_back(month, 11), now).get_json()
+    assert year["by"] == "month" and len(year["rows"]) == 12 and year["totals"]["orders"] == 4
+    assert report(now, last_start).status_code == 400 and report("", now).status_code == 400
+    assert report("2001-01-01", now).status_code == 400  # too long
+
+
+def test_months_back(app_mod):
+    assert app_mod.months_back(datetime.date(2026, 12, 1), 11) == datetime.date(2026, 1, 1)
+    assert app_mod.months_back(datetime.date(2026, 1, 1), 1) == datetime.date(2025, 12, 1)
+
+
+def test_sales_report_needs_login(client):
+    assert client.get("/api/admin/reports/sales?from=2026-01-01&to=2026-01-31").status_code == 401
+
+
 def test_email_bill(client, tmp_path, monkeypatch):
     import email
     h = login(client)
