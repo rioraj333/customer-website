@@ -568,7 +568,7 @@ def picture(colour="orange", size=(1000, 1000)):
 
 
 def add_picture(client, h, sid, colour="orange"):
-    r = client.post(f"/api/admin/slides/{sid}/images", data={"photo": (picture(colour), "p.png")}, headers=h,
+    r = client.post(f"/api/admin/slides/{sid}/images", data={"photo": (picture(colour, (1600, 640)), "p.png")}, headers=h,
                     content_type="multipart/form-data")
     assert r.status_code == 201, r.get_json()
     return r.get_json()
@@ -684,6 +684,31 @@ def test_v2_database_upgrades_to_slides(tmp_path):
     assert c.execute("SELECT COUNT(*) FROM slides WHERE kind='season'").fetchone()[0] == 0  # no samples added to a live shop
     assert c.execute("SELECT COUNT(*) FROM slides WHERE kind='default'").fetchone()[0] == 1
     c.close()
+
+
+def test_photo_errors_say_what_is_wrong(client):
+    h = login(client)
+    sid = client.get("/api/admin/slides", headers=h).get_json()["default"]["id"]
+    slide, product, occasion = f"slides/{sid}/images", f"products/{KUMKUM}/images", "categories/wedding/image"
+
+    def error(path, data):
+        r = client.post(f"/api/admin/{path}", data={"photo": (data if hasattr(data, "read") else io.BytesIO(data), "p.png")},
+                        headers=h, content_type="multipart/form-data")
+        assert r.status_code in (400, 413), (path, r.status_code)
+        return r.get_json()["error"]
+    assert "1080 × 1920" in error(slide, picture(size=(1080, 1920))) and "too tall" in error(slide, picture(size=(1080, 1920)))
+    assert "too square" in error(slide, picture(size=(1000, 1000)))
+    assert "at least 1000 × 400" in error(slide, picture(size=(800, 320)))
+    assert "at least 400 × 400" in error(product, picture(size=(1600, 300)))
+    assert "at least 300 × 300" in error(occasion, picture(size=(1, 5000)))
+    for path in (slide, product, occasion):
+        assert "too many pixels (11000 × 9000)" in error(path, picture(size=(11000, 9000)))
+        assert "HEIC" in error(path, b"\0\0\0\x18ftypheic" + b"\0" * 100)
+        assert "isn't a photo" in error(path, b"%PDF-1.4 not a photo")
+        assert "empty" in error(path, b"")
+        good = picture(size=(1600, 640)).read()
+        assert "damaged" in error(path, good[:len(good) // 2])
+        assert "under 12 MB" in error(path, b"x" * (13 * 1024 * 1024))
 
 
 def test_v3_single_picture_slides_keep_their_picture(tmp_path):

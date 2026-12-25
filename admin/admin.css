@@ -308,3 +308,9 @@ a.stat:hover{border-color:var(--rose)}
   .stat b{font-size:22px}
   .chart{margin-left:52px}
 }
+
+/* photos that could not be added, with the reason */
+.photo-errs{flex-basis:100%;margin-top:12px;background:#fdecec;border:1px solid #f2c6c6;border-radius:10px;padding:12px 14px;font-size:14px}
+.photo-errs>b{color:var(--bad)}
+.photo-errs ul{margin:6px 0 0 18px;display:grid;gap:6px}
+.photo-errs li b{font-weight:600;overflow-wrap:anywhere}

@@ -2,6 +2,9 @@
 
 Open **your-website/admin/** and log in.
 
+**Photos:** use JPG, PNG or WebP files under 12 MB. If a photo can't be added, a red box under the photos says which one and why
+(too small, too tall for a slide, file too big, iPhone HEIC photo, damaged file).
+
 **Unsaved changes:** if you change something and go to another page before saving, the admin asks first.
 Choose **Keep editing** to go back and click Save, or **Leave without saving** to drop the changes.
 Photos, stock pieces and ▲ ▼ order are saved straight away.
@@ -78,7 +81,7 @@ The cover at the top of the home page plays pictures one after another. They com
 2. Set the **start and end dates**. It starts and stops by itself, so you can prepare Diwali in September.
    Leave the dates empty for a slideshow that is always on.
 3. Save, then **add pictures**: choose several at once, up to 10. Use ◀ ▶ to change their order, 🗑 to delete one.
-   Wide pictures work best (cropped to 1600 × 640). Keep the left side plain: the words sit there.
+   Use wide pictures: best 1600 × 640 pixels, at least 1000 × 400. Keep the left side plain: the words sit there.
 4. If two seasonal slideshows are on at the same time, both play, in the order set with ▲ ▼.
 
 **Default slideshow** (bottom of the page): plays whenever no seasonal slideshow is on.

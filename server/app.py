@@ -51,7 +51,11 @@ SLIDE_LINK_RE = re.compile(r"^(https://[^\s<>\"']+|/?[a-z0-9_\-]+\.html(\?[A-Za-
 MAX_ORDERS_PER_HOUR = 10
 LOGIN_TRIES, LOGIN_LOCK_SECONDS = 5, 15 * 60
 
-Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse absurdly large images
+# smallest picture that still looks sharp on the website (width, height)
+PHOTO_MIN, CATEGORY_PHOTO_MIN, SLIDE_PHOTO_MIN = (400, 400), (300, 300), (1000, 400)
+SLIDE_MIN_RATIO = 1.3       # a slide's picture must be at least this much wider than high
+MAX_PIXELS = 60_000_000     # refuse absurdly large images
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 
 def _secret_key():
@@ -132,7 +136,7 @@ def integer(data, key, label, lo=0, hi=10_000_000, required=True):
         n = int(v)
         if isinstance(v, float) and v != n:
             raise ValueError
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ApiError(f"{label} must be a whole number.")
     if not lo <= n <= hi:
         raise ApiError(f"{label} must be between {lo:,} and {hi:,}.")
@@ -391,17 +395,39 @@ def admin_required(f):
 
 # ---------------------------------------------------------------- photos
 
-def save_photo(file_storage, size=None):
+TOO_MANY_PIXELS = "This picture has too many pixels{0}. Please make it smaller, for example 4000 × 3000, and add it again."
+
+
+def save_photo(file_storage, size=PHOTO_SIZE, smallest=PHOTO_MIN, min_ratio=0):
+    """Checks a photo, crops it to size and saves it. Each problem has its own message, so the owner knows what to change."""
+    head = file_storage.stream.read(32)
+    if not head:
+        raise ApiError("This file is empty. Please choose another photo.")
+    if head[4:8] == b"ftyp" and head[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1"):
+        raise ApiError("This is an iPhone HEIC photo, which websites can't show. Please save it as JPG and add it again.")
+    file_storage.stream.seek(0)
     try:
         im = Image.open(file_storage.stream)
+    except Image.DecompressionBombError:
+        raise ApiError(TOO_MANY_PIXELS.format(""))
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        raise ApiError("This file isn't a photo we can use. Please choose a JPG, PNG or WebP picture.")
+    if im.width * im.height > MAX_PIXELS:
+        raise ApiError(TOO_MANY_PIXELS.format(f" ({im.width} × {im.height})"))
+    try:
         im.verify()  # checks it's a real image file
         file_storage.stream.seek(0)
-        im = Image.open(file_storage.stream)
-        im = ImageOps.exif_transpose(im)  # phone photos taken sideways
+        im = ImageOps.exif_transpose(Image.open(file_storage.stream))  # phone photos taken sideways
         im = im.convert("RGB")
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError, ValueError):
-        raise ApiError("That file isn't a photo we can use. Please upload a JPG, PNG or WebP image.")
-    im = ImageOps.fit(im, size or PHOTO_SIZE, Image.LANCZOS, centering=(0.5, 0.5))
+    except (OSError, SyntaxError, ValueError):
+        raise ApiError("This photo file is damaged or incomplete. Please save the photo again, or choose another one.")
+    (w, h), (min_w, min_h) = im.size, smallest
+    if w < h * min_ratio:
+        raise ApiError(f"This picture is {w} × {h} pixels, which is too {'tall' if h > w else 'square'} for a slide. "
+                       f"Please use a wide picture, best {size[0]} × {size[1]}.")
+    if w < min_w or h < min_h:
+        raise ApiError(f"This picture is too small: {w} × {h} pixels. It must be at least {min_w} × {min_h}, best {size[0]} × {size[1]}.")
+    im = ImageOps.fit(im, size, Image.LANCZOS, centering=(0.5, 0.5))
     name = uuid.uuid4().hex + ".jpg"
     tmp = os.path.join(UPLOAD_DIR, "." + name)
     im.save(tmp, "JPEG", quality=85, optimize=True, progressive=True)
@@ -436,7 +462,8 @@ def register_routes(app):
     @app.errorhandler(HTTPException)
     def http_error(e):
         if request.path.startswith("/api/"):
-            msg = {413: "That file is too big (max 12 MB).", 404: "Not found.", 405: "Not allowed."}.get(e.code, e.description)
+            msg = {413: "This photo file is too big. It must be under 12 MB.", 404: "Not found.", 405: "Not allowed.",
+                   500: "The shop server had a problem, so this was not saved. Please try again."}.get(e.code, e.description)
             return jsonify(error=msg), e.code
         return e
 
@@ -993,7 +1020,7 @@ def register_routes(app):
         f = request.files.get("photo")
         if not f:
             raise ApiError("Please choose a photo.")
-        path = save_photo(f, CATEGORY_PHOTO_SIZE)
+        path = save_photo(f, CATEGORY_PHOTO_SIZE, CATEGORY_PHOTO_MIN)
         conn().execute("UPDATE categories SET img=? WHERE slug=?", (path, slug))
         remove_upload(cat["img"])
         return {"categories": category_list()}
@@ -1097,7 +1124,7 @@ def register_routes(app):
         c = conn()
         if c.execute("SELECT COUNT(*) FROM slide_images WHERE slide_id=?", (sid,)).fetchone()[0] >= MAX_SLIDE_IMAGES:
             raise ApiError(f"A slideshow can have up to {MAX_SLIDE_IMAGES} pictures.")
-        path = save_photo(f, SLIDE_PHOTO_SIZE)
+        path = save_photo(f, SLIDE_PHOTO_SIZE, SLIDE_PHOTO_MIN, SLIDE_MIN_RATIO)
         nxt = c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM slide_images WHERE slide_id=?", (sid,)).fetchone()[0]
         c.execute("INSERT INTO slide_images (slide_id, path, sort) VALUES (?,?,?)", (sid, path, nxt))
         c.execute("UPDATE slides SET updated_at=? WHERE id=?", (db.now(), sid))
@@ -1420,7 +1447,7 @@ def register_routes(app):
         cfg = delivery.clean_config(data.get("shipping"), integer, text, ApiError)
         try:
             weight = round(float(data.get("weightKg") or 0) * 1000)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ApiError("Weight must be a number of kg.")
         if not 0 <= weight <= 10_000_000:
             raise ApiError("Weight is not valid.")

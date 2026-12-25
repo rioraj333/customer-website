@@ -19,6 +19,9 @@ const VARIANT_PRESETS = { "Red / Green / Mixed": ["Red", "Green", "Mixed colours
 let ME = null, CSRF = "", CATS = [], SETTINGS = {}, NEW_COUNT = 0;
 
 // ---------------------------------------------------------------- api
+// answers that come from the web server in front of the shop server, without a message of their own
+const BUSY = "The shop server isn't answering, so this was not saved. Wait a minute and try again.";
+const HTTP_ERRORS = { 413: "This photo file is too big. It must be under 12 MB.", 502: BUSY, 503: BUSY, 504: BUSY };
 async function api(method, path, data, isForm) {
   const opts = { method, headers: {}, credentials: "same-origin" };
   if (method !== "GET") opts.headers["X-CSRF-Token"] = CSRF;
@@ -29,7 +32,7 @@ async function api(method, path, data, isForm) {
   catch (e) { throw new Error("Can't reach the shop server. Check your internet connection."); }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== "/login") { ME = null; showLogin(); throw new Error(d.error || "Please log in."); }
-  if (!r.ok) throw new Error(d.error || `Something went wrong (${r.status}).`);
+  if (!r.ok) throw new Error(d.error || HTTP_ERRORS[r.status] || `The shop server could not do this (error ${r.status}). Please try again.`);
   return d;
 }
 
@@ -44,6 +47,34 @@ async function act(btn, fn, okMsg) {
   try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
   catch (e) { toast(e.message, true); }
   finally { if (btn) btn.disabled = false; }
+}
+
+// ---------------------------------------------------------------- adding photos
+const PHOTO_MAX_BYTES = 12 * 1024 * 1024 - 10000;   // the server's limit is for the whole message, a little more than the file
+// Uploads photos one after another. Returns the last good answer, how many were added, and why the others were not.
+async function uploadPhotos(files, path, room, progress) {
+  const out = { last: null, added: 0, errors: [] };
+  for (let k = 0; k < files.length; k++) {
+    const f = files[k];
+    try {
+      if (out.added >= room) throw new Error("There is no space for more pictures here. Delete one first.");
+      if (f.size > PHOTO_MAX_BYTES) throw new Error(`This photo file is too big (${(f.size / 1048576).toFixed(1)} MB). It must be under 12 MB.`);
+      progress(files.length > 1 ? `Uploading ${k + 1} of ${files.length}…` : "Uploading…");
+      const fd = new FormData(); fd.append("photo", f);
+      out.last = await api("POST", path, fd, true);
+      out.added++;
+    } catch (e) { out.errors.push([f.name, e.message]); }
+  }
+  return out;
+}
+// after the photos are drawn again: say what was added, and list each photo that was not, with the reason
+function photoResult(box, { added, errors }) {
+  if (added && !errors.length) return toast(added === 1 ? "Photo added ✓" : `${added} photos added ✓`);
+  if (!errors.length || !box) return;
+  box.insertAdjacentHTML("beforeend", `<div class="photo-errs" role="alert"><b>${errors.length === 1 ? "This photo was not added" : `${errors.length} photos were not added`}:</b>
+    <ul>${errors.map(([n, m]) => `<li><b>${esc(n)}</b><br>${esc(m)}</li>`).join("")}</ul></div>`);
+  box.lastElementChild.scrollIntoView({ block: "nearest" });
+  if (added) toast(added === 1 ? "The other photo was added ✓" : `The other ${added} photos were added ✓`);
 }
 
 // ---------------------------------------------------------------- unsaved changes
@@ -710,7 +741,7 @@ async function viewProduct(id) {
         </div>
         <div class="card">
           <h2>Photos</h2>
-          ${id ? `<p class="small muted" style="margin-bottom:12px">The first photo is the main one. Photos are cropped to a square automatically. Up to 8.</p>
+          ${id ? `<p class="small muted" style="margin-bottom:12px">The first photo is the main one. Photos are cropped to a square automatically. Up to 8. JPG, PNG or WebP, at least 400 × 400 pixels, under 12 MB.</p>
             <div class="photos" id="photos"></div>`
             : `<p class="muted small">Save the product first, then you can add photos.</p>`}
         </div>
@@ -864,16 +895,11 @@ async function viewProduct(id) {
     });
     const file = $("#file");
     if (file) file.onchange = async () => {
-      const files = [...file.files].slice(0, 8 - prod.images.length);
-      let latest = prod;
-      for (let k = 0; k < files.length; k++) {
-        $("#up").innerHTML = `Uploading ${k + 1} of ${files.length}…`;
-        const fd = new FormData(); fd.append("photo", files[k]);
-        try { latest = await api("POST", `/products/${prod.id}/images`, fd, true); }
-        catch (e) { toast(`${files[k].name}: ${e.message}`, true); }
-      }
-      photos(latest);
-      if (files.length) toast(files.length === 1 ? "Photo added" : `${files.length} photos added`);
+      const up = $("#up");
+      const res = await uploadPhotos([...file.files], `/products/${prod.id}/images`, 8 - prod.images.length, t => up.textContent = t);
+      if (!up.isConnected) return;   // the owner has gone to another page
+      photos(res.last || prod);
+      photoResult(el, res);
     };
   }
   if (id) photos(p);
@@ -1078,7 +1104,7 @@ async function viewOccasion(slug) {
       <div class="stack">
         <div class="card">
           <h2>Photo</h2>
-          <p class="small muted" style="margin-bottom:12px">Shown on the home page. Cropped to a square.</p>
+          <p class="small muted" style="margin-bottom:12px">Shown on the home page. Cropped to a square. JPG, PNG or WebP, at least 300 × 300 pixels, under 12 MB.</p>
           <div class="photos"><div class="ph"><div class="img" style="background-image:url('${esc(imgUrl(c.img))}')"></div></div>
             <label class="upload" id="up">📷<br>${c.img ? "Change photo" : "Add photo"}<input type="file" accept="image/*" id="file"></label></div>
         </div>
@@ -1097,12 +1123,11 @@ async function viewOccasion(slug) {
   guard($("#occForm"));
   $("#odel").onclick = async () => { if (await deleteOccasion(c)) { GUARDS = []; location.hash = "#/occasions"; } };
   $("#file").onchange = async () => {
-    const f = $("#file").files[0]; if (!f) return;
-    $("#up").innerHTML = "Uploading…";
-    const fd = new FormData(); fd.append("photo", f);
-    try { await api("POST", `/categories/${encodeURIComponent(slug)}/image`, fd, true); toast("Photo saved ✓"); }
-    catch (x) { toast(x.message, true); }
-    redraw(() => viewOccasion(slug));
+    const up = $("#up"), f = $("#file").files[0]; if (!f) return;
+    const res = await uploadPhotos([f], `/categories/${encodeURIComponent(slug)}/image`, 1, t => up.textContent = t);
+    if (!up.isConnected) return;   // the owner has gone to another page
+    await redraw(() => viewOccasion(slug));
+    photoResult($(".photos"), res);
   };
 }
 
@@ -1166,7 +1191,7 @@ function pictureManager(el, show, max, after) {
           <button type="button" data-rm="${im.id}" title="Delete picture">🗑</button>
           <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < show.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")}
       ${show.images.length < max ? `<label class="upload wide">📷<br>Add pictures<input type="file" accept="image/*" multiple></label>` : ""}</div>
-    <p class="small muted" style="margin-top:8px">${picCount(show.images.length)} of up to ${max}. Wide pictures work best (cropped to 1600 × 640). Keep the left side plain if the slideshow has words.</p>`;
+    <p class="small muted" style="margin-top:8px">${picCount(show.images.length)} of up to ${max}. Use wide pictures: best 1600 × 640 pixels, at least 1000 × 400. JPG, PNG or WebP, under 12 MB. Keep the left side plain if the slideshow has words.</p>`;
   const reload = d => after(show.kind === "default" ? d.default : d.slides.find(x => x.id === show.id));
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
     if (!confirm("Delete this picture?")) return;
@@ -1180,16 +1205,11 @@ function pictureManager(el, show, max, after) {
   });
   const file = el.querySelector("input[type=file]");
   if (file) file.onchange = async () => {
-    const files = [...file.files].slice(0, max - show.images.length);
-    let last = null;
-    for (let k = 0; k < files.length; k++) {
-      file.parentElement.firstChild.textContent = `Uploading ${k + 1} of ${files.length}…`;
-      const fd = new FormData(); fd.append("photo", files[k]);
-      try { last = await api("POST", `/slides/${show.id}/images`, fd, true); }
-      catch (e) { toast(`${files[k].name}: ${e.message}`, true); }
-    }
-    if (last) { toast(files.length === 1 ? "Picture added" : `${files.length} pictures added`); reload(last); }
-    else reload(await api("GET", "/slides"));
+    const up = file.parentElement;
+    const res = await uploadPhotos([...file.files], `/slides/${show.id}/images`, max - show.images.length, t => up.textContent = t);
+    if (!up.isConnected) return;   // the owner has gone to another page
+    if (res.last) reload(res.last); else after(show);
+    photoResult(el, res);
   };
 }
 const thumbStrip = show => `<div class="strip">${show.images.slice(0, 4).map(im => `<span style="background-image:url('${esc(imgUrl(im.path))}')"></span>`).join("")}
