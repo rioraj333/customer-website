@@ -569,8 +569,9 @@ def register_routes(app):
 
             lines, subtotal = [], 0
             for (pid, variant, custom_text), qty in wanted.items():
-                img = c.execute("SELECT path FROM product_images WHERE product_id=? ORDER BY sort, id LIMIT 1",
-                                (pid,)).fetchone()
+                # the chosen colour's photo, or the main one
+                img = c.execute("SELECT path FROM product_images WHERE product_id=? "
+                                "ORDER BY (variant!='' AND variant=?) DESC, sort, id LIMIT 1", (pid, variant)).fetchone()
                 # printed pieces cost the bulk price plus the printing charge
                 price = prices[pid] + (products[pid]["custom_extra"] if custom_text else 0)
                 lines.append((products[pid], variant, custom_text, qty, price, img["path"] if img else ""))

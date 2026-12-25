@@ -841,6 +841,14 @@ def test_colour_photos_saved_from_the_product_form(client):
     assert r.status_code == 200, r.get_json()
     assert {i["id"]: i["variant"] for i in r.get_json()["images"]} == {one: "", two: "Red"}
     assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {"Red": 1}
+    # an order line keeps the photo of the chosen colour, or the main photo
+    set_settings(client, h, minOrderValue=0)
+    r = order(client, [{"id": pid, "variant": "Red", "qty": 2}, {"id": pid, "variant": "Blue", "qty": 1}])
+    assert r.status_code == 201, r.get_json()
+    items = client.get("/api/admin/orders/1", headers=h).get_json()["items"]
+    paths = [i["path"] for i in prod["images"]]
+    assert {i["variant"]: i["img"] for i in items} == {"Red": paths[1], "Blue": paths[0]}
+    client.post("/api/admin/orders/1/status", json={"status": "Cancelled"}, headers=h)
     # renamed colour + a deleted photo id
     body = product_body(hasVariants=True, stock={"Crimson": 5, "Blue": 5}, photoFor={"Crimson": two, "Blue": one})
     r = client.put(f"/api/admin/products/{pid}", json=body, headers=h)

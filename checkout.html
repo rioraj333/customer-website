@@ -87,7 +87,7 @@ loadShop().then(() => {
     const s = cartSummary();
     if (!s.lines.length) { location.href = "shop.html"; return s; }
     document.getElementById("lines").innerHTML = s.lines.map(l => `
-      <div class="sum-line"><span class="sw" style="background-image:url('${esc(l.p.img)}')"></span>
+      <div class="sum-line"><span class="sw" style="background-image:url('${esc(variantPhoto(l.p, l.variant))}')"></span>
         <span>${esc(l.p.name)}<small>${variantLabel(l.variant) ? esc(l.variant) + " · " : ""}${l.qty} × ${l.price ? rupee(l.price) : "–"}</small>
           ${l.custom ? `<small style="color:var(--red)">✎ "${esc(l.custom)}"</small>` : ""}</span>
         <b>${l.price ? rupee(l.price * l.qty) : "–"}</b></div>`).join("");
