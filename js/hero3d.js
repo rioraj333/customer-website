@@ -7,8 +7,8 @@
     { id: 2, t1: "Light as", t2: "a peacock feather.",  img: "images/products/soft-silk-teal.jpg", video: "video/soft-silk-teal.mp4",               bg: "#0f4a4a", cat: "Soft silk",     name: "Soft Silk Saree, Peacock Teal", price: 3499, sw: "#13706b" },
     { id: 3, t1: "Mirrors that", t2: "catch the light.",  img: "images/products/mirror-work-patiala-mustard.jpg", video: "video/mirror-work-mustard.mp4",  bg: "#a8661a", cat: "Festive suit",  name: "Mirror Work Patiala, Mustard",  price: 2799, sw: "#d99a2b" },
     { id: 9, t1: "Blush pink,", t2: "pure charm.",  img: "images/products/patiala-dusty-rose.jpg", cut: "images/hero/patiala-dusty-rose-cut.webp", video: "video/patiala-dusty-rose.mp4",           bg: "#a64c62", cat: "Salwar set",    name: "Patiala Salwar Set, Dusty Rose", price: 1799, sw: "#d88a98" },
-    { id: 12, t1: "Threads of", t2: "fresh mint.", img: "images/products/chikankari-patiala-mint.jpg", cut: "images/hero/chikankari-patiala-mint-cut.webp",      bg: "#3f7a68", cat: "Chikankari",    name: "Chikankari Patiala, Mint Green", price: 2299, sw: "#9fd3bd" },
-    { id: 8, t1: "Navy nights,", t2: "golden threads.",  img: "images/products/embroidered-suit-navy.jpg", cut: "images/hero/embroidered-suit-navy-cut.webp",        bg: "#1d2a52", cat: "Embroidered",   name: "Embroidered Salwar Suit, Navy", price: 2499, sw: "#2c3f7a" },
+    { id: 12, t1: "Threads of", t2: "fresh mint.", img: "images/products/chikankari-patiala-mint.jpg", cut: "images/hero/chikankari-patiala-mint-cut.webp", video: "video/chikankari-mint.mp4",      bg: "#3f7a68", cat: "Chikankari",    name: "Chikankari Patiala, Mint Green", price: 2299, sw: "#9fd3bd" },
+    { id: 8, t1: "Navy nights,", t2: "golden threads.",  img: "images/products/embroidered-suit-navy.jpg", cut: "images/hero/embroidered-suit-navy-cut.webp", video: "video/embroidered-navy.mp4",        bg: "#1d2a52", cat: "Embroidered",   name: "Embroidered Salwar Suit, Navy", price: 2499, sw: "#2c3f7a" },
   ];
   const root = document.getElementById("silk");
   if (!root) return;

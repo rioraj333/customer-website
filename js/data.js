@@ -84,3 +84,10 @@ const PRODUCTS = [
     desc: "Mint green kurta with fine ivory floral embroidery, an ivory Patiala salwar and a matching embroidered dupatta.",
     details: ["3-piece set", "Ready to wear", "Dry clean recommended"] },
 ];
+
+// Products that only have a placeholder drawing stay hidden until a real photo is uploaded
+(function hideDrawings() {
+  const drawing = x => /\.svg$/i.test(x.img || "") && !/images\/brand\//.test(x.img);
+  PRODUCTS.splice(0, PRODUCTS.length, ...PRODUCTS.filter(p => !drawing(p)));
+  CATEGORIES.splice(0, CATEGORIES.length, ...CATEGORIES.filter(c => !drawing(c)));
+})();

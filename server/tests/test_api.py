@@ -52,8 +52,10 @@ def stock_of(client, pid, size="ONE"):
 
 def test_shop_lists_seeded_products(client):
     d = client.get("/api/shop").get_json()
-    assert len(d["categories"]) == 6
-    assert len(d["products"]) == 12
+    # kurtis and lehenga only have placeholder drawings, so they stay hidden until a photo is uploaded
+    assert len(d["categories"]) == 4
+    assert not any(p["img"].endswith(".svg") for p in d["products"])
+    assert len(d["products"]) == 10
     saree = d["products"][0]
     assert saree["stock"] == {"ONE": 5} and saree["sizes"] is None
     chudi = next(p for p in d["products"] if p["sizes"])
