@@ -308,6 +308,6 @@ def test_old_drawings_get_real_photos(app_mod, client):
     k = next(p for p in d["products"] if p["id"] == kid)
     l = next(p for p in d["products"] if p["id"] == lid)
     assert k["name"] == "Straight Cut Kurti, Peacock Teal" and k["img"].endswith("straight-kurti-teal.jpg")
-    assert k["colour"].startswith("Peacock teal")
+    assert k["colour"] == "Peacock teal with ivory embroidery"
     assert l["name"] == "My Lehenga" and l["img"].endswith("festive-lehenga-raspberry.jpg")  # admin name kept
     assert next(x for x in d["categories"] if x["slug"] == "kurtis")["img"].endswith("straight-kurti-teal.jpg")

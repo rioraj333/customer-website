@@ -167,8 +167,8 @@ def migrate(conn, seed=True):
 PHOTO_SWAPS = [
     ("/images/kurti-black.svg", "/images/products/straight-kurti-teal.jpg",
      {"Straight Cut Kurti, Black": {"name": "Straight Cut Kurti, Peacock Teal",
-                                    "colour": "Peacock teal with gold embroidery",
-                                    "description": "A peacock teal straight-cut kurti with gold embroidery on the neckline and sleeve hems. Pairs with jeans, leggings or palazzos."}}),
+                                    "colour": "Peacock teal with ivory embroidery",
+                                    "description": "A peacock teal straight-cut kurti with ivory floral embroidery on the neckline and sleeve hems. Pairs with jeans, leggings or palazzos."}}),
     ("/images/festive-lehenga.svg", "/images/products/festive-lehenga-raspberry.jpg",
      {"Festive Lehenga Choli": {"colour": "Raspberry pink with gold",
                                 "description": "Twirl-ready raspberry pink lehenga with gold floral embroidery, a matching choli and a soft blush net dupatta."}}),
