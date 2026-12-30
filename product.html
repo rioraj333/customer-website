@@ -85,7 +85,7 @@ loadShop().then(() => {
             <button class="btn btn-main" id="add">🛒 Add to cart</button>
             <button class="btn btn-wa" id="buy">${LIVE ? "⚡ Buy now" : "💬 Order on WhatsApp"}</button>
           </div>
-          ${SETTINGS.minOrderValue ? `<p class="min-note">Minimum order: <b>${rupee(SETTINGS.minOrderValue)}</b> for all gifts in your cart together, without delivery.</p>` : ""}`}
+          ${SETTINGS.minOrderValue ? `<p class="min-note">The minimum order value is <b>${rupee(SETTINGS.minOrderValue)}</b> (total of all gifts, excluding delivery charges).</p>` : ""}`}
         ${heartButton(p.id, true)}
         <div class="ask"><i>📷</i><div><b>See it before you order</b><span>Ask us for real photos or a video on WhatsApp.</span></div>
           <a class="link" target="_blank" rel="noopener" href="${waLink(`Hello! Please send me real photos or a video of "${p.name}".`)}">Ask for photos →</a></div>
@@ -95,7 +95,7 @@ loadShop().then(() => {
         <div class="pd-card">
           <h2>Good to know</h2>
           <ul class="know">
-            <li><i>🚚</i><div><b>Delivery</b><span>${SETTINGS.freeShippingAbove ? `Free delivery for orders of ${rupee(SETTINGS.freeShippingAbove)} or more. For smaller orders, the` : "The"} charge depends on your PIN code and is shown at checkout.</span></div></li>
+            <li><i>🚚</i><div><b>Delivery</b><span>${SETTINGS.freeShippingAbove ? `Free delivery on orders of ${rupee(SETTINGS.freeShippingAbove)} or more. For smaller orders, the` : "The"} charge depends on your PIN code and is shown at checkout.</span></div></li>
             <li><i>📦</i><div><b>Packed with care</b><span>Tell us your function date at checkout, so we can plan your delivery before it.</span></div></li>
           </ul>
         </div>

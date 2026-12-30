@@ -54,7 +54,7 @@ loadShop().then(() => {
   renderChrome("about");
   document.title = "About us | " + SETTINGS.shopName;
   document.querySelectorAll(".shop-name").forEach(e => e.textContent = SETTINGS.shopName);
-  if (SETTINGS.minOrderValue) document.getElementById("minValue").textContent = `The smallest order total we take is ${rupee(SETTINGS.minOrderValue)}.`;
+  if (SETTINGS.minOrderValue) document.getElementById("minValue").textContent = `Our minimum order value is ${rupee(SETTINGS.minOrderValue)}.`;
   if (SETTINGS.customDays) document.getElementById("customDays").textContent = `Printed gifts need about ${SETTINGS.customDays} extra days.`;
   document.getElementById("ctaWa").href = waLink(`Hello ${SETTINGS.shopName}! I'm planning a function and need return gifts.`);
 });
