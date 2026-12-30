@@ -76,7 +76,7 @@ section{padding:80px 0}
 .center{text-align:center;margin-top:40px}
 
 /* Categories */
-.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,180px));justify-content:center;gap:18px 26px}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,165px));justify-content:center;gap:18px 26px}
 .cat{text-align:center;display:block}
 .cat .ring{aspect-ratio:1;border-radius:50%;border:3px solid var(--gold);padding:5px;transition:.25s}
 .cat .ring div{width:100%;height:100%;border-radius:50%;background:var(--blush) center 4%/cover}

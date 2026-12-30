@@ -155,10 +155,34 @@ def migrate(conn, seed=True):
             conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, json.dumps(v)))
         if seed and conn.execute("SELECT COUNT(*) FROM categories").fetchone()[0] == 0:
             load_seed(conn)
+        swap_drawings(conn)
         conn.execute("COMMIT")
     except Exception:
         conn.execute("ROLLBACK")
         raise
+
+
+# Real photos for the products that first shipped with placeholder drawings.
+# Only rows that still show the old drawing are changed, so edits made in admin are kept.
+PHOTO_SWAPS = [
+    ("/images/kurti-black.svg", "/images/products/straight-kurti-teal.jpg",
+     {"Straight Cut Kurti, Black": {"name": "Straight Cut Kurti, Peacock Teal",
+                                    "colour": "Peacock teal with gold embroidery",
+                                    "description": "A peacock teal straight-cut kurti with gold embroidery on the neckline and sleeve hems. Pairs with jeans, leggings or palazzos."}}),
+    ("/images/festive-lehenga.svg", "/images/products/festive-lehenga-raspberry.jpg",
+     {"Festive Lehenga Choli": {"colour": "Raspberry pink with gold",
+                                "description": "Twirl-ready raspberry pink lehenga with gold floral embroidery, a matching choli and a soft blush net dupatta."}}),
+]
+
+
+def swap_drawings(conn):
+    for old, new, texts in PHOTO_SWAPS:
+        conn.execute("UPDATE categories SET img=? WHERE img=?", (new, old))
+        for (pid, name) in conn.execute(
+                "SELECT p.id, p.name FROM products p JOIN product_images i ON i.product_id=p.id WHERE i.path=?", (old,)).fetchall():
+            conn.execute("UPDATE product_images SET path=? WHERE product_id=? AND path=?", (new, pid, old))
+            for col, val in texts.get(name, {}).items():
+                conn.execute(f"UPDATE products SET {col}=? WHERE id=?", (val, pid))
 
 
 def load_seed(conn):

@@ -52,10 +52,9 @@ def stock_of(client, pid, size="ONE"):
 
 def test_shop_lists_seeded_products(client):
     d = client.get("/api/shop").get_json()
-    # kurtis and lehenga only have placeholder drawings, so they stay hidden until a photo is uploaded
-    assert len(d["categories"]) == 4
+    assert len(d["categories"]) == 6
     assert not any(p["img"].endswith(".svg") for p in d["products"])
-    assert len(d["products"]) == 10
+    assert len(d["products"]) == 12
     saree = d["products"][0]
     assert saree["stock"] == {"ONE": 5} and saree["sizes"] is None
     chudi = next(p for p in d["products"] if p["sizes"])
@@ -289,3 +288,26 @@ def test_settings_update_shows_on_shop(client):
     assert shop["whatsapp"] == "919876543210" and shop["address"] == ["5 Gandhi Road", "T Nagar, Chennai 600017"]
     s["instagram"] = "instagram.com/x"
     assert client.put("/api/admin/settings", json=s, headers=h).status_code == 400
+
+
+def test_old_drawings_get_real_photos(app_mod, client):
+    import db
+    c = db.connect(app_mod.DB_PATH)
+    # a live database from before the photos: kurti still a drawing, lehenga renamed in admin
+    c.execute("UPDATE categories SET img='/images/kurti-black.svg' WHERE slug='kurtis'")
+    kid = c.execute("SELECT id FROM products WHERE cat='kurtis'").fetchone()[0]
+    lid = c.execute("SELECT id FROM products WHERE cat='lehenga'").fetchone()[0]
+    c.execute("UPDATE products SET name='Straight Cut Kurti, Black', colour='Black with red floral' WHERE id=?", (kid,))
+    c.execute("UPDATE product_images SET path='/images/kurti-black.svg' WHERE product_id=?", (kid,))
+    c.execute("UPDATE products SET name='My Lehenga' WHERE id=?", (lid,))
+    c.execute("UPDATE product_images SET path='/images/festive-lehenga.svg' WHERE product_id=?", (lid,))
+    c.commit()
+    db.migrate(c)
+    db.migrate(c)  # safe to run twice
+    d = client.get("/api/shop").get_json()
+    k = next(p for p in d["products"] if p["id"] == kid)
+    l = next(p for p in d["products"] if p["id"] == lid)
+    assert k["name"] == "Straight Cut Kurti, Peacock Teal" and k["img"].endswith("straight-kurti-teal.jpg")
+    assert k["colour"].startswith("Peacock teal")
+    assert l["name"] == "My Lehenga" and l["img"].endswith("festive-lehenga-raspberry.jpg")  # admin name kept
+    assert next(x for x in d["categories"] if x["slug"] == "kurtis")["img"].endswith("straight-kurti-teal.jpg")
