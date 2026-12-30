@@ -62,7 +62,7 @@ function renderChrome(active) {
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
         <div class="nav-right">
-          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open bag">🛍️ Bag <em id="count">0</em></button>
+          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒 Cart <em id="count">0</em></button>
           <button class="menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">☰</button>
         </div>
       </div>
@@ -86,8 +86,8 @@ function renderChrome(active) {
     <a class="float-wa" href="${waLink("Hello " + SETTINGS.shopName + "! I have a question.")}" target="_blank" rel="noopener" title="Chat on WhatsApp">💬</a>
     <div id="cartRoot">
       <div class="overlay" onclick="toggleCart(false)"></div>
-      <aside class="drawer" aria-label="Your bag">
-        <div class="dhead"><h3>Your bag</h3><button class="x" onclick="toggleCart(false)" aria-label="Close">×</button></div>
+      <aside class="drawer" aria-label="Your cart">
+        <div class="dhead"><h3>Your cart</h3><button class="x" onclick="toggleCart(false)" aria-label="Close">×</button></div>
         <div class="items" id="items"></div>
         <div class="dfoot">
           <p class="ship" id="ship"></p>
@@ -157,7 +157,7 @@ function renderCart() {
       <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${esc(l.p.img)}')"></a>
       <div class="t">${esc(l.p.name)}${l.size ? `<small>Size: ${esc(l.size)}</small>` : ""}<b>${rupee(l.p.price)}</b></div>
       <div class="qty"><button onclick="changeQty('${l.key}',-1)" aria-label="Less">−</button>${l.qty}<button onclick="changeQty('${l.key}',1)" aria-label="More">+</button></div>
-    </div>`).join("") : `<p class="empty">Your bag is empty.<br><a href="shop.html">Start shopping →</a></p>`;
+    </div>`).join("") : `<p class="empty">Your cart is empty.<br><a href="shop.html">Start shopping →</a></p>`;
   document.getElementById("total").textContent = rupee(total);
   document.getElementById("count").textContent = count;
   document.getElementById("checkout").disabled = !lines.length;

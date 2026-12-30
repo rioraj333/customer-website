@@ -6,7 +6,7 @@
 <title>Product | Sai Boutique</title>
 <meta name="description" content="Product details at Sai Boutique.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" type="image/png" href="images/brand/icon-64.png">
 <link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
@@ -68,7 +68,7 @@ loadShop().then(() => {
           <p class="stock-note" id="stockNote"></p>
           <div class="opt"><label>Quantity</label><div class="stepper"><button id="minus" aria-label="Less">−</button><span id="qty">1</span><button id="plus" aria-label="More">+</button></div></div>
           <div class="pd-actions">
-            <button class="btn btn-rose" id="add">🛍️ Add to bag</button>
+            <button class="btn btn-rose" id="add">🛒 Add to cart</button>
             <button class="btn btn-wa" id="buy">${LIVE ? "⚡ Buy now" : "💬 Buy on WhatsApp"}</button>
           </div>`}
         <ul class="perks">
@@ -110,13 +110,13 @@ loadShop().then(() => {
     document.getElementById("plus").onclick = () => { if (qty >= room()) toast(room() ? `Only ${room()} available` : "No more in stock"); setQty(qty + 1); };
     const ready = () => {
       if (p.sizes && !size) { document.getElementById("sizeErr").style.display = "block"; return false; }
-      if (room() < 1) { toast("You already have all the available pieces in your bag"); return false; }
+      if (room() < 1) { toast("You already have all the available pieces in your cart"); return false; }
       return true;
     };
     document.getElementById("add").onclick = () => {
       if (!ready()) return;
       const added = addToCart(p.id, size, qty);
-      toast(added < qty ? `Added ${added} (that's all we have)` : "Added to your bag ✓");
+      toast(added < qty ? `Added ${added} (that's all we have)` : "Added to your cart ✓");
       setQty(1); note();
     };
     document.getElementById("buy").onclick = () => {

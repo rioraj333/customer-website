@@ -4,22 +4,22 @@
   const SLIDES = [
     { img: "images/products/kanchipuram-silk-maroon.jpg", eyebrow: "Wedding silks", title: "Kanchipuram silks for your big day",
       text: "Pure silk with gold zari temple borders, woven for weddings and the moments you will remember forever.",
-      link: "shop.html?cat=silk-sarees", cta: "Shop silk sarees", tint: ["#f6d9dd", "#fbeaec", "#f3e1c4"] },
+      link: "shop.html?cat=silk-sarees", cta: "Shop silk sarees", tint: ["#f9d3e3", "#fdebf3", "#ecdcfa"] },
     { img: "images/products/soft-silk-teal.jpg", eyebrow: "Soft silk", title: "Light as air, rich in colour",
       text: "Soft silk sarees in peacock teal and festive shades, easy to drape and lovely to wear all day.",
-      link: "shop.html?cat=silk-sarees", cta: "See soft silks", tint: ["#d6ece9", "#eef7f5", "#f3e7cc"] },
+      link: "shop.html?cat=silk-sarees", cta: "See soft silks", tint: ["#d8eef0", "#f3f8fb", "#f1e4fb"] },
     { img: "images/products/mirror-work-patiala-mustard.jpg", eyebrow: "Festive suits", title: "Mirror work that shines with you",
       text: "Patiala and salwar sets with mirror work and phulkari dupattas, ready for every celebration.",
-      link: "shop.html?cat=salwar-suits", cta: "Shop salwar suits", tint: ["#f8e6b8", "#fdf4dc", "#f6d9dd"] },
+      link: "shop.html?cat=salwar-suits", cta: "Shop salwar suits", tint: ["#fde2cf", "#fff3ea", "#f9d7e7"] },
     { img: "images/products/anarkali-maroon.jpg", eyebrow: "Ready to wear", title: "Anarkalis made to twirl in",
       text: "Flowing anarkali and chudithar sets with fine piping and finishing, in sizes S to XXL.",
-      link: "shop.html?cat=chudithar", cta: "Shop chudithars", tint: ["#efd0d6", "#fbeaec", "#f1dcc0"] },
+      link: "shop.html?cat=chudithar", cta: "Shop chudithars", tint: ["#f6d0e2", "#fdebf3", "#e7d9f8"] },
     { img: "images/products/linen-saree-ivory.jpg", eyebrow: "Everyday elegance", title: "Soft cottons and linens for every day",
       text: "Breathable linen and cotton sarees with gentle prints, made for comfort from morning to evening.",
-      link: "shop.html?cat=cotton-sarees", cta: "Shop cotton sarees", tint: ["#f4ece2", "#fffaf5", "#f6dfe3"] },
+      link: "shop.html?cat=cotton-sarees", cta: "Shop cotton sarees", tint: ["#fbe6ee", "#fffafc", "#ece1fa"] },
     { img: "images/products/embroidered-suit-navy.jpg", eyebrow: "New arrivals", title: "Embroidered suits, freshly arrived",
       text: "Elegant navy, mint and dusty rose sets with delicate embroidery, picked by hand for this season.",
-      link: "shop.html", cta: "See what's new", tint: ["#d9e0f0", "#eef2fa", "#f6dfe3"] },
+      link: "shop.html", cta: "See what's new", tint: ["#dfe0f8", "#f2f0fd", "#f9dbe9"] },
   ];
 
   const root = document.getElementById("hero3d");
