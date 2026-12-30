@@ -76,7 +76,7 @@ loadShop().then(() => {
         <div class="sum-row"><span>Delivery</span><span id="shipAmt"></span></div>
         <p class="ship-info" id="shipInfo"></p>
         <div class="sum-row total"><span>Total</span><b id="tot"></b></div>
-        <p class="form-err" id="cartErr"></p>
+        <p class="cart-err" id="cartErr" role="alert"></p>
         <button class="btn btn-main place" id="place" form="form" type="submit">Place order</button>
         <p class="small">No payment now. After you place the order, WhatsApp opens with your order for the shop.
           We'll confirm it${cartSummary().hasCustom ? ", send a sample of the printed name" : ""} and tell you how to pay.</p>
@@ -102,8 +102,8 @@ loadShop().then(() => {
       : q && !q.ok ? `<span class="form-err">${esc(q.error)}</span>` : "";
     document.getElementById("tot").textContent = rupee(s.subtotal + (ship || 0)) + (ship === null ? " + delivery" : "");
     document.getElementById("cartErr").innerHTML = s.problems.length
-      ? s.problems.map(p => esc(p.text)).join("<br>") + `<br><a class="link" href="#" onclick="toggleCart(true);return false">Change your cart</a>` : "";
-    document.getElementById("place").disabled = s.problems.length > 0 || !!(q && !q.ok);
+      ? s.problems.map(p => esc(p.text)).join("<br>") + `<br><a class="link" href="shop.html">Add more gifts</a><a class="link" href="#" onclick="toggleCart(true);return false">Change your cart</a>` : "";
+    document.getElementById("place").disabled = !s.problems.length && !!(q && !q.ok);
     return s;
   }
   let quote = null, quoting = false, quoteTimer = null;
@@ -148,6 +148,7 @@ loadShop().then(() => {
   document.getElementById("form").onsubmit = async e => {
     e.preventDefault();
     err.textContent = "";
+    if (cartSummary().problems.length) return nudge(document.getElementById("cartErr"));  // below the minimum order, or too few printed pieces
     const cust = { name: val("name"), phone: val("phone"), address: val("address"), city: val("city"), pincode: val("pincode"), email: val("email"),
                    occasion: val("occasion"), eventDate: val("eventDate"), notes: val("notes") };
     const problem =

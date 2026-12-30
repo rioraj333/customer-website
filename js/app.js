@@ -133,7 +133,7 @@ function renderChrome(active) {
         <div class="dhead"><h3>Your cart</h3><button class="x" onclick="toggleCart(false)" aria-label="Close">×</button></div>
         <div class="items" id="items"></div>
         <div class="dfoot">
-          <p class="note" id="cartNote"></p>
+          <p class="note" id="cartNote" role="status"></p>
           <div class="total"><span>Gifts total</span><b id="total">₹0</b></div>
           <button class="btn btn-main" id="checkout" onclick="checkout()">${LIVE ? "Checkout →" : "💬 Order on WhatsApp"}</button>
         </div>
@@ -297,7 +297,7 @@ function cartSummary() {
   });
   const min = SETTINGS.minOrderValue || 0;
   if (!problems.length && subtotal && subtotal < min)
-    problems.push({ text: `Minimum order value is ${rupee(min)}. Please add ${rupee(min - subtotal)} more.` });
+    problems.push({ text: `The minimum order value is ${rupee(min)}. Your gifts come to ${rupee(subtotal)}. Please add ${rupee(min - subtotal)} more.` });
   // delivery depends on the customer's PIN code, so it is worked out at checkout (shipping = null until then)
   const weightG = lines.reduce((w, l) => w + (l.p.weightG || 0) * l.qty, 0);
   const freeDelivery = !!SETTINGS.freeShippingAbove && subtotal >= SETTINGS.freeShippingAbove;
@@ -346,7 +346,7 @@ function renderCart() {
   note.textContent = !s.lines.length ? "" : minProblem ? minProblem.text : s.freeDelivery ? "🎉 Free delivery!" :
     `Delivery is added at checkout, from your PIN code and the weight (${kg(s.weightG)}).` +
     (SETTINGS.freeShippingAbove ? ` Add ${rupee(left)} more for free delivery.` : "");
-  document.getElementById("checkout").disabled = !s.lines.length || s.problems.length > 0;
+  document.getElementById("checkout").disabled = !s.lines.length;  // problems are explained when it is tapped
 }
 function toggleCart(open) { document.getElementById("cartRoot").classList.toggle("open", open); }
 function toggleSearch(open) {
@@ -364,7 +364,22 @@ function orderText(s) {
   const delivery = s.shipping === null || s.shipping === undefined ? "to be confirmed" : s.shipping ? rupee(s.shipping) : "free";
   return msg + `\nGifts: ${rupee(s.subtotal ?? s.total)}\nDelivery: ${delivery}\n\nPlease confirm availability and the delivery charge.`;
 }
+// Shakes a message, so the customer sees why nothing else happened.
+function nudge(el) {
+  el.classList.remove("nudge");
+  void el.offsetWidth;  // restarts the animation
+  el.classList.add("nudge");
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
 function checkout() {
+  const { problems } = cartSummary();
+  if (problems.length) {
+    toggleCart(true);
+    const note = document.getElementById("cartNote");
+    note.className = "note warn";
+    note.textContent = problems.map(p => p.text).join(" ");
+    return nudge(note);
+  }
   if (LIVE) location.href = "checkout.html";
   else window.open(waLink(orderText(cartSummary())), "_blank");
 }
