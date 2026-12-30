@@ -57,7 +57,7 @@ function renderChrome(active) {
     <div class="strip">${shipNote}Order easily on WhatsApp ✨</div>
     <header>
       <div class="wrap nav">
-        <a href="index.html" class="logo"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="58" height="58"></a>
+        <a href="index.html" class="logo" aria-label="Home" onclick="return goHome(event)"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="58" height="58"></a>
         <nav class="links" id="links">
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
@@ -73,7 +73,7 @@ function renderChrome(active) {
     <footer>
       <div class="wrap fgrid">
         <div>
-          <a href="index.html" class="logo"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="80" height="80"></a>
+          <a href="index.html" class="logo" aria-label="Home" onclick="return goHome(event)"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="80" height="80"></a>
           <p>Silk sarees, cotton sarees, chudithars, salwar suits and more, chosen with care for every occasion.</p>
         </div>
         <div><h4>Shop</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
@@ -185,4 +185,10 @@ function toast(text) {
   if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
   t.textContent = text; t.classList.add("show");
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+// The logo always goes home: on the home page it glides back to the top, elsewhere it opens the home page.
+function goHome(e) {
+  if (document.getElementById("silk")) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); return false; }
+  return true;
 }
