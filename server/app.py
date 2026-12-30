@@ -296,6 +296,11 @@ def register_routes(app):
         s = db.get_settings(c)
         cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories ORDER BY sort")]
         prods = [public_product(p) for p in product_rows("active=1")]
+        for cat in cats:   # a category drawing gives way to a real photo of one of its products
+            if not cat["img"] or cat["img"].endswith(".svg"):
+                photo = next((p["img"] for p in prods if p["cat"] == cat["slug"] and not p["img"].endswith(".svg")), None)
+                if photo:
+                    cat["img"] = photo
         settings = {k: s[k] for k in db.DEFAULT_SETTINGS if k != "lowStockAt"}
         return {"settings": settings, "categories": cats, "products": prods}
 

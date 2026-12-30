@@ -4,22 +4,22 @@
   const SLIDES = [
     { img: "images/products/kanchipuram-silk-maroon.jpg", eyebrow: "Wedding silks", title: "Kanchipuram silks for your big day",
       text: "Pure silk with gold zari temple borders, woven for weddings and the moments you will remember forever.",
-      link: "shop.html?cat=silk-sarees", cta: "Shop silk sarees", tint: ["#f9d3e3", "#fdebf3", "#ecdcfa"] },
+      link: "shop.html?cat=silk-sarees", cta: "Shop silk sarees", tint: "#f6c9d6" },
     { img: "images/products/soft-silk-teal.jpg", eyebrow: "Soft silk", title: "Light as air, rich in colour",
       text: "Soft silk sarees in peacock teal and festive shades, easy to drape and lovely to wear all day.",
-      link: "shop.html?cat=silk-sarees", cta: "See soft silks", tint: ["#d8eef0", "#f3f8fb", "#f1e4fb"] },
+      link: "shop.html?cat=silk-sarees", cta: "See soft silks", tint: "#cfe9e6" },
     { img: "images/products/mirror-work-patiala-mustard.jpg", eyebrow: "Festive suits", title: "Mirror work that shines with you",
       text: "Patiala and salwar sets with mirror work and phulkari dupattas, ready for every celebration.",
-      link: "shop.html?cat=salwar-suits", cta: "Shop salwar suits", tint: ["#fde2cf", "#fff3ea", "#f9d7e7"] },
+      link: "shop.html?cat=salwar-suits", cta: "Shop salwar suits", tint: "#fbd9bf" },
     { img: "images/products/anarkali-maroon.jpg", eyebrow: "Ready to wear", title: "Anarkalis made to twirl in",
       text: "Flowing anarkali and chudithar sets with fine piping and finishing, in sizes S to XXL.",
-      link: "shop.html?cat=chudithar", cta: "Shop chudithars", tint: ["#f6d0e2", "#fdebf3", "#e7d9f8"] },
+      link: "shop.html?cat=chudithar", cta: "Shop chudithars", tint: "#f3c6d3" },
     { img: "images/products/linen-saree-ivory.jpg", eyebrow: "Everyday elegance", title: "Soft cottons and linens for every day",
       text: "Breathable linen and cotton sarees with gentle prints, made for comfort from morning to evening.",
-      link: "shop.html?cat=cotton-sarees", cta: "Shop cotton sarees", tint: ["#fbe6ee", "#fffafc", "#ece1fa"] },
+      link: "shop.html?cat=cotton-sarees", cta: "Shop cotton sarees", tint: "#f7e3ea" },
     { img: "images/products/embroidered-suit-navy.jpg", eyebrow: "New arrivals", title: "Embroidered suits, freshly arrived",
       text: "Elegant navy, mint and dusty rose sets with delicate embroidery, picked by hand for this season.",
-      link: "shop.html", cta: "See what's new", tint: ["#dfe0f8", "#f2f0fd", "#f9dbe9"] },
+      link: "shop.html", cta: "See what's new", tint: "#d6dcf3" },
   ];
 
   const root = document.getElementById("hero3d");
@@ -42,7 +42,7 @@
 
   function layout() {
     const narrow = window.innerWidth < 960;
-    const step = narrow ? 50 : 66;            // % of card width between cards
+    const step = narrow ? 52 : 64;            // % of card width between cards
     cards.forEach((c, i) => {
       let d = i - cur;
       if (d > N / 2) d -= N;
@@ -67,10 +67,9 @@
       <div class="btns h3-in" style="--d:3">
         <a href="${s.link}" class="btn btn-gold">${s.cta}</a>
         <a href="contact.html" class="btn btn-ghost">Visit our store</a>
-      </div>
-      <div class="h3-count h3-in" style="--d:4"><b>${String(cur + 1).padStart(2, "0")}</b> / ${String(N).padStart(2, "0")}</div>`;
-    bg.style.background = `radial-gradient(circle at 78% 40%, rgba(255,255,255,.95), transparent 46%),
-      linear-gradient(120deg, ${s.tint[0]}, ${s.tint[1]} 55%, ${s.tint[2]})`;
+      </div>`;
+    bg.style.background = `radial-gradient(circle at 75% 45%, rgba(255,255,255,.9), transparent 45%),
+      linear-gradient(120deg, ${s.tint}, var(--blush) 55%, var(--gold-soft))`;
     dots.forEach((d, i) => d.setAttribute("aria-selected", i === cur));
   }
 
