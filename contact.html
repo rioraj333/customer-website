@@ -16,9 +16,9 @@
 <section>
   <div class="wrap">
     <div class="cgrid">
-      <div class="cbox"><div class="ic">📍</div><h3>Store address</h3><p id="addr"></p></div>
-      <div class="cbox"><div class="ic">📞</div><h3>Call / WhatsApp</h3><p id="ph"></p></div>
-      <div class="cbox"><div class="ic">🕘</div><h3>Store hours</h3><p id="hrs"></p></div>
+      <div class="cbox"><div class="ic"><i data-icon="pin" data-size="28"></i></div><h3>Store address</h3><p id="addr"></p></div>
+      <div class="cbox"><div class="ic"><i data-icon="phone" data-size="28"></i></div><h3>Call / WhatsApp</h3><p id="ph"></p></div>
+      <div class="cbox"><div class="ic"><i data-icon="clock" data-size="28"></i></div><h3>Store hours</h3><p id="hrs"></p></div>
     </div>
     <div class="contact-split">
       <form class="form" id="form">
@@ -27,7 +27,7 @@
         <input id="name" placeholder="Your name" required>
         <input id="phone" placeholder="Your phone number" type="tel">
         <textarea id="msg" placeholder="What are you looking for? (e.g. red silk saree for a wedding, under ₹8,000)" required></textarea>
-        <button class="btn btn-wa" type="submit">💬 Send on WhatsApp</button>
+        <button class="btn btn-wa" type="submit"><i data-icon="whatsapp" data-size="18"></i> Send on WhatsApp</button>
       </form>
       <div class="map" id="map"></div>
     </div>
@@ -43,7 +43,7 @@ loadShop().then(() => {
   document.getElementById("hrs").innerHTML = SETTINGS.hours.map(esc).join("<br>");
   document.getElementById("map").innerHTML = SETTINGS.mapQuery
     ? `<iframe loading="lazy" title="Store location" src="https://www.google.com/maps?q=${encodeURIComponent(SETTINGS.mapQuery)}&output=embed"></iframe>`
-    : `<div>🗺️<br><b>Map</b><br>The store's Google map appears here once the address is added.</div>`;
+    : `<div>${icon("map", 34)}<br><b>Map</b><br>The store's Google map appears here once the address is added.</div>`;
   document.getElementById("form").onsubmit = e => {
     e.preventDefault();
     const v = id => document.getElementById(id).value.trim();

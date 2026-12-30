@@ -102,7 +102,11 @@ section{padding:80px 0}
 /* Why us */
 .why{background:var(--blush);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .feats{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;text-align:center}
-.feat .ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--gold-soft);display:grid;place-items:center;font-size:28px}
+.feat .ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--gold-soft);display:grid;place-items:center;font-size:28px;color:var(--rose)}
+.feat .ic.wa{color:#25d366}
+.icn{display:inline-block;vertical-align:-.2em;flex-shrink:0}
+.btn .icn{vertical-align:-.25em;margin-right:2px}
+.strip .icn{vertical-align:-.15em;color:#ffe3a3}
 .feat h3{font-size:18px;margin-bottom:6px}
 .feat p{color:var(--muted);font-size:14px}
 
@@ -160,14 +164,14 @@ section{padding:80px 0}
 /* ---------- About ---------- */
 .values{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .value{background:#fff;border:1px solid var(--line);border-radius:14px;padding:30px;text-align:center}
-.value .ic{font-size:34px}
+.value .ic{font-size:34px;color:var(--rose)}
 .value h3{margin:10px 0 6px;color:var(--rose)}
 .value p{color:var(--muted);font-size:14px}
 
 /* ---------- Contact ---------- */
 .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .cbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px;text-align:center}
-.cbox .ic{font-size:30px}
+.cbox .ic{font-size:30px;color:var(--rose)}
 .cbox h3{margin:8px 0;color:var(--rose)}
 .cbox p{color:var(--muted);font-size:15px}
 .contact-split{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:40px}
