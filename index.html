@@ -72,12 +72,13 @@
 <script>
 loadShop().then(() => {
   renderChrome("home");
-  document.getElementById("cats").innerHTML = CATEGORIES.map(c => `
+  const real = img => !/\.svg$/i.test(img || "");   // drawings stay off the home page until a real photo is added
+  document.getElementById("cats").innerHTML = CATEGORIES.filter(c => real(c.img)).map(c => `
     <a class="cat" href="shop.html?cat=${c.slug}">
       <div class="ring"><div style="background-image:url('${c.img}')"></div></div>
       <h3>${c.name}</h3><small>${c.note}</small>
     </a>`).join("");
-  document.getElementById("featured").innerHTML = PRODUCTS.filter(p => p.featured).slice(0, 8).map(productCard).join("");
+  document.getElementById("featured").innerHTML = [...PRODUCTS.filter(p => p.featured && real(p.img)), ...PRODUCTS.filter(p => !p.featured && real(p.img))].slice(0, 8).map(productCard).join("");
   document.getElementById("ctaWa").href = waLink(`Hello ${SETTINGS.shopName}! I need help choosing an outfit.`);
 });
 </script>
