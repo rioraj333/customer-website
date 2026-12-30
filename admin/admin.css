@@ -314,3 +314,4 @@ a.stat:hover{border-color:var(--rose)}
 .photo-errs>b{color:var(--bad)}
 .photo-errs ul{margin:6px 0 0 18px;display:grid;gap:6px}
 .photo-errs li b{font-weight:600;overflow-wrap:anywhere}
+#pdate{width:auto;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}

@@ -16,7 +16,7 @@ const PAY_METHODS = ["Cash", "UPI", "Bank", "Online"];
 const PAY_PREF_TEXT = { COD: "Cash on delivery", UPI: "UPI" };
 const VARIANT_PRESETS = { "Red / Green / Mixed": ["Red", "Green", "Mixed colours"], "Gold / Silver": ["Gold", "Silver"], "Pink / Blue": ["Pink", "Blue"] };
 
-let ME = null, CSRF = "", CATS = [], SETTINGS = {}, NEW_COUNT = 0;
+let ME = null, CSRF = "", CATS = [], SETTINGS = {}, NEW_COUNT = 0, TODAY = "";   // TODAY = the shop server's date
 
 // ---------------------------------------------------------------- api
 // answers that come from the web server in front of the shop server, without a message of their own
@@ -219,6 +219,7 @@ async function route() {
   try {
     const d = await api("GET", "/dashboard");  // keeps the "new orders" badge fresh
     NEW_COUNT = d.counts.New;
+    TODAY = d.todayDate;
     if (!parts.length) return viewDashboard(d);
     if (parts[0] === "orders" && parts[1] && parts[2] === "print") return viewSlip(+parts[1]);
     if (parts[0] === "orders" && parts[1]) return viewOrder(+parts[1]);
@@ -343,8 +344,10 @@ async function viewReport(qs, today) {
     <div class="stats six">
       <div class="stat"><small>Sales</small><b>${rupee(t.amount)}</b><span>gifts ${rupee(t.gifts)} + delivery ${rupee(t.delivery)}</span></div>
       <div class="stat"><small>Paid orders</small><b>${t.orders}</b><span>${t.pieces.toLocaleString("en-IN")} pieces</span></div>
-      <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)} placed on these dates, not in the sales</span></a>
+      <div class="stat"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)} placed on these dates, not in the sales</span></div>
     </div>
+    ${d.methods.length ? `<p class="report-dates">Received by: ${d.methods.map(([m, a]) => `${esc(m || "Not given")} <b>${rupee(a)}</b>`).join(" · ")}</p>` : ""}
+    ${d.refund.orders ? `<p class="box report-dates">⚠ ${orderCount(d.refund.orders)} (${rupee(d.refund.amount)}) paid on these dates ${d.refund.orders === 1 ? "was" : "were"} cancelled later. Not in the sales. Return the money, then click "Money returned to customer" on the order.</p>` : ""}
     ${t.orders ? `
     ${d.rows.length > 1 ? `<div class="card" style="margin-bottom:20px"><h2>Sales by ${d.by}</h2>${salesChart(d, rowName)}</div>` : ""}
     <div class="grid2">
@@ -356,7 +359,7 @@ async function viewReport(qs, today) {
         <table><tbody>${d.top.map(p => `<tr class="click" data-href="#/products/${p.id}"><td>${esc(p.name)}<div class="small muted">${p.pieces.toLocaleString("en-IN")} pieces</div></td><td class="right"><b>${rupee(p.amount)}</b></td></tr>`).join("")}</tbody></table>
       </div>
     </div>` : `<div class="card"><p class="empty">No payments on these dates.</p></div>`}
-    <p class="small muted" style="margin-top:14px">An order counts as a sale on the day it is marked as paid. Unpaid and cancelled orders are not counted.</p>`}`);
+    <p class="small muted" style="margin-top:14px">An order counts as a sale on its "Paid on" day. Unpaid and cancelled orders are not counted.</p>`}`);
   $("#rf").onsubmit = e => {
     e.preventDefault();
     const [a, b] = [$("#rfrom").value, $("#rto").value];
@@ -448,6 +451,7 @@ function customerMessage(o, status) {
   return m[status] || m.New;
 }
 
+const orderDay = o => { const d = new Date(o.created_at * 1000); return isoDate(d.getFullYear(), d.getMonth(), d.getDate()); };
 async function viewOrder(id) {
   const o = await api("GET", `/orders/${id}`);
   document.title = `${o.number} | Shop admin`;
@@ -512,17 +516,21 @@ async function viewOrder(id) {
           <h2>Payment ${payPill(o)}</h2>
           <p class="small muted" style="margin-bottom:12px">${o.pay_pref ? `Customer chose: <b>${esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref)}</b>` : "Agree the payment with the customer, then mark it here when the money comes in."}${o.payment_ref ? `<br>Reference: <b>${esc(o.payment_ref)}</b>` : ""}${o.paid_at ? `<br>Paid on: <b>${day(o.paid_at)}</b>` : ""}</p>
           ${o.payment_status === "Paid"
-            ? `<button class="btn ghost sm" id="unpay">Mark as not paid</button>`
+            ? `${o.status === "Cancelled" ? `<p class="box" style="margin-bottom:10px">This paid order was cancelled. After you give ${rupee(o.total)} back to the customer, click the button.</p>` : ""}
+               <button class="btn ghost sm" id="unpay">${o.status === "Cancelled" ? "Money returned to customer" : "Mark as not paid"}</button>`
+            : o.status === "Cancelled" ? `<p class="small muted">Nothing to pay: this order is cancelled.</p>`
             : `<div class="btns" id="payBox"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref || "UPI") ? "selected" : ""}>${m}</option>`).join("")}</select>
                <input id="pref" placeholder="UPI ref no. (optional)" maxlength="60" style="max-width:200px">
-               <button class="btn sm" id="pay">✓ Mark as paid</button></div>`}
+               <label class="small" style="display:flex;align-items:center;gap:6px">Paid on <input type="date" id="pdate" value="${TODAY}" min="${orderDay(o)}" max="${TODAY}"></label>
+               <button class="btn sm" id="pay">✓ Mark as paid</button></div>
+               <p class="small muted" style="margin-top:8px">The sale is counted on the "Paid on" day.</p>`}
         </div>
       </div>
     </div>`);
 
   document.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
     const st = b.dataset.st;
-    if (st === "Cancelled" && !confirm(`Cancel order ${o.number}? The items will go back into stock.`)) return;
+    if (st === "Cancelled" && !confirm(`Cancel order ${o.number}? The items will go back into stock.${o.payment_status === "Paid" ? `\n\nThis order is already paid. ${rupee(o.total)} will come out of the sales, and you need to return the money to the customer.` : ""}`)) return;
     const done = await act(b, () => api("POST", `/orders/${o.id}/status`, { status: st }), `Order moved to ${st}`);
     if (done) {
       redraw(() => viewOrder(o.id));
@@ -531,8 +539,8 @@ async function viewOrder(id) {
     }
   });
   const pay = $("#pay"), unpay = $("#unpay");
-  if (pay) pay.onclick = async () => { if (await act(pay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Paid", method: $("#pm").value, ref: $("#pref").value }), "Marked as paid")) redraw(() => viewOrder(o.id), $("#payBox")); };
-  if (unpay) unpay.onclick = async () => { if (await act(unpay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Pending" }), "Marked as not paid")) redraw(() => viewOrder(o.id)); };
+  if (pay) pay.onclick = async () => { if (await act(pay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Paid", method: $("#pm").value, ref: $("#pref").value, paidOn: $("#pdate").value }), "Marked as paid")) redraw(() => viewOrder(o.id), $("#payBox")); };
+  if (unpay) unpay.onclick = async () => { if (await act(unpay, () => api("POST", `/orders/${o.id}/payment`, { paymentStatus: "Pending" }), o.status === "Cancelled" ? "Money returned ✓" : "Marked as not paid")) redraw(() => viewOrder(o.id)); };
   $("#noteForm").onsubmit = async e => {
     e.preventDefault();
     if (!$("#note").value.trim()) return;

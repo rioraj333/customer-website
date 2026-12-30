@@ -282,6 +282,82 @@ def test_sales_report(client, app_mod):
     assert report("2001-01-01", now).status_code == 400  # too long
 
 
+def test_payment_date_and_refund(client, app_mod):
+    import db
+    h = login(client)
+    today = datetime.date.today()
+    ago = lambda n: today - datetime.timedelta(days=n)
+    report = lambda d: client.get(f"/api/admin/reports/sales?from={d}&to={d}", headers=h).get_json()
+    pay = lambda oid, **kw: client.post(f"/api/admin/orders/{oid}/payment", json={"paymentStatus": "Paid", "method": "Cash", **kw}, headers=h)
+    for _ in range(3):
+        assert order(client, [{"id": KUMKUM, "qty": 30}]).status_code == 201
+    c = db.connect(app_mod.DB_PATH)
+    c.execute("UPDATE orders SET created_at=created_at-10*86400")
+    c.close()
+    # the money came 3 days ago, but the owner marks it today
+    r = pay(1, paidOn=ago(3).isoformat()).get_json()
+    total = r["total"]
+    assert "Marked as paid on" in r["events"][-1]["text"]
+    d = report(ago(3))
+    assert d["totals"]["amount"] == total and d["methods"] == [["Cash", total]] and report(today)["totals"]["amount"] == 0
+    for bad in (today + datetime.timedelta(days=1), ago(11), "x", 5):
+        assert pay(2, paidOn=bad if isinstance(bad, int) else str(bad)).status_code == 400
+    # marking it again changes nothing; choosing another day moves the sale
+    assert pay(1).get_json()["paid_at"] == r["paid_at"]
+    pay(1, paidOn=today.isoformat())
+    assert report(ago(3))["totals"]["amount"] == 0 and report(today)["totals"]["amount"] == total
+    # cancelled after payment: out of the sales, shown as money to return until it is returned
+    client.post("/api/admin/orders/1/status", json={"status": "Cancelled"}, headers=h)
+    d = report(today)
+    assert d["totals"]["amount"] == 0 and d["top"] == [] and d["methods"] == [] and d["refund"] == {"orders": 1, "amount": total}
+    r = client.post("/api/admin/orders/1/payment", json={"paymentStatus": "Pending"}, headers=h).get_json()
+    assert r["events"][-1]["text"] == "Money returned to the customer"
+    assert report(today)["refund"]["orders"] == 0
+    assert pay(1).status_code == 400   # a cancelled order can't be paid
+
+
+def test_sales_add_up_for_any_mix_of_orders(client, app_mod):
+    """Random orders in every state: the report equals a plain count by hand, for many date ranges."""
+    import random
+    import db
+    rnd = random.Random(7)
+    h = login(client)
+    today = datetime.date.today()
+    c = db.connect(app_mod.DB_PATH)
+    made = []
+    for oid in range(1, 301):
+        placed = today - datetime.timedelta(days=rnd.randint(0, 420))
+        paid = placed + datetime.timedelta(days=rnd.randint(0, (today - placed).days))
+        st, ps = rnd.choice(["New", "Confirmed", "Packed", "Delivered", "Cancelled"]), rnd.choice(["Paid", "Paid", "Pending"])
+        hh, mm = rnd.choice([(0, 0), (23, 59), (12, 0)])
+        at = lambda d: int(datetime.datetime(d.year, d.month, d.day, hh, mm).timestamp())
+        sub, ship, qty = rnd.randint(1, 5000), rnd.choice([0, 90]), rnd.randint(1, 200)
+        c.execute("""INSERT INTO orders (id, status, customer_name, phone, address, city, pincode, payment_status, payment_method, paid_at,
+                     subtotal, shipping, total, created_at, updated_at) VALUES (?,?,'A','9','x','y','600017',?,?,?,?,?,?,?,0)""",
+                  (oid, st, ps, "UPI" if ps == "Paid" else "", at(paid) if ps == "Paid" else 0, sub, ship, sub + ship, at(placed)))
+        c.execute("INSERT INTO order_items (order_id, product_id, name, variant, price, qty) VALUES (?,?,'x','ONE',1,?)", (oid, rnd.randint(1, 5), qty))
+        made.append((st, ps, placed, paid, sub + ship, qty))
+    c.close()
+    month = today.replace(day=1)
+    last = month - datetime.timedelta(days=1)
+    presets = {"today": (today, today), "month": (month, today), "lastMonth": (last.replace(day=1), last),
+               "year": (app_mod.months_back(month, 11), today)}
+    dash = client.get("/api/admin/dashboard", headers=h).get_json()
+    ranges = list(presets.items()) + [("", tuple(sorted(today - datetime.timedelta(days=rnd.randint(0, 420)) for _ in "ab"))) for _ in range(25)]
+    for name, (a, b) in ranges:
+        d = client.get(f"/api/admin/reports/sales?from={a}&to={b}", headers=h).get_json()
+        sold = [m for m in made if m[0] != "Cancelled" and m[1] == "Paid" and a <= m[3] <= b]
+        t = d["totals"]
+        assert (t["orders"], t["amount"], t["pieces"]) == (len(sold), sum(m[4] for m in sold), sum(m[5] for m in sold))
+        for k in ("orders", "amount", "pieces"):
+            assert sum(r[k] for r in d["rows"]) == t[k]
+        assert t["gifts"] + t["delivery"] == t["amount"] == sum(m[1] for m in d["methods"])
+        assert sum(p["pieces"] for p in d["top"]) == t["pieces"]
+        assert d["unpaid"]["amount"] == sum(m[4] for m in made if m[0] != "Cancelled" and m[1] == "Pending" and a <= m[2] <= b)
+        if name:
+            assert dash[name] == {"orders": t["orders"], "amount": t["amount"]}
+
+
 def test_v8_paid_orders_get_their_payment_day(tmp_path):
     import db
     c = db.connect(str(tmp_path / "old.db"))

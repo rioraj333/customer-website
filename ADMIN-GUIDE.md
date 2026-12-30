@@ -20,7 +20,7 @@ Customers don't pay on the website. When they place an order, WhatsApp opens on 
 6. **✉️ Email bill** (on the order or on the bill page) emails the bill to the customer. Customers can give their email
    at checkout; if they didn't, type it in the box and it is saved on the order. (The email account must be set up
    on the server first: admin **Settings** shows "Bills by email: ready ✓".)
-7. When the money comes in, choose how they paid (UPI, Cash…), type the UPI reference if you have it, and click **Mark as paid**.
+7. When the money comes in, choose how they paid (UPI, Cash…), type the UPI reference if you have it, check the **Paid on** date (choose the real day if the money came earlier), and click **Mark as paid**.
 8. **Cancel order** puts the pieces back into stock.
 
 The order list comes in pages, newest first (choose 20, 50 or 100 per page at the bottom).
@@ -32,8 +32,9 @@ Click a sales box on the **Dashboard** (Today, This month, Last month, Last 12 m
 - For your own dates, choose **From** and **To**, then click **Show report**. Up to 5 years at a time.
 - It shows sales, paid orders, pieces, the amount not paid yet, a chart, and the 10 best-selling gifts.
   Up to 2 months is shown day by day, longer dates month by month.
-- **An order counts as a sale only after you click Mark as paid**, on that day, with delivery included.
+- **An order counts as a sale only after you click Mark as paid**, on the **Paid on** day, with delivery included.
   "Mark as not paid" or cancelling the order takes it out again. **Not paid yet** shows orders still waiting for money.
+- If you cancel an order that was already paid, the report reminds you to return the money. Then open the order and click **Money returned to customer**.
 - **⬇ Download for Excel** saves the days or months as a file that Excel opens.
 
 ## Products

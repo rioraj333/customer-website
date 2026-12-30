@@ -212,10 +212,10 @@ def months_back(month_start, n):
     return datetime.date(y, m + 1, 1)
 
 
-def report_date(key, label):
+def report_date(key, label, data=None):
     try:
-        d = datetime.date.fromisoformat(request.args.get(key, ""))
-    except ValueError:
+        d = datetime.date.fromisoformat((request.args if data is None else data).get(key, ""))
+    except (TypeError, ValueError):
         raise ApiError(f"{label}: please choose a date.")
     if not 2000 <= d.year <= 2100:
         raise ApiError(f"{label}: please choose a date.")
@@ -784,8 +784,9 @@ def register_routes(app):
             rows.setdefault(d.isoformat()[:7] if by_month else d.isoformat(), {"orders": 0, "pieces": 0, "amount": 0})
             d += datetime.timedelta(days=1)
         t = {"orders": 0, "pieces": 0, "amount": 0, "gifts": 0, "delivery": 0}
+        methods = {}
         for o in c.execute(
-                f"""SELECT paid_at, subtotal, shipping, total,
+                f"""SELECT paid_at, subtotal, shipping, total, payment_method,
                           (SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=orders.id) AS pieces
                    FROM orders WHERE {SOLD}""", span):
             paid = datetime.date.fromtimestamp(o["paid_at"]).isoformat()
@@ -796,9 +797,13 @@ def register_routes(app):
                 x["amount"] += o["total"]
             t["gifts"] += o["subtotal"]
             t["delivery"] += o["shipping"]
+            methods[o["payment_method"]] = methods.get(o["payment_method"], 0) + o["total"]
         # orders placed on these dates that are still waiting for the money: shown apart, not in the sales
         unpaid = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status!='Cancelled' "
                            "AND payment_status!='Paid' AND created_at>=? AND created_at<?", span).fetchone()
+        # paid on these dates but cancelled later, and the money is not marked as returned yet
+        refund = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status='Cancelled' "
+                           "AND payment_status='Paid' AND paid_at>=? AND paid_at<?", span).fetchone()
         top = [dict(r) for r in c.execute(
             f"""SELECT i.product_id AS id, COALESCE(p.name, MAX(i.name)) AS name, SUM(i.qty) AS pieces, SUM(i.qty*i.price) AS amount
                FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON p.id=i.product_id
@@ -806,6 +811,8 @@ def register_routes(app):
                GROUP BY i.product_id ORDER BY amount DESC, pieces DESC LIMIT 10""", span)]
         return {"from": first.isoformat(), "to": last.isoformat(), "by": "month" if by_month else "day", "totals": t,
                 "unpaid": {"orders": unpaid["n"], "amount": unpaid["s"]},
+                "refund": {"orders": refund["n"], "amount": refund["s"]},
+                "methods": sorted(methods.items(), key=lambda m: -m[1]),
                 "rows": [{"date": k, **v} for k, v in rows.items()], "top": top}
 
     # ---------- admin: orders ----------
@@ -893,14 +900,28 @@ def register_routes(app):
         if ps == "Paid" and method not in payments.PAY_METHODS:
             raise ApiError("Please choose how the customer paid.")
         ref = text(data, "ref", "Payment reference", 0, 60, required=False) if ps == "Paid" else ""
+        if ps == "Paid" and o["status"] == "Cancelled":
+            raise ApiError("This order is cancelled, so it can't be marked as paid.")
         t = db.now()
         c = conn()
-        # the day of the sale: kept if the order was already paid
-        paid_at = (o["paid_at"] or t) if ps == "Paid" else 0
+        paid_at, when = 0, ""
+        if ps == "Paid":   # the day of the sale: the day the owner chose, or today. Kept if the order was already paid.
+            paid_at = o["paid_at"] or t
+            if data.get("paidOn"):
+                d = report_date("paidOn", "Payment date", data)
+                if d > today():
+                    raise ApiError("The payment date can't be after today.")
+                if d < datetime.date.fromtimestamp(o["created_at"]):
+                    raise ApiError("The payment date can't be before the day of the order.")
+                if d != datetime.date.fromtimestamp(paid_at):
+                    paid_at = t if d == today() else day_range(d, d)[0] + 12 * 3600
+                if d != today():
+                    when = f" on {d.day} {d:%b %Y}"
         c.execute("UPDATE orders SET payment_status=?, payment_method=?, payment_ref=?, paid_at=?, updated_at=? WHERE id=?",
                   (ps, method if ps == "Paid" else "", ref, paid_at, t, oid))
         c.execute("INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)",
-                  (oid, (f"Marked as paid ({method}{', ref ' + ref if ref else ''})" if ps == "Paid"
+                  (oid, (f"Marked as paid{when} ({method}{', ref ' + ref if ref else ''})" if ps == "Paid"
+                         else "Money returned to the customer" if o["status"] == "Cancelled" and o["payment_status"] == "Paid"
                          else "Marked as payment pending"), t))
         return order_dict(get_order(o["id"]), events=True)
 
