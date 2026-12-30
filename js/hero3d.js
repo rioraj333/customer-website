@@ -3,17 +3,17 @@
    and the colour swatches on the right jump straight to any outfit. */
 (function () {
   const SLIDES = [
-    { id: 1,  img: "images/products/kanchipuram-silk-maroon.jpg",      bg: "#7a1424", cat: "Wedding silk",  name: "Kanchipuram Pure Silk, Maroon", price: 8999, sw: "#9b1b30" },
-    { id: 2,  img: "images/products/soft-silk-teal.jpg",               bg: "#0f4a4a", cat: "Soft silk",     name: "Soft Silk Saree, Peacock Teal", price: 3499, sw: "#13706b" },
-    { id: 3,  img: "images/products/mirror-work-patiala-mustard.jpg",  bg: "#a8661a", cat: "Festive suit",  name: "Mirror Work Patiala, Mustard",  price: 2799, sw: "#d99a2b" },
-    { id: 9,  img: "images/products/patiala-dusty-rose.jpg",           bg: "#a64c62", cat: "Salwar set",    name: "Patiala Salwar Set, Dusty Rose", price: 1799, sw: "#d88a98" },
-    { id: 12, img: "images/products/chikankari-patiala-mint.jpg",      bg: "#3f7a68", cat: "Chikankari",    name: "Chikankari Patiala, Mint Green", price: 2299, sw: "#9fd3bd" },
-    { id: 8,  img: "images/products/embroidered-suit-navy.jpg",        bg: "#1d2a52", cat: "Embroidered",   name: "Embroidered Salwar Suit, Navy", price: 2499, sw: "#2c3f7a" },
+    { id: 1, t1: "Woven for", t2: "your big day.",  img: "images/products/kanchipuram-silk-maroon.jpg",      bg: "#7a1424", cat: "Wedding silk",  name: "Kanchipuram Pure Silk, Maroon", price: 8999, sw: "#9b1b30" },
+    { id: 2, t1: "Light as", t2: "a peacock feather.",  img: "images/products/soft-silk-teal.jpg",               bg: "#0f4a4a", cat: "Soft silk",     name: "Soft Silk Saree, Peacock Teal", price: 3499, sw: "#13706b" },
+    { id: 3, t1: "Mirrors that", t2: "catch the light.",  img: "images/products/mirror-work-patiala-mustard.jpg",  bg: "#a8661a", cat: "Festive suit",  name: "Mirror Work Patiala, Mustard",  price: 2799, sw: "#d99a2b" },
+    { id: 9, t1: "Blush pink,", t2: "pure charm.",  img: "images/products/patiala-dusty-rose.jpg",           bg: "#a64c62", cat: "Salwar set",    name: "Patiala Salwar Set, Dusty Rose", price: 1799, sw: "#d88a98" },
+    { id: 12, t1: "Threads of", t2: "fresh mint.", img: "images/products/chikankari-patiala-mint.jpg",      bg: "#3f7a68", cat: "Chikankari",    name: "Chikankari Patiala, Mint Green", price: 2299, sw: "#9fd3bd" },
+    { id: 8, t1: "Navy nights,", t2: "golden threads.",  img: "images/products/embroidered-suit-navy.jpg",        bg: "#1d2a52", cat: "Embroidered",   name: "Embroidered Salwar Suit, Navy", price: 2499, sw: "#2c3f7a" },
   ];
   const root = document.getElementById("silk");
   if (!root) return;
   const stage = root.querySelector(".sk-stage"), card = root.querySelector(".sk-card");
-  const sws = root.querySelector(".sk-swatches"), bg = root.querySelector(".sk-bg");
+  const sws = root.querySelector(".sk-swatches"), title = root.querySelector(".sk-title");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const N = SLIDES.length, DELAY = 5000;
   let cur = 0, timer = null, paused = false;
@@ -41,6 +41,8 @@
       else if (k === prev && prev !== cur) { a.style.setProperty("--dir", dir); a.classList.add("out"); }
     });
     dots.forEach((d, k) => d.setAttribute("aria-selected", k === cur));
+    title.innerHTML = `<span class="sk-l">${s.t1}</span> <span class="sk-r">${s.t2}</span>`;
+    title.classList.remove("pop"); void title.offsetWidth; title.classList.add("pop");
     card.innerHTML = `
       <small>${s.cat}</small>
       <b>${s.name}</b>

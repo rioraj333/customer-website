@@ -26,8 +26,9 @@ footer .logo img{height:80px}
 .links a{padding:4px 0;border-bottom:2px solid transparent}
 .links a:hover,.links a.on{color:var(--rose);border-color:var(--gold)}
 .nav-right{display:flex;gap:10px;align-items:center}
-.cart-btn{background:var(--rose);color:#fff;border:none;border-radius:30px;padding:9px 18px;font:600 14px var(--font-body);cursor:pointer;display:flex;gap:8px;align-items:center}
-.cart-btn em{background:var(--gold);color:var(--rose-dark);font-style:normal;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:12px;font-weight:600}
+.cart-btn{background:var(--rose-dark);color:#fff;border:none;border-radius:30px;padding:10px 18px;font:700 15px var(--font-body);box-shadow:0 4px 14px color-mix(in srgb,var(--rose-dark) 30%,transparent);cursor:pointer;display:flex;gap:8px;align-items:center}
+.cart-btn:hover{background:var(--rose)}
+.cart-btn em{background:#fff;color:var(--rose-dark);font-style:normal;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:12px;font-weight:700}
 .menu-toggle{display:none;background:none;border:none;font-size:26px;cursor:pointer;color:var(--rose)}
 
 /* ---------- Buttons ---------- */
@@ -294,15 +295,17 @@ footer{background:var(--footer);color:var(--footer-ink);padding-top:56px;font-si
 
 /* ---------- Home hero: outfit in a temple arch ---------- */
 .silk{--c:#7a1424;padding:0;position:relative;overflow:hidden;color:#fff;isolation:isolate;background:var(--c);transition:background-color 1s ease;
-  --h:clamp(420px, calc(100vh - 140px), 600px)}
+  --h:clamp(420px, calc(100vh - 140px), 600px);--aw:calc(var(--h) * .9 * 3 / 4.1)}
 .sk-bg{position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(ellipse 45% 60% at 50% 45%,rgba(255,255,255,.22),transparent 70%),
     radial-gradient(ellipse at 0 100%,rgba(0,0,0,.35),transparent 55%),radial-gradient(ellipse at 100% 0,rgba(0,0,0,.3),transparent 50%),
     repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 9px)}
 .sk-wrap{position:relative;height:var(--h);display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:1fr auto;align-items:center;column-gap:24px}
-.sk-title{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-start;padding-top:calc(var(--h) * .1);pointer-events:none;z-index:1;
-  font-family:var(--font-head);font-weight:700;font-size:clamp(48px,7.4vw,104px);line-height:.95;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.25)}
-.sk-title span{max-width:5.2em}
+.sk-title{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-start;padding-top:calc(var(--h) * .08);pointer-events:none;z-index:1;
+  font-family:var(--font-head);font-weight:700;font-size:clamp(38px,4.6vw,76px);line-height:1;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.25)}
+.sk-title span{width:calc(50% - var(--aw) / 2 - 28px)}
+.sk-title.pop span{animation:skpop .8s cubic-bezier(.2,.8,.2,1) both}
+.sk-title.pop .sk-r{animation-delay:.12s}
 .sk-r{text-align:right;color:#f3d48a}
 .sk-stage{grid-column:2;grid-row:1 / 3;align-self:end;position:relative;height:calc(var(--h) * .9);aspect-ratio:3/4.1;perspective:1400px;
   transform-style:preserve-3d;transition:transform .5s ease-out;z-index:2}
@@ -338,7 +341,7 @@ footer{background:var(--footer);color:var(--footer-ink);padding-top:56px;font-si
   .silk{--h:auto}
   .sk-wrap{height:auto;grid-template-columns:1fr;grid-template-rows:auto;justify-items:center;padding-top:22px;padding-bottom:22px;row-gap:16px}
   .sk-title{position:static;width:100%;padding:0;display:block;text-align:center;font-size:clamp(40px,11vw,64px)}
-  .sk-title span{display:block;max-width:none;text-align:center}
+  .sk-title span{display:block;width:auto;text-align:center}
   .sk-stage{grid-column:1;grid-row:auto;height:min(380px,52vh);align-self:center}
   .sk-card{grid-column:1;grid-row:auto;margin:0;max-width:none;width:100%;text-align:center}
   .sk-btns{justify-content:center}

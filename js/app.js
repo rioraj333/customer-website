@@ -62,7 +62,7 @@ function renderChrome(active) {
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
         <div class="nav-right">
-          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒 Cart <em id="count">0</em></button>
+          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open cart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12h11.2l2.3-8.5H6.2"/></svg> Cart <em id="count">0</em></button>
           <button class="menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">☰</button>
         </div>
       </div>
