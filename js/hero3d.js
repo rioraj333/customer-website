@@ -3,7 +3,7 @@
    and the colour swatches on the right jump straight to any outfit. */
 (function () {
   const SLIDES = [
-    { id: 1, t1: "Woven for", t2: "your big day.",  img: "images/products/kanchipuram-silk-maroon.jpg",      bg: "#7a1424", cat: "Wedding silk",  name: "Kanchipuram Pure Silk, Maroon", price: 8999, sw: "#9b1b30" },
+    { id: 1, t1: "Woven for", t2: "your big day.",  img: "images/products/kanchipuram-silk-maroon.jpg", video: "video/kanchipuram-maroon.mp4",      bg: "#7a1424", cat: "Wedding silk",  name: "Kanchipuram Pure Silk, Maroon", price: 8999, sw: "#9b1b30" },
     { id: 2, t1: "Light as", t2: "a peacock feather.",  img: "images/products/soft-silk-teal.jpg",               bg: "#0f4a4a", cat: "Soft silk",     name: "Soft Silk Saree, Peacock Teal", price: 3499, sw: "#13706b" },
     { id: 3, t1: "Mirrors that", t2: "catch the light.",  img: "images/products/mirror-work-patiala-mustard.jpg",  bg: "#a8661a", cat: "Festive suit",  name: "Mirror Work Patiala, Mustard",  price: 2799, sw: "#d99a2b" },
     { id: 9, t1: "Blush pink,", t2: "pure charm.",  img: "images/products/patiala-dusty-rose.jpg",           bg: "#a64c62", cat: "Salwar set",    name: "Patiala Salwar Set, Dusty Rose", price: 1799, sw: "#d88a98" },
@@ -25,7 +25,9 @@
   };
 
   stage.innerHTML = SLIDES.map((s, i) =>
-    `<div class="sk-arch" data-i="${i}"><img src="${s.img}" alt="" width="900" height="1200" ${i ? 'loading="lazy"' : ""}></div>`).join("");
+    `<div class="sk-arch" data-i="${i}">${s.video && !reduce
+      ? `<video src="${s.video}" poster="${s.img}" muted loop playsinline preload="${i ? "none" : "auto"}"></video>`
+      : `<img src="${s.img}" alt="" width="900" height="1200" ${i ? 'loading="lazy"' : ""}>`}</div>`).join("");
   sws.innerHTML = SLIDES.map((s, i) =>
     `<button role="tab" data-i="${i}" style="--sw:${s.sw}" aria-label="${s.name}"></button>`).join("");
   const arches = [...stage.children], dots = [...sws.children];
@@ -41,6 +43,11 @@
       else if (k === prev && prev !== cur) { a.style.setProperty("--dir", dir); a.classList.add("out"); }
     });
     dots.forEach((d, k) => d.setAttribute("aria-selected", k === cur));
+    arches.forEach((a, k) => {           // only the outfit on show plays its clip
+      const v = a.querySelector("video");
+      if (!v) return;
+      if (k === cur) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause();
+    });
     title.innerHTML = `<span class="sk-l">${s.t1}</span> <span class="sk-r">${s.t2}</span>`;
     title.classList.remove("pop"); void title.offsetWidth; title.classList.add("pop");
     card.innerHTML = `
@@ -56,7 +63,7 @@
   }
   function restart() {
     clearTimeout(timer);
-    if (!reduce && !paused) timer = setTimeout(() => show(cur + 1, 1), DELAY);
+    if (!reduce && !paused) timer = setTimeout(() => show(cur + 1, 1), SLIDES[cur].video ? 8200 : DELAY);
   }
 
   dots.forEach(d => d.onclick = () => show(+d.dataset.i, +d.dataset.i > cur ? 1 : -1));

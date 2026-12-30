@@ -316,7 +316,7 @@ footer{background:var(--footer);color:var(--footer-ink);padding-top:56px;font-si
 .sk-arch{position:absolute;inset:0;border-radius:999px 999px 0 0;overflow:hidden;padding:8px 8px 0;
   background:linear-gradient(180deg,#f3d48a,#b8862e);box-shadow:0 30px 70px rgba(0,0,0,.4);
   opacity:0;transform:rotateY(90deg);transform-origin:50% 100%;transition:transform 1s cubic-bezier(.2,.75,.2,1),opacity .6s}
-.sk-arch img{width:100%;height:100%;object-fit:cover;border-radius:999px 999px 0 0}
+.sk-arch img,.sk-arch video{width:100%;height:100%;object-fit:cover;object-position:50% 20%;border-radius:999px 999px 0 0;display:block}
 .sk-arch.in{opacity:1;transform:none}
 .sk-arch.in img{animation:skzoom 5.5s ease-out forwards}
 .sk-arch.out{opacity:0;transform:rotateY(calc(var(--dir,1) * -90deg)) translateZ(-120px)}
