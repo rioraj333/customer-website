@@ -191,7 +191,7 @@ function renderCart() {
   document.getElementById("count").textContent = count;
   document.getElementById("checkout").disabled = !lines.length;
   const left = (SETTINGS.freeShippingAbove || 0) - total;
-  document.getElementById("ship").textContent = !lines.length ? "" :
+  document.getElementById("ship").innerHTML = !lines.length ? "" :
     left > 0 ? `Add ${rupee(left)} more for free shipping` + (SETTINGS.shippingFee ? ` (shipping ${rupee(SETTINGS.shippingFee)})` : "")
              : `${icon("gift", 16)} You get free shipping!`;
 }
