@@ -196,6 +196,8 @@ def shipping_config(s):
     return delivery.normalize(s.get("shipping"))
 
 
+# A sale counts once the money is in, on the day it was marked as paid. Cancelled orders don't count.
+SOLD = "status!='Cancelled' AND payment_status='Paid' AND paid_at>=? AND paid_at<?"
 REPORT_DAILY_DAYS = 62      # shorter reports show each day, longer ones each month
 REPORT_MAX_DAYS = 5 * 366
 
@@ -743,8 +745,8 @@ def register_routes(app):
             counts[r["status"]] = r["n"]
 
         def sales(first, last):
-            r = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status!='Cancelled' "
-                          "AND created_at>=? AND created_at<?", day_range(first, last)).fetchone()
+            r = c.execute(f"SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE {SOLD}",
+                          day_range(first, last)).fetchone()
             return {"orders": r["n"], "amount": r["s"]}
         unpaid = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status NOT IN ('Cancelled') "
                            "AND payment_status!='Paid'").fetchone()
@@ -768,7 +770,7 @@ def register_routes(app):
     @app.get("/api/admin/reports/sales")
     @admin_required
     def sales_report():
-        """Sales between two dates (both included), by the day the order was placed. Cancelled orders don't count."""
+        """Sales between two dates (both included), by the day the order was paid (see SOLD)."""
         first, last = report_date("from", "From date"), report_date("to", "To date")
         if first > last:
             raise ApiError("The From date must be before the To date.")
@@ -781,29 +783,29 @@ def register_routes(app):
         while d <= last:  # days and months without sales are shown too
             rows.setdefault(d.isoformat()[:7] if by_month else d.isoformat(), {"orders": 0, "pieces": 0, "amount": 0})
             d += datetime.timedelta(days=1)
-        t = {"orders": 0, "pieces": 0, "amount": 0, "gifts": 0, "delivery": 0, "paid": 0, "unpaid": 0}
+        t = {"orders": 0, "pieces": 0, "amount": 0, "gifts": 0, "delivery": 0}
         for o in c.execute(
-                """SELECT created_at, subtotal, shipping, total, payment_status,
+                f"""SELECT paid_at, subtotal, shipping, total,
                           (SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=orders.id) AS pieces
-                   FROM orders WHERE status!='Cancelled' AND created_at>=? AND created_at<?""", span):
-            placed = datetime.date.fromtimestamp(o["created_at"]).isoformat()
-            row = rows[placed[:7] if by_month else placed]
+                   FROM orders WHERE {SOLD}""", span):
+            paid = datetime.date.fromtimestamp(o["paid_at"]).isoformat()
+            row = rows[paid[:7] if by_month else paid]
             for x in (t, row):
                 x["orders"] += 1
                 x["pieces"] += o["pieces"]
                 x["amount"] += o["total"]
             t["gifts"] += o["subtotal"]
             t["delivery"] += o["shipping"]
-            t["paid" if o["payment_status"] == "Paid" else "unpaid"] += o["total"]
-        cancelled = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status='Cancelled' "
-                              "AND created_at>=? AND created_at<?", span).fetchone()
+        # orders placed on these dates that are still waiting for the money: shown apart, not in the sales
+        unpaid = c.execute("SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE status!='Cancelled' "
+                           "AND payment_status!='Paid' AND created_at>=? AND created_at<?", span).fetchone()
         top = [dict(r) for r in c.execute(
-            """SELECT i.product_id AS id, COALESCE(p.name, MAX(i.name)) AS name, SUM(i.qty) AS pieces, SUM(i.qty*i.price) AS amount
+            f"""SELECT i.product_id AS id, COALESCE(p.name, MAX(i.name)) AS name, SUM(i.qty) AS pieces, SUM(i.qty*i.price) AS amount
                FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON p.id=i.product_id
-               WHERE o.status!='Cancelled' AND o.created_at>=? AND o.created_at<?
+               WHERE {SOLD}
                GROUP BY i.product_id ORDER BY amount DESC, pieces DESC LIMIT 10""", span)]
         return {"from": first.isoformat(), "to": last.isoformat(), "by": "month" if by_month else "day", "totals": t,
-                "cancelled": {"orders": cancelled["n"], "amount": cancelled["s"]},
+                "unpaid": {"orders": unpaid["n"], "amount": unpaid["s"]},
                 "rows": [{"date": k, **v} for k, v in rows.items()], "top": top}
 
     # ---------- admin: orders ----------
@@ -893,8 +895,10 @@ def register_routes(app):
         ref = text(data, "ref", "Payment reference", 0, 60, required=False) if ps == "Paid" else ""
         t = db.now()
         c = conn()
-        c.execute("UPDATE orders SET payment_status=?, payment_method=?, payment_ref=?, updated_at=? WHERE id=?",
-                  (ps, method if ps == "Paid" else "", ref, t, oid))
+        # the day of the sale: kept if the order was already paid
+        paid_at = (o["paid_at"] or t) if ps == "Paid" else 0
+        c.execute("UPDATE orders SET payment_status=?, payment_method=?, payment_ref=?, paid_at=?, updated_at=? WHERE id=?",
+                  (ps, method if ps == "Paid" else "", ref, paid_at, t, oid))
         c.execute("INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)",
                   (oid, (f"Marked as paid ({method}{', ref ' + ref if ref else ''})" if ps == "Paid"
                          else "Marked as payment pending"), t))

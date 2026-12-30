@@ -275,7 +275,7 @@ function viewDashboard(d) {
       <a class="stat ${d.counts.New ? "hl" : ""}" href="#/orders?status=New"><small>New orders</small><b>${d.counts.New}</b><span>waiting for you to confirm</span></a>
       <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)}</span></a>
       ${[["Today's sales", d.today, "today"], ["This month", d.month, "month"], ["Last month", d.lastMonth, "last-month"], ["Last 12 months", d.year, "year"]].map(([t, s, r]) =>
-        `<a class="stat" href="#/reports?range=${r}"><small>${t}</small><b>${rupee(s.amount)}</b><span>${orderCount(s.orders)} · see report →</span></a>`).join("")}
+        `<a class="stat" href="#/reports?range=${r}"><small>${t}</small><b>${rupee(s.amount)}</b><span>${s.orders} paid · see report →</span></a>`).join("")}
     </div>
     <div class="grid2">
       <div class="stack">
@@ -340,24 +340,23 @@ async function viewReport(qs, today) {
     </form>
     ${problem ? `<div class="card"><p class="empty">${esc(problem)}</p></div>` : `
     <p class="muted report-dates">${d.from === d.to ? reportDay(d.from, long) : `${reportDay(d.from, long)} to ${reportDay(d.to, long)}`}</p>
-    <div class="stats">
+    <div class="stats six">
       <div class="stat"><small>Sales</small><b>${rupee(t.amount)}</b><span>gifts ${rupee(t.gifts)} + delivery ${rupee(t.delivery)}</span></div>
-      <div class="stat"><small>Orders</small><b>${t.orders}</b><span>${t.pieces.toLocaleString("en-IN")} pieces</span></div>
-      <div class="stat"><small>Paid</small><b>${rupee(t.paid)}</b><span>money received</span></div>
-      <div class="stat"><small>Not paid yet</small><b>${rupee(t.unpaid)}</b><span>still to collect</span></div>
+      <div class="stat"><small>Paid orders</small><b>${t.orders}</b><span>${t.pieces.toLocaleString("en-IN")} pieces</span></div>
+      <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)} placed on these dates, not in the sales</span></a>
     </div>
     ${t.orders ? `
     ${d.rows.length > 1 ? `<div class="card" style="margin-bottom:20px"><h2>Sales by ${d.by}</h2>${salesChart(d, rowName)}</div>` : ""}
     <div class="grid2">
       <div class="card table-wrap"><h2>${d.by === "month" ? "Each month" : "Days with sales"}</h2>
-        <table><thead><tr><th>${d.by === "month" ? "Month" : "Date"}</th><th class="right">Orders</th><th class="right hide-m">Pieces</th><th class="right">Sales</th></tr></thead>
+        <table><thead><tr><th>${d.by === "month" ? "Month" : "Date"}</th><th class="right">Paid orders</th><th class="right hide-m">Pieces</th><th class="right">Sales</th></tr></thead>
         <tbody>${d.rows.filter(r => d.by === "month" || r.orders).reverse().map(r => `<tr><td>${rowName(r)}</td><td class="right">${r.orders}</td><td class="right hide-m">${r.pieces.toLocaleString("en-IN")}</td><td class="right"><b>${rupee(r.amount)}</b></td></tr>`).join("")}</tbody></table>
       </div>
       <div class="card table-wrap"><h2>Best-selling gifts <span class="small muted">(without delivery)</span></h2>
         <table><tbody>${d.top.map(p => `<tr class="click" data-href="#/products/${p.id}"><td>${esc(p.name)}<div class="small muted">${p.pieces.toLocaleString("en-IN")} pieces</div></td><td class="right"><b>${rupee(p.amount)}</b></td></tr>`).join("")}</tbody></table>
       </div>
-    </div>` : `<div class="card"><p class="empty">No sales on these dates.</p></div>`}
-    <p class="small muted" style="margin-top:14px">Orders are counted on the day they were placed.${d.cancelled.orders ? ` Not counted: ${orderCount(d.cancelled.orders)} cancelled (${rupee(d.cancelled.amount)}).` : " Cancelled orders are not counted."}</p>`}`);
+    </div>` : `<div class="card"><p class="empty">No payments on these dates.</p></div>`}
+    <p class="small muted" style="margin-top:14px">An order counts as a sale on the day it is marked as paid. Unpaid and cancelled orders are not counted.</p>`}`);
   $("#rf").onsubmit = e => {
     e.preventDefault();
     const [a, b] = [$("#rfrom").value, $("#rto").value];
@@ -365,7 +364,7 @@ async function viewReport(qs, today) {
     location.hash = `#/reports?from=${a}&to=${b}`;
   };
   if ($("#csv")) $("#csv").onclick = () => {
-    const lines = [[d.by === "month" ? "Month" : "Date", "Orders", "Pieces", "Sales (Rs)"], ...d.rows.map(r => [r.date, r.orders, r.pieces, r.amount]), ["Total", t.orders, t.pieces, t.amount]];
+    const lines = [[d.by === "month" ? "Month" : "Date", "Paid orders", "Pieces", "Sales (Rs)"], ...d.rows.map(r => [r.date, r.orders, r.pieces, r.amount]), ["Total", t.orders, t.pieces, t.amount]];
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([lines.map(l => l.join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = `sales-${d.from}-to-${d.to}.csv`;
@@ -511,7 +510,7 @@ async function viewOrder(id) {
         </div>
         <div class="card">
           <h2>Payment ${payPill(o)}</h2>
-          <p class="small muted" style="margin-bottom:12px">${o.pay_pref ? `Customer chose: <b>${esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref)}</b>` : "Agree the payment with the customer, then mark it here when the money comes in."}${o.payment_ref ? `<br>Reference: <b>${esc(o.payment_ref)}</b>` : ""}</p>
+          <p class="small muted" style="margin-bottom:12px">${o.pay_pref ? `Customer chose: <b>${esc(PAY_PREF_TEXT[o.pay_pref] || o.pay_pref)}</b>` : "Agree the payment with the customer, then mark it here when the money comes in."}${o.payment_ref ? `<br>Reference: <b>${esc(o.payment_ref)}</b>` : ""}${o.paid_at ? `<br>Paid on: <b>${day(o.paid_at)}</b>` : ""}</p>
           ${o.payment_status === "Paid"
             ? `<button class="btn ghost sm" id="unpay">Mark as not paid</button>`
             : `<div class="btns" id="payBox"><select id="pm" style="width:auto">${PAY_METHODS.map(m => `<option ${m === (o.pay_pref === "COD" ? "Cash" : o.pay_pref || "UPI") ? "selected" : ""}>${m}</option>`).join("")}</select>

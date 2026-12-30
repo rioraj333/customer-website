@@ -236,25 +236,40 @@ def test_sales_report(client, app_mod):
     import db
     h = login(client)
     report = lambda a, b: client.get(f"/api/admin/reports/sales?from={a}&to={b}", headers=h)
-    for _ in range(6):
-        assert order(client, [{"id": KUMKUM, "qty": 30}]).status_code == 201
+    pay = lambda oid, st="Paid": client.post(f"/api/admin/orders/{oid}/payment", json={"paymentStatus": st, "method": "UPI"}, headers=h)
     now = datetime.date.today()
     month = now.replace(day=1)
     last_end = month - datetime.timedelta(days=1)
     last_start = last_end.replace(day=1)
+
+    # a new order is not a sale until it is paid
+    assert order(client, [{"id": KUMKUM, "qty": 30}]).status_code == 201
+    total = client.get("/api/admin/orders/1", headers=h).get_json()["total"]
+    d = report(now, now).get_json()
+    assert d["totals"]["amount"] == 0 and d["top"] == [] and d["unpaid"] == {"orders": 1, "amount": total}
+    dash = client.get("/api/admin/dashboard", headers=h).get_json()
+    assert dash["today"] == dash["month"] == dash["year"] == {"orders": 0, "amount": 0}
+    assert pay(1).get_json()["paid_at"] > 0
+    d = report(now, now).get_json()
+    assert d["totals"]["amount"] == total and d["unpaid"]["orders"] == 0 and d["top"][0]["pieces"] == 30
+    assert client.get("/api/admin/dashboard", headers=h).get_json()["today"] == {"orders": 1, "amount": total}
+    assert pay(1, "Pending").get_json()["paid_at"] == 0
+    assert report(now, now).get_json()["totals"]["amount"] == 0
+
+    for _ in range(6):
+        assert order(client, [{"id": KUMKUM, "qty": 30}]).status_code == 201
     at = lambda d, hh, mm: int(datetime.datetime(d.year, d.month, d.day, hh, mm).timestamp())
     c = db.connect(app_mod.DB_PATH)
-    # first and last minute of last month, the minute before and after it, a cancelled one, and one from 2 years ago
+    # paid in the first and last minute of last month, the minute before and after it, a cancelled one, and 2 years ago
     times = [at(last_start, 0, 0), at(last_end, 23, 59), at(last_start - datetime.timedelta(days=1), 23, 59), at(month, 0, 0),
              at(last_end, 12, 0), at(now - datetime.timedelta(days=730), 12, 0)]
-    for i, t in enumerate(times, 1):
-        c.execute("UPDATE orders SET created_at=?, subtotal=1000, shipping=50, total=1050 WHERE id=?", (t, i))
-    c.execute("UPDATE orders SET status='Cancelled' WHERE id=5")
-    c.execute("UPDATE orders SET payment_status='Paid' WHERE id=1")
+    for i, t in enumerate(times, 2):
+        c.execute("UPDATE orders SET payment_status='Paid', paid_at=?, subtotal=1000, shipping=50, total=1050 WHERE id=?", (t, i))
+    c.execute("UPDATE orders SET status='Cancelled' WHERE id=6")
     c.close()
+    assert pay(2).get_json()["paid_at"] == times[0]  # already paid: the day of the sale stays
     d = report(last_start, last_end).get_json()
-    assert d["totals"] == {"orders": 2, "pieces": 60, "amount": 2100, "gifts": 2000, "delivery": 100, "paid": 1050, "unpaid": 1050}
-    assert d["cancelled"] == {"orders": 1, "amount": 1050}
+    assert d["totals"] == {"orders": 2, "pieces": 60, "amount": 2100, "gifts": 2000, "delivery": 100}
     assert d["by"] == "day" and len(d["rows"]) == last_end.day
     assert d["rows"][0]["amount"] == d["rows"][-1]["amount"] == 1050
     assert d["top"][0]["id"] == KUMKUM and d["top"][0]["pieces"] == 60
@@ -265,6 +280,24 @@ def test_sales_report(client, app_mod):
     assert year["by"] == "month" and len(year["rows"]) == 12 and year["totals"]["orders"] == 4
     assert report(now, last_start).status_code == 400 and report("", now).status_code == 400
     assert report("2001-01-01", now).status_code == 400  # too long
+
+
+def test_v8_paid_orders_get_their_payment_day(tmp_path):
+    import db
+    c = db.connect(str(tmp_path / "old.db"))
+    for sql in db.MIGRATIONS[:7]:
+        for stmt in [x.strip() for x in sql.split(";") if x.strip()]:
+            c.execute(stmt)
+    c.execute("PRAGMA user_version = 7")
+    for oid, st in ((1, "Paid"), (2, "Pending"), (3, "Paid")):
+        c.execute("""INSERT INTO orders (id, customer_name, phone, address, city, pincode, payment_status, subtotal, shipping, total,
+                     created_at, updated_at) VALUES (?,'A','9','x','y','600017',?,100,0,100,10,99)""", (oid, st))
+    for t, txt in ((20, "Marked as paid (UPI)"), (30, "Marked as payment pending"), (40, "Marked as paid (Cash)"), (50, "Order moved to Packed")):
+        c.execute("INSERT INTO order_events (order_id, text, created_at) VALUES (1,?,?)", (txt, t))
+    db.migrate(c, seed=False)
+    db.migrate(c, seed=False)
+    assert [r["paid_at"] for r in c.execute("SELECT paid_at FROM orders ORDER BY id")] == [40, 0, 99]
+    c.close()
 
 
 def test_months_back(app_mod):

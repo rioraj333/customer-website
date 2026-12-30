@@ -6,7 +6,7 @@ phone (UPI, bank transfer or cash) and then marks the order as paid in the admin
 Adding an online gateway later (Razorpay or PhonePe PG):
   1. Add a payment step to checkout.html after the order is placed, created with the gateway's API.
   2. Add a webhook route in app.py that checks the gateway's signature and then sets the order's
-     payment_status to "Paid" with payment_method "Online" and payment_ref = the gateway's payment id.
+     payment_status to "Paid" and paid_at to the time of payment (sales are counted from it), with payment_method "Online" and payment_ref = the gateway's payment id.
 Keep the gateway keys in /etc/returngifts.env, never in the code.
 """
 import re

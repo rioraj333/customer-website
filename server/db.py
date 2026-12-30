@@ -180,7 +180,16 @@ SCHEMA_V7 = """
 ALTER TABLE product_images ADD COLUMN variant TEXT NOT NULL DEFAULT ''
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]  # add new SQL strings here for future changes; never edit old ones
+# V8: when the order was marked as paid (0 = not paid). Sales are counted on this day.
+# Orders already paid take the time from their history.
+SCHEMA_V8 = """
+ALTER TABLE orders ADD COLUMN paid_at INTEGER NOT NULL DEFAULT 0;
+UPDATE orders SET paid_at = COALESCE((SELECT MAX(e.created_at) FROM order_events e
+    WHERE e.order_id = orders.id AND e.text LIKE 'Marked as paid%'), updated_at) WHERE payment_status = 'Paid';
+CREATE INDEX idx_orders_paid ON orders(paid_at)
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
