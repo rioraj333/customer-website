@@ -993,3 +993,90 @@ def test_colour_photos_saved_from_the_product_form(client):
     body.pop("photoFor")
     client.put(f"/api/admin/products/{pid}", json=body, headers=h)
     assert client.get(f"/api/products/{pid}").get_json()["variantImg"] == {"Crimson": 1, "Blue": 0}
+
+
+# ---------------------------------------------------------------- users and page access
+
+def login_as(client, username, password):
+    client.post("/api/admin/logout")
+    r = client.post("/api/admin/login", json={"username": username, "password": password})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()
+
+
+def test_owner_creates_a_staff_user_with_some_pages(client):
+    h = login(client)
+    me = client.get("/api/admin/me").get_json()
+    assert me["role"] == "owner" and "settings" in me["pages"]   # the first login keeps full access
+    r = client.post("/api/admin/users", json={"username": "Ravi", "password": "packing-123", "role": "staff",
+                                              "pages": ["orders", "inventory"]}, headers=h)
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()["username"] == "ravi" and r.get_json()["pages"] == ["orders", "inventory"]
+
+    d = login_as(client, "ravi", "packing-123")
+    assert d["role"] == "staff" and d["pages"] == ["orders", "inventory"]
+    h2 = {"X-CSRF-Token": d["csrf"]}
+    assert client.get("/api/admin/orders").status_code == 200
+    assert client.get("/api/admin/products").status_code == 200          # the stock page lists products
+    assert client.get("/api/admin/categories").status_code == 200        # needed on every page
+    assert client.get("/api/admin/settings").status_code == 200
+    # pages he wasn't given
+    assert client.get("/api/admin/reports/sales").status_code == 403
+    assert client.get("/api/admin/slides").status_code == 403
+    assert client.get("/api/admin/delivery").status_code == 403
+    assert client.put("/api/admin/settings", json={}, headers=h2).status_code == 403
+    assert client.post("/api/admin/products", json=product_body(), headers=h2).status_code == 403
+    assert client.get("/api/admin/users").status_code == 403
+    # the dashboard only gives him the order counts, not the sales
+    dash = client.get("/api/admin/dashboard").get_json()
+    assert "counts" in dash and "month" not in dash and "recent" not in dash
+    # he can change his own password
+    assert client.post("/api/admin/password", json={"current": "packing-123", "new": "packing-456"}, headers=h2).status_code == 200
+
+
+def test_owner_changes_pages_resets_password_and_deletes(client):
+    h = login(client)
+    uid = client.post("/api/admin/users", json={"username": "meena", "password": "slides-123", "role": "staff",
+                                                "pages": ["slides"]}, headers=h).get_json()["id"]
+    r = client.put(f"/api/admin/users/{uid}", json={"role": "staff", "pages": ["slides", "reports"], "password": "new-pass-99"}, headers=h)
+    assert r.status_code == 200 and r.get_json()["pages"] == ["reports", "slides"]
+    login_as(client, "meena", "new-pass-99")
+    assert client.get("/api/admin/reports/sales?from=2026-12-01&to=2026-12-31").status_code == 200
+    h = login(client)
+    assert client.delete(f"/api/admin/users/{uid}", headers=h).get_json()["deleted"]
+    r = client.post("/api/admin/login", json={"username": "meena", "password": "new-pass-99"})
+    assert r.status_code == 401
+
+
+def test_user_rules(client):
+    h = login(client)
+    users = client.get("/api/admin/users").get_json()["users"]
+    me = next(u for u in users if u["me"])
+    body = {"username": "x1", "password": "long-enough", "role": "staff", "pages": ["orders"]}
+    assert client.post("/api/admin/users", json=dict(body, pages=[]), headers=h).status_code == 400          # no pages
+    assert client.post("/api/admin/users", json=dict(body, pages=["hack"]), headers=h).status_code == 400    # unknown page
+    assert client.post("/api/admin/users", json=dict(body, password="short"), headers=h).status_code == 400
+    assert client.post("/api/admin/users", json=dict(body, username="has space"), headers=h).status_code == 400
+    assert client.post("/api/admin/users", json=dict(body, username=me["username"]), headers=h).status_code == 400  # taken
+    # the only owner can't remove their own full access or delete themselves
+    assert client.put(f"/api/admin/users/{me['id']}", json={"role": "staff", "pages": ["orders"]}, headers=h).status_code == 400
+    assert client.delete(f"/api/admin/users/{me['id']}", headers=h).status_code == 400
+    # a second owner can be made, and has every page
+    r = client.post("/api/admin/users", json=dict(body, username="partner", role="owner", pages=[]), headers=h)
+    assert r.status_code == 201 and r.get_json()["role"] == "owner"
+    login_as(client, "partner", "long-enough")
+    assert client.get("/api/admin/users").status_code == 200
+
+
+def test_access_change_works_at_once(client):
+    """Taking a page away works on the user's next click, without logging them out."""
+    h = login(client)
+    uid = client.post("/api/admin/users", json={"username": "staff1", "password": "staff-pass-1", "role": "staff",
+                                                "pages": ["orders"]}, headers=h).get_json()["id"]
+    other = client.application.test_client()
+    other.post("/api/admin/login", json={"username": "staff1", "password": "staff-pass-1"})
+    assert other.get("/api/admin/orders").status_code == 200
+    client.put(f"/api/admin/users/{uid}", json={"role": "staff", "pages": ["inventory"]}, headers=h)
+    assert other.get("/api/admin/orders").status_code == 403
+    client.delete(f"/api/admin/users/{uid}", headers=h)
+    assert other.get("/api/admin/products").status_code == 401

@@ -17,6 +17,9 @@ const PAY_PREF_TEXT = { COD: "Cash on delivery", UPI: "UPI" };
 const VARIANT_PRESETS = { "Red / Green / Mixed": ["Red", "Green", "Mixed colours"], "Gold / Silver": ["Gold", "Silver"], "Pink / Blue": ["Pink", "Blue"] };
 
 let ME = null, CSRF = "", CATS = [], SETTINGS = {}, NEW_COUNT = 0, TODAY = "";   // TODAY = the shop server's date
+let ROLE = "staff", PAGES = [];   // who is logged in: "owner" sees everything; staff see only PAGES
+const can = k => k === "password" || (k === "users" ? ROLE === "owner" : PAGES.includes(k));
+const setMe = d => { ME = d.username; CSRF = d.csrf; ROLE = d.role || "owner"; PAGES = d.pages || []; };
 
 // ---------------------------------------------------------------- api
 // answers that come from the web server in front of the shop server, without a message of their own
@@ -158,7 +161,7 @@ function showLogin(msg) {
     $("#lbtn").disabled = true;
     try {
       const d = await api("POST", "/login", { username: $("#lu").value, password: $("#lp").value });
-      ME = d.username; CSRF = d.csrf;
+      setMe(d);
       await start();
     } catch (x) { $("#lerr").textContent = x.message; }
     finally { const b = $("#lbtn"); if (b) b.disabled = false; }
@@ -174,22 +177,25 @@ async function logout() {
 // ---------------------------------------------------------------- shell
 const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/reports", "📈", "Sales report", "reports"], ["#/products", "🎁", "Products", "products"],
              ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
-             ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"]];
+             ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"], ["#/users", "👥", "Users", "users"]];
+const ADMIN_PAGE_NAMES = Object.fromEntries(NAV.map(([, i, t, k]) => [k, `${i} ${t}`]));
+const firstPage = () => (NAV.find(n => can(n[3])) || ["#/password"])[0];
 
 function shell(active, html) {
   GUARDS = [];
   $("#app").innerHTML = `
     <div class="shell">
       <aside class="side">
-        <a class="brand" href="#/"><img src="../images/brand/icon.svg" alt=""><span><b>${esc(SETTINGS.shopName || "Shop")}</b><small>Shop admin</small></span></a>
-        <nav class="nav">${NAV.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
+        <a class="brand" href="${firstPage()}"><img src="../images/brand/icon.svg" alt=""><span><b>${esc(SETTINGS.shopName || "Shop")}</b><small>Shop admin</small></span></a>
+        <nav class="nav">${NAV.filter(n => can(n[3])).map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" || k === "users" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
         <div class="bottom">
           <a href="../" target="_blank" rel="noopener">↗ View website</a>
+          <a href="#/password">🔑 My password</a>
           <button id="logoutBtn">⎋ Log out (${esc(ME)})</button>
         </div>
       </aside>
       <div>
-        <div class="mtop"><img src="../images/brand/icon.svg" alt=""><span class="btns"><a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
+        <div class="mtop"><img src="../images/brand/icon.svg" alt=""><span class="btns">${can("users") ? `<a class="btn ghost sm" href="#/users" title="Users">👥</a>` : ""}<a class="btn ghost sm" href="#/password" title="My password">🔑</a><a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
         <main id="view">${html}</main>
       </div>
     </div>`;
@@ -217,10 +223,18 @@ async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   const parts = h.split("?")[0].split("/").filter(Boolean);
   try {
+    const page = parts[0] || "dash";
+    if (!can(page)) {
+      if (!parts.length) { location.hash = firstPage(); return; }   // no dashboard: open their first page
+      return shell("", `<div class="card empty"><h2>No access</h2><p>You don't have access to this page. Ask the shop owner if you need it.</p><a class="btn" href="${firstPage()}">Go to my pages</a></div>`);
+    }
     const d = await api("GET", "/dashboard");  // keeps the "new orders" badge fresh
     NEW_COUNT = d.counts.New;
     TODAY = d.todayDate;
     if (!parts.length) return viewDashboard(d);
+    if (parts[0] === "users" && parts[1]) return viewUser(parts[1] === "new" ? null : +parts[1]);
+    if (parts[0] === "users") return viewUsers();
+    if (parts[0] === "password") return viewPassword();
     if (parts[0] === "orders" && parts[1] && parts[2] === "print") return viewSlip(+parts[1]);
     if (parts[0] === "orders" && parts[1]) return viewOrder(+parts[1]);
     if (parts[0] === "orders") return viewOrders(new URLSearchParams(h.split("?")[1] || ""), d);
@@ -271,7 +285,7 @@ function viewDashboard(d) {
     <tr class="click" data-href="#/orders/${o.id}"><td><b>${esc(o.number)}</b>${printPill(o)}<div class="small muted">${esc(o.customer_name)}</div></td>
       <td>${eventCell(o)}</td><td class="right">${rupee(o.total)}</td><td>${statusPill(o.status)}</td></tr>`).join("");
   shell("dash", `
-    <div class="top"><h1>Hello, ${esc(ME)} 👋</h1><a class="btn" href="#/products/new">+ Add product</a></div>
+    <div class="top"><h1>Hello, ${esc(ME)} 👋</h1>${can("products") ? `<a class="btn" href="#/products/new">+ Add product</a>` : ""}</div>
     <div class="stats six">
       <a class="stat ${d.counts.New ? "hl" : ""}" href="#/orders?status=New"><small>New orders</small><b>${d.counts.New}</b><span>waiting for you to confirm</span></a>
       <a class="stat" href="#/orders?status=Unpaid"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)}</span></a>
@@ -1477,17 +1491,10 @@ async function viewSettings() {
         <p class="err" id="serr"></p>
         <button class="btn" id="sbtn">Save settings</button>
       </form>
-      <form class="card" id="pwf">
-        <h2>Change password</h2>
-        <label class="field"><span>Current password</span><input type="password" id="pw0" autocomplete="current-password"></label>
-        <label class="field"><span>New password</span><input type="password" id="pw1" autocomplete="new-password"><small>At least 8 characters.</small></label>
-        <label class="field"><span>New password again</span><input type="password" id="pw2" autocomplete="new-password"></label>
-        <p class="err" id="pwerr"></p>
-        <button class="btn" id="pwbtn">Change password</button>
-      </form>
+      ${PASSWORD_FORM}
     </div>`);
   guard($("#sf"));
-  guard($("#pwf"), ["pw0"]);   // browsers fill in the current password by themselves
+  bindPasswordForm();
   $("#sf").onsubmit = async e => {
     e.preventDefault(); $("#serr").textContent = "";
     const data = {};
@@ -1497,12 +1504,106 @@ async function viewSettings() {
     catch (x) { $("#serr").textContent = x.message; }
     finally { const b = $("#sbtn"); if (b) b.disabled = false; }
   };
+}
+
+const PASSWORD_FORM = `
+      <form class="card" id="pwf">
+        <h2>Change my password</h2>
+        <label class="field"><span>Current password</span><input type="password" id="pw0" autocomplete="current-password"></label>
+        <label class="field"><span>New password</span><input type="password" id="pw1" autocomplete="new-password"><small>At least 8 characters.</small></label>
+        <label class="field"><span>New password again</span><input type="password" id="pw2" autocomplete="new-password"></label>
+        <p class="err" id="pwerr"></p>
+        <button class="btn" id="pwbtn">Change password</button>
+      </form>`;
+
+function bindPasswordForm() {
+  guard($("#pwf"), ["pw0"]);   // browsers fill in the current password by themselves
   $("#pwf").onsubmit = async e => {
     e.preventDefault(); $("#pwerr").textContent = "";
     if ($("#pw1").value !== $("#pw2").value) { $("#pwerr").textContent = "The new passwords don't match."; return; }
-    try { $("#pwbtn").disabled = true; await api("POST", "/password", { current: $("#pw0").value, new: $("#pw1").value }); toast("Password changed ✓"); $("#pwf").reset(); }
+    try { $("#pwbtn").disabled = true; await api("POST", "/password", { current: $("#pw0").value, new: $("#pw1").value }); toast("Password changed ✓"); $("#pwf").reset(); markSaved($("#pwf")); }
     catch (x) { $("#pwerr").textContent = x.message; }
     finally { $("#pwbtn").disabled = false; }
+  };
+}
+
+function viewPassword() {
+  document.title = "My password | Shop admin";
+  shell("", `<div class="top"><h1>My password</h1></div>
+    <p class="muted" style="margin:-8px 0 16px">Logged in as <b>${esc(ME)}</b>${ROLE === "owner" ? " (full access)" : ""}.</p>
+    <div class="grid2">${PASSWORD_FORM}<div></div></div>`);
+  bindPasswordForm();
+}
+
+// ---------------------------------------------------------------- users (owner only)
+const pageList = u => u.role === "owner" ? "<b>Full access</b> · every page + users" : u.pages.map(k => esc(ADMIN_PAGE_NAMES[k] || k)).join(" · ");
+
+async function viewUsers() {
+  document.title = "Users | Shop admin";
+  const d = await api("GET", "/users");
+  shell("users", `
+    <div class="top"><h1>Users <span class="muted small">(${d.users.length})</span></h1><a class="btn" href="#/users/new">+ Add user</a></div>
+    <p class="muted" style="margin:-8px 0 16px">Give your staff their own login, and choose which pages each one can open.</p>
+    <div class="card table-wrap" style="padding:6px 14px"><table>
+      <thead><tr><th>Username</th><th>Can open</th><th class="hide-m">Added</th><th class="right"></th></tr></thead>
+      <tbody>${d.users.map(u => `
+        <tr class="click" data-href="#/users/${u.id}"><td><b>${esc(u.username)}</b>${u.me ? ' <span class="muted small">(you)</span>' : ""}</td>
+          <td class="small">${pageList(u)}</td><td class="small muted hide-m">${day(u.createdAt)}</td>
+          <td class="right"><a class="btn ghost sm" href="#/users/${u.id}">✎ Edit</a></td></tr>`).join("")}
+      </tbody></table></div>`);
+  bindRowLinks();
+}
+
+async function viewUser(id) {
+  document.title = (id ? "Edit user" : "New user") + " | Shop admin";
+  const d = await api("GET", "/users");
+  const u = id ? d.users.find(x => x.id === id) : { username: "", role: "staff", pages: [] };
+  if (!u) { location.hash = "#/users"; return; }
+  let role = u.role;
+  shell("users", `
+    <a class="back" href="#/users">← All users</a>
+    <div class="top"><h1>${id ? esc(u.username) : "New user"}</h1></div>
+    <form class="card" id="uf" style="max-width:640px">
+      ${id ? "" : `<label class="field"><span>Username *</span><input id="u_name" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="e.g. ravi"><small>Letters, numbers, dot or dash. No spaces. They type this to log in.</small></label>`}
+      <label class="field"><span>${id ? "New password" : "Password *"}</span><input id="u_pw" type="text" autocomplete="new-password" maxlength="100">
+        <small>${id ? "Leave empty to keep the current password. " : ""}At least 8 characters. Give it to the user; they can change it under 🔑 My password.</small></label>
+      <h2 style="margin-top:6px">What can ${id ? esc(u.username) : "this user"} open?</h2>
+      <label class="check"><input type="checkbox" id="u_owner" ${role === "owner" ? "checked" : ""} ${u.me ? "disabled" : ""}> <span><b>Full access</b>: every page, and can add or change users${u.me ? ' <span class="muted small">(you can\'t remove this from yourself)</span>' : ""}</span></label>
+      <div id="u_pages" class="user-pages">${d.pages.map(k => `
+        <label class="check"><input type="checkbox" value="${k}" ${role === "owner" || u.pages.includes(k) ? "checked" : ""}> ${esc(ADMIN_PAGE_NAMES[k] || k)}</label>`).join("")}
+      </div>
+      <p class="small muted">The Stock page also shows the product list (read only). Every user can see the shop name and occasion names.</p>
+      <p class="err" id="uerr"></p>
+      <div class="btns" style="display:flex;gap:10px"><button class="btn" id="ubtn">${id ? "Save" : "Add user"}</button>
+        ${id && !u.me ? `<button type="button" class="btn ghost" id="udel" style="margin-left:auto;color:var(--bad)">🗑 Delete user</button>` : ""}</div>
+    </form>`);
+  const boxes = () => [...document.querySelectorAll("#u_pages input")];
+  const showPages = () => {
+    role = $("#u_owner").checked ? "owner" : "staff";
+    boxes().forEach(b => { b.disabled = role === "owner"; if (role === "owner") b.checked = true; });
+    $("#u_pages").classList.toggle("off", role === "owner");
+  };
+  $("#u_owner").onchange = () => { if (!$("#u_owner").checked) boxes().forEach(b => b.checked = u.role === "staff" && u.pages.includes(b.value)); showPages(); };
+  showPages();
+  guard($("#uf"));
+  $("#uf").onsubmit = async e => {
+    e.preventDefault(); $("#uerr").textContent = "";
+    const data = { role, pages: role === "owner" ? [] : boxes().filter(b => b.checked).map(b => b.value), password: $("#u_pw").value };
+    if (!id) data.username = $("#u_name").value.trim();
+    if (role === "staff" && !data.pages.length) { $("#uerr").textContent = "Please tick at least one page."; return; }
+    try {
+      $("#ubtn").disabled = true;
+      await api(id ? "PUT" : "POST", id ? `/users/${id}` : "/users", data);
+      markSaved($("#uf"));
+      toast(id ? "Saved ✓" : `User added ✓ They can log in as "${data.username.toLowerCase()}".`);
+      location.hash = "#/users";
+    } catch (x) { $("#uerr").textContent = x.message; }
+    finally { const b = $("#ubtn"); if (b) b.disabled = false; }
+  };
+  const del = $("#udel");
+  if (del) del.onclick = async () => {
+    if (!confirm(`Delete the user "${u.username}"? They won't be able to log in any more.`)) return;
+    if (await act(del, () => api("DELETE", `/users/${id}`), "User deleted")) { markSaved($("#uf")); location.hash = "#/users"; }
   };
 }
 
@@ -1510,7 +1611,7 @@ async function viewSettings() {
 (async () => {
   try {
     const d = await api("GET", "/me");
-    ME = d.username; CSRF = d.csrf;
+    setMe(d);
     await start();
   } catch (e) {
     if (!ME) showLogin(/reach/.test(e.message) ? e.message : "");

@@ -117,5 +117,15 @@ Each product has a **weight of one piece in grams** (Products → Edit), e.g. 15
 Customers see the delivery charge at checkout as soon as they type their PIN code. It is shown on the order, the bill and the WhatsApp message.
 PIN code zones are a good guide but not exact near state borders: check the courier's price for big orders.
 
+## Users (👥, owner only)
+
+Give each staff member their own login and choose which pages they can open.
+
+- **Add a user**: Users → **+ Add user**. Type a username (no spaces) and a password (8 or more characters), then tick the pages, for example only 🧾 Orders and 📦 Stock for a packing helper.
+- **Full access** gives every page plus the Users page. Keep at least one user with full access; you can't take it away from yourself.
+- **Change pages or reset a password**: click the user, change the ticks or type a new password, then **Save**. It works on their next click; they don't need to log in again.
+- **Delete** a user who has left. They can't log in any more.
+- A user without the Dashboard sees no sales figures. Each user changes their own password under **🔑 My password**.
+
 ## Forgot the password?
 On the server: `sudo returngifts-admin reset-password owner`

@@ -96,6 +96,8 @@ textarea{min-height:90px;resize:vertical}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
 .check{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;margin-bottom:10px}
+.user-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;margin:6px 0 4px 26px}
+.user-pages.off{opacity:.55}
 .check input{width:18px;height:18px;accent-color:var(--rose)}
 .err{color:var(--bad);font-size:14px;font-weight:500;min-height:1px}
 

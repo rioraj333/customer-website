@@ -382,15 +382,66 @@ def line_label(name, variant, custom_text):
 
 # ---------------------------------------------------------------- admin auth
 
+# Admin pages a staff user can be given (the same keys as the admin menu). The owner has all of them plus Users.
+PAGES = ["dash", "orders", "reports", "products", "inventory", "occasions", "slides", "delivery", "settings"]
+ANY = "any"          # every logged-in user
+OWNER = "owner"      # owners only
+
+
+def page_needed(path, method):
+    """Which page an admin API call belongs to: a set of pages (any one of them is enough), ANY or OWNER."""
+    part = path[len("/api/admin/"):].split("/")[0]
+    read = method in ("GET", "HEAD")
+    if part in ("me", "password", "dashboard"):   # the dashboard answer is cut down to what the user may see
+        return ANY
+    if part == "users":
+        return OWNER
+    if part in ("categories", "settings") and read:   # shop name and occasion names are needed on every page
+        return ANY
+    if part == "categories":
+        return {"occasions"}
+    if part == "products":
+        return {"products", "inventory"} if read else {"products"}
+    if part == "stock":
+        return {"inventory"}
+    if part == "reports":
+        return {"reports"}
+    return {part} if part in PAGES else OWNER
+
+
+def admin_pages(row):
+    """The pages this admin may open."""
+    if row["role"] == "owner":
+        return list(PAGES)
+    try:
+        pages = json.loads(row["pages"] or "[]")
+    except ValueError:
+        pages = []
+    return [p for p in PAGES if p in pages]
+
+
+def current_admin():
+    aid = session.get("admin_id")
+    return conn().execute("SELECT * FROM admins WHERE id=?", (aid,)).fetchone() if aid else None
+
+
+def can(page):
+    row = current_admin()
+    return bool(row) and page in admin_pages(row)
+
+
 def admin_required(f):
     @wraps(f)
     def wrapper(*a, **kw):
-        aid = session.get("admin_id")
-        if not aid or not conn().execute("SELECT 1 FROM admins WHERE id=?", (aid,)).fetchone():
+        row = current_admin()
+        if not row:
             session.clear()
             raise ApiError("Please log in.", 401)
         if request.method not in ("GET", "HEAD") and request.headers.get("X-CSRF-Token") != session.get("csrf"):
             raise ApiError("Your session has expired. Please refresh the page.", 403)
+        need = page_needed(request.path, request.method)
+        if need == OWNER and row["role"] != "owner" or isinstance(need, set) and not need & set(admin_pages(row)):
+            raise ApiError("You don't have access to this page. Ask the shop owner.", 403)
         return f(*a, **kw)
     return wrapper
 
@@ -704,7 +755,7 @@ def register_routes(app):
         session.permanent = True
         session["admin_id"] = row["id"]
         session["csrf"] = secrets.token_urlsafe(24)
-        return {"username": row["username"], "csrf": session["csrf"]}
+        return me_dict(row)
 
     @app.post("/api/admin/logout")
     def logout():
@@ -714,8 +765,10 @@ def register_routes(app):
     @app.get("/api/admin/me")
     @admin_required
     def me():
-        row = conn().execute("SELECT username FROM admins WHERE id=?", (session["admin_id"],)).fetchone()
-        return {"username": row["username"], "csrf": session["csrf"]}
+        return me_dict(current_admin())
+
+    def me_dict(row):
+        return {"username": row["username"], "csrf": session["csrf"], "role": row["role"], "pages": admin_pages(row)}
 
     @app.post("/api/admin/password")
     @admin_required
@@ -730,6 +783,87 @@ def register_routes(app):
         conn().execute("UPDATE admins SET pw_hash=? WHERE id=?", (generate_password_hash(new), row["id"]))
         return {"ok": True}
 
+    # ---------- admin: users (owner only) ----------
+
+    def user_dict(r):
+        return {"id": r["id"], "username": r["username"], "role": r["role"], "pages": admin_pages(r),
+                "createdAt": r["created_at"], "me": r["id"] == session.get("admin_id")}
+
+    def user_fields(data):
+        role = data.get("role", "staff")
+        if role not in ("owner", "staff"):
+            raise ApiError("Access is not valid.")
+        pages = data.get("pages") or []
+        if not isinstance(pages, list) or any(p not in PAGES for p in pages):
+            raise ApiError("The pages chosen are not valid. Please refresh and try again.")
+        if role == "staff" and not pages:
+            raise ApiError("Please tick at least one page this user can open.")
+        return role, json.dumps([p for p in PAGES if p in pages] if role == "staff" else [])
+
+    def new_password(data, key="password"):
+        pw = data.get(key) or ""
+        if not isinstance(pw, str) or len(pw) < 8:
+            raise ApiError("The password must be at least 8 characters.")
+        return generate_password_hash(pw)
+
+    def owners_left(c, without_id):
+        return c.execute("SELECT COUNT(*) FROM admins WHERE role='owner' AND id!=?", (without_id,)).fetchone()[0]
+
+    @app.get("/api/admin/users")
+    @admin_required
+    def list_users():
+        return {"users": [user_dict(r) for r in conn().execute("SELECT * FROM admins ORDER BY role='staff', username")],
+                "pages": PAGES}
+
+    @app.post("/api/admin/users")
+    @admin_required
+    def create_user():
+        data = body()
+        username = text(data, "username", "Username", 3, 30).lower()
+        if not re.fullmatch(r"[a-z0-9._-]{3,30}", username):
+            raise ApiError("A username can use only letters, numbers, dot, dash and underscore (3 to 30), no spaces.")
+        role, pages = user_fields(data)
+        pw_hash = new_password(data)
+        c = conn()
+        if c.execute("SELECT 1 FROM admins WHERE username=?", (username,)).fetchone():
+            raise ApiError(f'The username "{username}" is already used. Please pick another.')
+        cur = c.execute("INSERT INTO admins (username, pw_hash, created_at, role, pages) VALUES (?,?,?,?,?)",
+                        (username, pw_hash, db.now(), role, pages))
+        return user_dict(c.execute("SELECT * FROM admins WHERE id=?", (cur.lastrowid,)).fetchone()), 201
+
+    @app.put("/api/admin/users/<int:uid>")
+    @admin_required
+    def update_user(uid):
+        data = body()
+        c = conn()
+        row = c.execute("SELECT * FROM admins WHERE id=?", (uid,)).fetchone()
+        if not row:
+            raise ApiError("User not found.", 404)
+        role, pages = user_fields(data)
+        if row["role"] == "owner" and role != "owner":
+            if uid == session.get("admin_id"):
+                raise ApiError("You can't take away your own full access. Another owner can do that.")
+            if not owners_left(c, uid):
+                raise ApiError("The shop needs at least one user with full access.")
+        c.execute("UPDATE admins SET role=?, pages=? WHERE id=?", (role, pages, uid))
+        if data.get("password"):
+            c.execute("UPDATE admins SET pw_hash=? WHERE id=?", (new_password(data), uid))
+        return user_dict(c.execute("SELECT * FROM admins WHERE id=?", (uid,)).fetchone())
+
+    @app.delete("/api/admin/users/<int:uid>")
+    @admin_required
+    def delete_user(uid):
+        c = conn()
+        row = c.execute("SELECT * FROM admins WHERE id=?", (uid,)).fetchone()
+        if not row:
+            raise ApiError("User not found.", 404)
+        if uid == session.get("admin_id"):
+            raise ApiError("You can't delete yourself.")
+        if row["role"] == "owner" and not owners_left(c, uid):
+            raise ApiError("The shop needs at least one user with full access.")
+        c.execute("DELETE FROM admins WHERE id=?", (uid,))
+        return {"deleted": True}
+
     # ---------- admin: dashboard ----------
 
     @app.get("/api/admin/dashboard")
@@ -743,6 +877,8 @@ def register_routes(app):
         counts = {s: 0 for s in STATUSES}
         for r in c.execute("SELECT status, COUNT(*) n FROM orders GROUP BY status"):
             counts[r["status"]] = r["n"]
+        if not can("dash"):   # other pages only need the order counts (menu badge, order tabs) and the date
+            return {"counts": counts if can("orders") else {s: 0 for s in STATUSES}, "todayDate": now.isoformat()}
 
         def sales(first, last):
             r = c.execute(f"SELECT COUNT(*) n, COALESCE(SUM(total),0) s FROM orders WHERE {SOLD}",

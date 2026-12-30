@@ -189,7 +189,14 @@ UPDATE orders SET paid_at = COALESCE((SELECT MAX(e.created_at) FROM order_events
 CREATE INDEX idx_orders_paid ON orders(paid_at)
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8]  # add new SQL strings here for future changes; never edit old ones
+# V9: more admin users. role 'owner' = every page + managing users (the logins that exist become owners);
+# role 'staff' = only the pages listed in `pages` (a JSON list such as ["orders","inventory"])
+SCHEMA_V9 = """
+ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'owner';
+ALTER TABLE admins ADD COLUMN pages TEXT NOT NULL DEFAULT '[]'
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
