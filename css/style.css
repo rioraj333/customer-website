@@ -341,6 +341,28 @@ footer{background:var(--footer);color:var(--footer-ink);padding-top:56px;font-si
    linear-gradient(45deg,transparent 40%,#b8862e 40% 60%,transparent 60%) 0 0/22px 22px,
    linear-gradient(-45deg,transparent 40%,#b8862e 40% 60%,transparent 60%) 0 0/22px 22px,
    color-mix(in srgb,var(--c) 70%,#000);border-top:2px solid #f3d48a;transition:background-color 1s}
+/* live photo: the model on her own layer in front of the photo, for a 3D depth zoom */
+.sk-live{position:absolute;inset:8px 8px 0;border-radius:999px 999px 0 0;overflow:hidden}
+.sk-live img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;border-radius:0;transform-origin:50% 92%}
+.sk-live .bg{filter:blur(1.5px) brightness(.92)}
+.sk-arch.in .sk-live .bg{animation:skbg 7s ease-out forwards}
+.sk-arch.in .sk-live .fg{animation:skfg 7s ease-out forwards}
+@keyframes skbg{from{transform:scale(1.03) translateX(-1.2%)}to{transform:scale(1.08) translateX(1.2%)}}
+@keyframes skfg{from{transform:scale(1)}to{transform:scale(1.055)}}
+.sk-live .sheen{position:absolute;inset:0;pointer-events:none;-webkit-mask-size:cover;mask-size:cover;-webkit-mask-position:50% 20%;mask-position:50% 20%;
+  background:linear-gradient(110deg,transparent 38%,rgba(255,226,150,.55) 48%,rgba(255,255,255,.7) 50%,rgba(255,226,150,.55) 52%,transparent 62%) 0 0/300% 100% no-repeat;
+  background-position:130% 0;mix-blend-mode:soft-light;transform-origin:50% 92%}
+.sk-arch.in .sk-live .sheen{animation:skfg 7s ease-out forwards,sksheen 3.5s .8s ease-in-out infinite}
+@keyframes sksheen{0%{background-position:130% 0}60%,100%{background-position:-30% 0}}
+.petals b{position:absolute;top:-6%;width:9px;height:9px;border-radius:9px 0;background:linear-gradient(135deg,#ffd6e0,#f3a6bd);opacity:0;box-shadow:0 0 6px rgba(255,255,255,.6)}
+.sk-arch.in .petals b{animation:skpetal 6s linear infinite;animation-delay:var(--dl)}
+
+
+
+
+
+
+@keyframes skpetal{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:.9}85%{opacity:.8}100%{opacity:0;transform:translate(36px,520px) rotate(320deg)}}
 @media (max-width:960px){
   .silk{--h:auto}
   .sk-wrap{height:auto;grid-template-columns:1fr;grid-template-rows:auto;justify-items:center;padding-top:22px;padding-bottom:22px;row-gap:16px}

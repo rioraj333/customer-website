@@ -6,9 +6,9 @@
     { id: 1, t1: "Woven for", t2: "your big day.",  img: "images/products/kanchipuram-silk-maroon.jpg", video: "video/kanchipuram-maroon.mp4",      bg: "#7a1424", cat: "Wedding silk",  name: "Kanchipuram Pure Silk, Maroon", price: 8999, sw: "#9b1b30" },
     { id: 2, t1: "Light as", t2: "a peacock feather.",  img: "images/products/soft-silk-teal.jpg", video: "video/soft-silk-teal.mp4",               bg: "#0f4a4a", cat: "Soft silk",     name: "Soft Silk Saree, Peacock Teal", price: 3499, sw: "#13706b" },
     { id: 3, t1: "Mirrors that", t2: "catch the light.",  img: "images/products/mirror-work-patiala-mustard.jpg", video: "video/mirror-work-mustard.mp4",  bg: "#a8661a", cat: "Festive suit",  name: "Mirror Work Patiala, Mustard",  price: 2799, sw: "#d99a2b" },
-    { id: 9, t1: "Blush pink,", t2: "pure charm.",  img: "images/products/patiala-dusty-rose.jpg",           bg: "#a64c62", cat: "Salwar set",    name: "Patiala Salwar Set, Dusty Rose", price: 1799, sw: "#d88a98" },
-    { id: 12, t1: "Threads of", t2: "fresh mint.", img: "images/products/chikankari-patiala-mint.jpg",      bg: "#3f7a68", cat: "Chikankari",    name: "Chikankari Patiala, Mint Green", price: 2299, sw: "#9fd3bd" },
-    { id: 8, t1: "Navy nights,", t2: "golden threads.",  img: "images/products/embroidered-suit-navy.jpg",        bg: "#1d2a52", cat: "Embroidered",   name: "Embroidered Salwar Suit, Navy", price: 2499, sw: "#2c3f7a" },
+    { id: 9, t1: "Blush pink,", t2: "pure charm.",  img: "images/products/patiala-dusty-rose.jpg", cut: "images/hero/patiala-dusty-rose-cut.webp",           bg: "#a64c62", cat: "Salwar set",    name: "Patiala Salwar Set, Dusty Rose", price: 1799, sw: "#d88a98" },
+    { id: 12, t1: "Threads of", t2: "fresh mint.", img: "images/products/chikankari-patiala-mint.jpg", cut: "images/hero/chikankari-patiala-mint-cut.webp",      bg: "#3f7a68", cat: "Chikankari",    name: "Chikankari Patiala, Mint Green", price: 2299, sw: "#9fd3bd" },
+    { id: 8, t1: "Navy nights,", t2: "golden threads.",  img: "images/products/embroidered-suit-navy.jpg", cut: "images/hero/embroidered-suit-navy-cut.webp",        bg: "#1d2a52", cat: "Embroidered",   name: "Embroidered Salwar Suit, Navy", price: 2499, sw: "#2c3f7a" },
   ];
   const root = document.getElementById("silk");
   if (!root) return;
@@ -24,10 +24,25 @@
     return "₹" + (p ? p.price : s.price).toLocaleString("en-IN");
   };
 
+  // What plays inside the arch: an AI clip if the slide has one, otherwise a "live photo"
+  // made from the real photo (slow 3D depth zoom, gold sheen on the outfit, falling petals),
+  // otherwise the plain photo. To swap in a clip later, just add  video: "video/name.mp4"  to the slide.
+  const PETALS = [[8,0,9],[22,1.8,6],[36,3.4,9],[50,.9,7],[64,2.6,9],[78,4.2,6],[90,1.2,8],[15,4.8,5],[58,5.4,5],[84,3,5]]
+    .map(([x, d, w], k) => `<b style="left:${x}%;--dl:${d}s;width:${w}px;height:${w}px${k > 6 ? ";border-radius:50%;background:#fff3c4" : ""}"></b>`).join("");
+  function media(s, i) {
+    if (s.video && !reduce)
+      return `<video src="${s.video}" poster="${s.img}" muted loop playsinline preload="${i ? "none" : "auto"}"></video>`;
+    if (s.cut && !reduce)
+      return `<div class="sk-live">
+        <img class="bg" src="${s.img}" alt="" ${i ? 'loading="lazy"' : ""}>
+        <img class="fg" src="${s.cut}" alt="" ${i ? 'loading="lazy"' : ""}>
+        <i class="sheen" style="-webkit-mask-image:url('${s.cut}');mask-image:url('${s.cut}')"></i>
+        <span class="petals">${PETALS}</span>
+      </div>`;
+    return `<img src="${s.img}" alt="" width="900" height="1200" ${i ? 'loading="lazy"' : ""}>`;
+  }
   stage.innerHTML = SLIDES.map((s, i) =>
-    `<div class="sk-arch" data-i="${i}">${s.video && !reduce
-      ? `<video src="${s.video}" poster="${s.img}" muted loop playsinline preload="${i ? "none" : "auto"}"></video>`
-      : `<img src="${s.img}" alt="" width="900" height="1200" ${i ? 'loading="lazy"' : ""}>`}</div>`).join("");
+    `<div class="sk-arch" data-i="${i}">${media(s, i)}</div>`).join("");
   sws.innerHTML = SLIDES.map((s, i) =>
     `<button role="tab" data-i="${i}" style="--sw:${s.sw}" aria-label="${s.name}"></button>`).join("");
   const arches = [...stage.children], dots = [...sws.children];
@@ -63,7 +78,7 @@
   }
   function restart() {
     clearTimeout(timer);
-    if (!reduce && !paused) timer = setTimeout(() => show(cur + 1, 1), SLIDES[cur].video ? 8200 : DELAY);
+    if (!reduce && !paused) timer = setTimeout(() => show(cur + 1, 1), SLIDES[cur].video ? 8200 : SLIDES[cur].cut ? 7000 : DELAY);
   }
 
   dots.forEach(d => d.onclick = () => show(+d.dataset.i, +d.dataset.i > cur ? 1 : -1));
