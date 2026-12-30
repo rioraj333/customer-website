@@ -18,7 +18,7 @@ const VARIANT_PRESETS = { "Red / Green / Mixed": ["Red", "Green", "Mixed colours
 
 let ME = null, CSRF = "", CATS = [], SETTINGS = {}, NEW_COUNT = 0, TODAY = "";   // TODAY = the shop server's date
 let ROLE = "staff", PAGES = [];   // who is logged in: "owner" sees everything; staff see only PAGES
-const can = k => k === "password" || (k === "users" ? ROLE === "owner" : PAGES.includes(k));
+const can = k => k === "users" || k === "password" ? ROLE === "owner" : PAGES.includes(k);
 const setMe = d => { ME = d.username; CSRF = d.csrf; ROLE = d.role || "owner"; PAGES = d.pages || []; };
 
 // ---------------------------------------------------------------- api
@@ -179,7 +179,7 @@ const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders",
              ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
              ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"], ["#/users", "👥", "Users", "users"]];
 const ADMIN_PAGE_NAMES = Object.fromEntries(NAV.map(([, i, t, k]) => [k, `${i} ${t}`]));
-const firstPage = () => (NAV.find(n => can(n[3])) || ["#/password"])[0];
+const firstPage = () => (NAV.find(n => can(n[3])) || ["#/"])[0];
 
 function shell(active, html) {
   GUARDS = [];
@@ -190,12 +190,12 @@ function shell(active, html) {
         <nav class="nav">${NAV.filter(n => can(n[3])).map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" || k === "users" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
         <div class="bottom">
           <a href="../" target="_blank" rel="noopener">↗ View website</a>
-          <a href="#/password">🔑 My password</a>
+          ${can("password") ? `<a href="#/password">🔑 My password</a>` : ""}
           <button id="logoutBtn">⎋ Log out (${esc(ME)})</button>
         </div>
       </aside>
       <div>
-        <div class="mtop"><img src="../images/brand/icon.svg" alt=""><span class="btns">${can("users") ? `<a class="btn ghost sm" href="#/users" title="Users">👥</a>` : ""}<a class="btn ghost sm" href="#/password" title="My password">🔑</a><a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
+        <div class="mtop"><img src="../images/brand/icon.svg" alt=""><span class="btns">${can("users") ? `<a class="btn ghost sm" href="#/users" title="Users">👥</a>` : ""}${can("password") ? `<a class="btn ghost sm" href="#/password" title="My password">🔑</a>` : ""}<a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
         <main id="view">${html}</main>
       </div>
     </div>`;
@@ -1491,10 +1491,10 @@ async function viewSettings() {
         <p class="err" id="serr"></p>
         <button class="btn" id="sbtn">Save settings</button>
       </form>
-      ${PASSWORD_FORM}
+      ${can("password") ? PASSWORD_FORM : ""}
     </div>`);
   guard($("#sf"));
-  bindPasswordForm();
+  if (can("password")) bindPasswordForm();
   $("#sf").onsubmit = async e => {
     e.preventDefault(); $("#serr").textContent = "";
     const data = {};
@@ -1566,7 +1566,7 @@ async function viewUser(id) {
     <form class="card" id="uf" style="max-width:640px">
       ${id ? "" : `<label class="field"><span>Username *</span><input id="u_name" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="e.g. ravi"><small>Letters, numbers, dot or dash. No spaces. They type this to log in.</small></label>`}
       <label class="field"><span>${id ? "New password" : "Password *"}</span><input id="u_pw" type="text" autocomplete="new-password" maxlength="100">
-        <small>${id ? "Leave empty to keep the current password. " : ""}At least 8 characters. Give it to the user; they can change it under 🔑 My password.</small></label>
+        <small>${id ? "Leave empty to keep the current password. " : ""}At least 8 characters. Give it to the user. Only you can change it later.</small></label>
       <h2 style="margin-top:6px">What can ${id ? esc(u.username) : "this user"} open?</h2>
       <label class="check"><input type="checkbox" id="u_owner" ${role === "owner" ? "checked" : ""} ${u.me ? "disabled" : ""}> <span><b>Full access</b>: every page, and can add or change users${u.me ? ' <span class="muted small">(you can\'t remove this from yourself)</span>' : ""}</span></label>
       <div id="u_pages" class="user-pages">${d.pages.map(k => `

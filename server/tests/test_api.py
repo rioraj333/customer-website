@@ -1030,8 +1030,8 @@ def test_owner_creates_a_staff_user_with_some_pages(client):
     # the dashboard only gives him the order counts, not the sales
     dash = client.get("/api/admin/dashboard").get_json()
     assert "counts" in dash and "month" not in dash and "recent" not in dash
-    # he can change his own password
-    assert client.post("/api/admin/password", json={"current": "packing-123", "new": "packing-456"}, headers=h2).status_code == 200
+    # only the owner changes passwords: he can't change his own
+    assert client.post("/api/admin/password", json={"current": "packing-123", "new": "packing-456"}, headers=h2).status_code == 403
 
 
 def test_owner_changes_pages_resets_password_and_deletes(client):

@@ -392,9 +392,9 @@ def page_needed(path, method):
     """Which page an admin API call belongs to: a set of pages (any one of them is enough), ANY or OWNER."""
     part = path[len("/api/admin/"):].split("/")[0]
     read = method in ("GET", "HEAD")
-    if part in ("me", "password", "dashboard"):   # the dashboard answer is cut down to what the user may see
+    if part in ("me", "dashboard"):   # the dashboard answer is cut down to what the user may see
         return ANY
-    if part == "users":
+    if part in ("users", "password"):   # only the owner changes passwords (staff get theirs from the owner)
         return OWNER
     if part in ("categories", "settings") and read:   # shop name and occasion names are needed on every page
         return ANY

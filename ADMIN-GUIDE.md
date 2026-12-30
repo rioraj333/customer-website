@@ -125,7 +125,8 @@ Give each staff member their own login and choose which pages they can open.
 - **Full access** gives every page plus the Users page. Keep at least one user with full access; you can't take it away from yourself.
 - **Change pages or reset a password**: click the user, change the ticks or type a new password, then **Save**. It works on their next click; they don't need to log in again.
 - **Delete** a user who has left. They can't log in any more.
-- A user without the Dashboard sees no sales figures. Each user changes their own password under **🔑 My password**.
+- A user without the Dashboard sees no sales figures.
+- **Passwords**: only a user with full access can change passwords: their own under **🔑 My password**, and a staff member's on the Users page. Staff can't change their password.
 
 ## Forgot the password?
 On the server: `sudo returngifts-admin reset-password owner`
