@@ -117,6 +117,17 @@ Each product has a **weight of one piece in grams** (Products → Edit), e.g. 15
 Customers see the delivery charge at checkout as soon as they type their PIN code. It is shown on the order, the bill and the WhatsApp message.
 PIN code zones are a good guide but not exact near state borders: check the courier's price for big orders.
 
+## Customers and offers (📇)
+
+Everyone who orders on the website is added here by itself (one line per phone number), with their orders and the money spent. On a phone, open it with the 📇 button at the top.
+
+- **Import old customers:** ⬆ Import → choose an Excel (.xlsx) or CSV file. The first row should have titles like *Name, Phone, City, Email*; only the phone is needed. From phone contacts: contacts.google.com → Export → Google CSV. Customers already in the list are not changed, only their empty details are filled.
+- **Send an offer on WhatsApp:** write the offer in **📣 Offer message** and click **Save message**. `{name}` becomes the customer's first name, `{shop}` the shop name, `{link}` the website. Then click **💬 Send offer** next to a customer: WhatsApp opens with the message ready, tap Send. The customer moves from "Offer not sent" to "Offer sent".
+- **Next offer:** change the message and click **✨ Start a new offer**. Everyone shows as "Offer not sent" again.
+- **Someone replies STOP:** open the customer and tick **Doesn't want offers**. They get no Send offer button any more.
+- **Many customers at once:** ⬇ Download for Excel gives the list (the tab and search you are on). Use it for WhatsApp Business broadcast lists, or upload it to an email tool like Brevo or Mailchimp.
+- Send offers only to people who bought from you or agreed to hear from you, 1–2 times a month, so WhatsApp doesn't block the number.
+
 ## Users (👥, owner only)
 
 Give each staff member their own login and choose which pages they can open.

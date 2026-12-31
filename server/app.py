@@ -3,7 +3,9 @@
 Run in production with gunicorn (see deploy/returngifts.service).
 For a local try-out that also serves the website:  GIFT_DEV=1 python app.py
 """
+import csv
 import datetime
+import io
 import json
 import os
 import re
@@ -17,6 +19,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import customers as cust
 import db
 import mailer
 import payments
@@ -383,7 +386,7 @@ def line_label(name, variant, custom_text):
 # ---------------------------------------------------------------- admin auth
 
 # Admin pages a staff user can be given (the same keys as the admin menu). The owner has all of them plus Users.
-PAGES = ["dash", "orders", "reports", "products", "inventory", "occasions", "slides", "delivery", "settings"]
+PAGES = ["dash", "orders", "customers", "reports", "products", "inventory", "occasions", "slides", "delivery", "settings"]
 ANY = "any"          # every logged-in user
 OWNER = "owner"      # owners only
 
@@ -863,6 +866,259 @@ def register_routes(app):
             raise ApiError("The shop needs at least one user with full access.")
         c.execute("DELETE FROM admins WHERE id=?", (uid,))
         return {"deleted": True}
+
+    # ---------- admin: customers (for offers) ----------
+
+    OFFER_DEFAULT = ("Hi {name} 🙏\nSpecial offer from {shop} 🎁\n[Write your offer here, e.g. 10% off on all return gifts till 15 Jan]\n"
+                     "See our gifts: {link}\n\nReply STOP if you don't want offers.")
+
+    def sync_customers(c):
+        """Adds everyone who ordered on the website to the list, and fills empty details from their newest order."""
+        known = {r["phone"]: r for r in c.execute("SELECT * FROM customers")}
+        newest = {}
+        for o in c.execute("SELECT customer_name, phone, email, city, created_at FROM orders ORDER BY id"):
+            k = cust.phone_key(o["phone"])
+            if k:
+                newest[k] = o
+        t = db.now()
+        for k, o in newest.items():
+            row = known.get(k)
+            if not row:
+                c.execute("""INSERT INTO customers (phone, name, email, city, source, created_at, updated_at)
+                             VALUES (?,?,?,?, 'website', ?, ?)""", (k, o["customer_name"], o["email"], o["city"], o["created_at"], t))
+            elif any(not row[f] and o[g] for f, g in (("name", "customer_name"), ("email", "email"), ("city", "city"))):
+                c.execute("""UPDATE customers SET name=CASE WHEN name='' THEN ? ELSE name END,
+                             email=CASE WHEN email='' THEN ? ELSE email END, city=CASE WHEN city='' THEN ? ELSE city END,
+                             updated_at=? WHERE id=?""", (o["customer_name"], o["email"], o["city"], t, row["id"]))
+
+    def offer_info(c):
+        s = db.get_settings(c)
+        return {"message": s.get("offerMessage") or OFFER_DEFAULT, "since": s.get("offerSince") or 0}
+
+    def customer_list(c):
+        """Every customer with their order count, money spent (cancelled orders left out) and last order time."""
+        sync_customers(c)
+        stats = {}
+        for o in c.execute("SELECT id, phone, total, status, created_at FROM orders"):
+            k = cust.phone_key(o["phone"])
+            if not k:
+                continue
+            st = stats.setdefault(k, {"orders": 0, "spent": 0, "lastOrder": 0})
+            if o["status"] != "Cancelled":
+                st["orders"] += 1
+                st["spent"] += o["total"]
+            st["lastOrder"] = max(st["lastOrder"], o["created_at"])
+        out = []
+        for r in c.execute("SELECT * FROM customers ORDER BY name COLLATE NOCASE, phone"):
+            d = {"id": r["id"], "phone": r["phone"], "wa": cust.wa_number(r["phone"]), "name": r["name"], "email": r["email"],
+                 "city": r["city"], "notes": r["notes"], "source": r["source"], "noOffers": bool(r["no_offers"]),
+                 "offerSentAt": r["offer_sent_at"], "createdAt": r["created_at"]}
+            d.update(stats.get(r["phone"], {"orders": 0, "spent": 0, "lastOrder": 0}))
+            out.append(d)
+        return out
+
+    def pick_customers(rows, show, q, since):
+        if show == "todo":
+            rows = [r for r in rows if not r["noOffers"] and (r["offerSentAt"] < since or not since)]
+        elif show == "sent":
+            rows = [r for r in rows if r["offerSentAt"] >= since and since]
+        elif show == "stop":
+            rows = [r for r in rows if r["noOffers"]]
+        elif show == "buyers":
+            rows = [r for r in rows if r["orders"]]
+        elif show == "old":
+            rows = [r for r in rows if r["source"] != "website"]
+        if q:
+            ql, qd = q.lower(), re.sub(r"\D", "", q)
+            rows = [r for r in rows if ql in r["name"].lower() or ql in r["city"].lower() or ql in r["email"].lower()
+                    or (qd and qd in r["phone"])]
+        return rows
+
+    @app.get("/api/admin/customers")
+    @admin_required
+    def list_customers():
+        c = conn()
+        offer = offer_info(c)
+        rows = customer_list(c)
+        counts = {"all": len(rows), "todo": len(pick_customers(rows, "todo", "", offer["since"])),
+                  "sent": len(pick_customers(rows, "sent", "", offer["since"])), "stop": sum(r["noOffers"] for r in rows),
+                  "buyers": sum(1 for r in rows if r["orders"]), "old": sum(1 for r in rows if r["source"] != "website")}
+        rows = pick_customers(rows, request.args.get("show", ""), request.args.get("q", "").strip(), offer["since"])
+        if request.args.get("sort") == "spent":
+            rows.sort(key=lambda r: -r["spent"])
+        elif request.args.get("sort") == "recent":
+            rows.sort(key=lambda r: -max(r["lastOrder"], r["createdAt"]))
+        per = integer(request.args, "per", "Customers per page", 1, 100, required=False) or 20
+        pages = max(1, -(-len(rows) // per))
+        page = min(pages, integer(request.args, "page", "Page", 1, 1_000_000, required=False) or 1)
+        return {"customers": rows[(page - 1) * per:page * per], "total": len(rows), "page": page, "pages": pages, "per": per,
+                "counts": counts, "offer": offer}
+
+    @app.get("/api/admin/customers/export")
+    @admin_required
+    def export_customers():
+        c = conn()
+        offer = offer_info(c)
+        rows = pick_customers(customer_list(c), request.args.get("show", ""), request.args.get("q", "").strip(), offer["since"])
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Name", "Phone", "WhatsApp", "Email", "City", "Orders", "Total spent (Rs)", "Last order", "Wants offers",
+                    "Offer sent", "From", "Notes"])
+        date = lambda t: datetime.datetime.fromtimestamp(t).strftime("%d-%m-%Y") if t else ""
+        safe = lambda v: "'" + v if v[:1] in ("=", "+", "-", "@") else v   # Excel must not run a cell as a formula
+        for r in rows:
+            w.writerow([safe(r["name"]), r["phone"], r["wa"], safe(r["email"]), safe(r["city"]), r["orders"], r["spent"],
+                        date(r["lastOrder"]), "No" if r["noOffers"] else "Yes", date(r["offerSentAt"]),
+                        {"website": "Website order", "import": "Imported", "added": "Added by hand"}.get(r["source"], r["source"]),
+                        safe(r["notes"])])
+        name = f"customers-{today().isoformat()}.csv"
+        return app.response_class("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                                  headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+    def customer_fields(data):
+        name = text(data, "name", "Name", 0, 80, required=False)
+        email = customer_email(data) if data.get("email") else ""
+        city = text(data, "city", "City", 0, 60, required=False)
+        notes = text(data, "notes", "Notes", 0, 300, required=False)
+        return name, email, city, notes
+
+    def has_orders(c, key):
+        return any(cust.phone_key(o["phone"]) == key for o in c.execute("SELECT phone FROM orders"))
+
+    def get_customer(c, cid):
+        row = c.execute("SELECT * FROM customers WHERE id=?", (cid,)).fetchone()
+        if not row:
+            raise ApiError("Customer not found.", 404)
+        return row
+
+    def one_customer(c, cid):
+        row = get_customer(c, cid)
+        d = next(r for r in customer_list(c) if r["id"] == cid)
+        orders = c.execute("SELECT id, number, status, total, created_at, phone FROM orders ORDER BY id DESC")
+        d["orderList"] = [{"id": o["id"], "number": o["number"], "status": o["status"], "total": o["total"],
+                           "created_at": o["created_at"]} for o in orders if cust.phone_key(o["phone"]) == row["phone"]]
+        return d
+
+    @app.get("/api/admin/customers/<int:cid>")
+    @admin_required
+    def customer_detail(cid):
+        return one_customer(conn(), cid)
+
+    @app.post("/api/admin/customers")
+    @admin_required
+    def add_customer():
+        data = body()
+        key = cust.phone_key(text(data, "phone", "Phone number", 10, 20))
+        if not key:
+            raise ApiError("Please enter a valid phone number (10 digits, or with the country code).")
+        name, email, city, notes = customer_fields(data)
+        c = conn()
+        old = c.execute("SELECT id FROM customers WHERE phone=?", (key,)).fetchone()
+        if old:
+            raise ApiError("This phone number is already in the customer list.", 409, id=old["id"])
+        t = db.now()
+        cur = c.execute("""INSERT INTO customers (phone, name, email, city, notes, source, no_offers, created_at, updated_at)
+                           VALUES (?,?,?,?,?, 'added', ?, ?, ?)""", (key, name, email, city, notes, int(bool(data.get("noOffers"))), t, t))
+        return one_customer(c, cur.lastrowid), 201
+
+    @app.put("/api/admin/customers/<int:cid>")
+    @admin_required
+    def update_customer(cid):
+        data = body()
+        c = conn()
+        row = get_customer(c, cid)
+        name, email, city, notes = customer_fields(data)
+        key = row["phone"]
+        if "phone" in data:
+            key = cust.phone_key(text(data, "phone", "Phone number", 10, 20))
+            if not key:
+                raise ApiError("Please enter a valid phone number (10 digits, or with the country code).")
+            if key != row["phone"] and has_orders(c, row["phone"]):
+                raise ApiError("This customer has website orders, so the phone number can't be changed. Add the new number as a new customer.")
+            if key != row["phone"] and c.execute("SELECT 1 FROM customers WHERE phone=?", (key,)).fetchone():
+                raise ApiError("This phone number is already in the customer list.")
+        c.execute("UPDATE customers SET phone=?, name=?, email=?, city=?, notes=?, no_offers=?, updated_at=? WHERE id=?",
+                  (key, name, email, city, notes, int(bool(data.get("noOffers"))), db.now(), cid))
+        return one_customer(c, cid)
+
+    @app.delete("/api/admin/customers/<int:cid>")
+    @admin_required
+    def delete_customer(cid):
+        c = conn()
+        row = get_customer(c, cid)
+        if has_orders(c, row["phone"]):
+            raise ApiError("This customer has website orders, so they stay in the list. Tick \"Doesn't want offers\" instead.")
+        c.execute("DELETE FROM customers WHERE id=?", (cid,))
+        return {"deleted": True}
+
+    @app.post("/api/admin/customers/<int:cid>/offer-sent")
+    @admin_required
+    def offer_sent(cid):
+        c = conn()
+        row = get_customer(c, cid)
+        if row["no_offers"]:
+            raise ApiError("This customer doesn't want offers.")
+        t = db.now()
+        c.execute("UPDATE customers SET offer_sent_at=? WHERE id=?", (t, cid))
+        if not offer_info(c)["since"]:   # the first offer is sent before the message was ever saved: this offer starts now
+            c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('offerSince', ?)", (json.dumps(t),))
+        return {"offerSentAt": t}
+
+    @app.put("/api/admin/customers/offer")
+    @admin_required
+    def save_offer():
+        data = body()
+        msg = text(data, "message", "Offer message", 5, 1000)
+        c = conn()
+        old = offer_info(c)
+        since = db.now() if data.get("newOffer") or not old["since"] else old["since"]
+        for k, v in (("offerMessage", msg), ("offerSince", since)):
+            c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)", (k, json.dumps(v, ensure_ascii=False)))
+        return offer_info(c)
+
+    @app.post("/api/admin/customers/import")
+    @admin_required
+    def import_customers():
+        f = request.files.get("file")
+        if not f or not f.filename:
+            raise ApiError("Please choose an Excel (.xlsx) or CSV file.")
+        try:
+            people = cust.read_people(f.filename, f.read())
+        except ValueError as e:
+            raise ApiError(str(e))
+        c = conn()
+        known = {r["phone"]: r for r in c.execute("SELECT * FROM customers")}
+        added = updated = 0
+        skipped, seen, t = [], set(), db.now()
+        for n, p in people:
+            key = cust.phone_key(p.get("phone"))
+            if not key:
+                skipped.append([n, f'No valid phone number{": " + p["phone"] if p.get("phone") else ""}'])
+                continue
+            if key in seen:
+                skipped.append([n, f"Same phone number as a row above ({key})"])
+                continue
+            seen.add(key)
+            name = re.sub(r"\s+", " ", p.get("name") or "").strip()[:80]
+            email = (p.get("email") or "").strip()[:100]
+            email = email.replace(" ", "") if mailer.EMAIL_RE.match(email.replace(" ", "")) else ""
+            city = re.sub(r"\s+", " ", p.get("city") or "").strip()[:60]
+            notes = (p.get("notes") or "").strip()[:300]
+            row = known.get(key)
+            if row:   # already in the list: only fill what is empty, never overwrite
+                if any(not row[k] and v for k, v in (("name", name), ("email", email), ("city", city), ("notes", notes))):
+                    c.execute("""UPDATE customers SET name=CASE WHEN name='' THEN ? ELSE name END,
+                                 email=CASE WHEN email='' THEN ? ELSE email END, city=CASE WHEN city='' THEN ? ELSE city END,
+                                 notes=CASE WHEN notes='' THEN ? ELSE notes END, updated_at=? WHERE id=?""",
+                              (name, email, city, notes, t, row["id"]))
+                    updated += 1
+                else:
+                    skipped.append([n, f"Already in the list ({key})"])
+                continue
+            c.execute("""INSERT INTO customers (phone, name, email, city, notes, source, created_at, updated_at)
+                         VALUES (?,?,?,?,?, 'import', ?, ?)""", (key, name, email, city, notes, t, t))
+            added += 1
+        return {"rows": len(people), "added": added, "updated": updated, "skipped": skipped[:200], "skippedCount": len(skipped)}
 
     # ---------- admin: dashboard ----------
 

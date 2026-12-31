@@ -1080,3 +1080,107 @@ def test_access_change_works_at_once(client):
     assert other.get("/api/admin/orders").status_code == 403
     client.delete(f"/api/admin/users/{uid}", headers=h)
     assert other.get("/api/admin/products").status_code == 401
+
+
+# ---------------------------------------------------------------- customers (offers)
+
+def test_phone_key_and_reading_files(app_mod):
+    import customers as cust
+    assert cust.phone_key("+91 98765 43210") == cust.phone_key("098765-43210") == cust.phone_key("9.87654321E+09") == "9876543210"
+    assert cust.phone_key("9876543210.0") == "9876543210" and cust.phone_key("12345") is None and cust.phone_key("1234567890") is None
+    assert cust.phone_key("+44 7911 123456") == "447911123456"
+    rows = cust.read_people("old.csv", "Customer Name,Mobile No,City,E-mail\nRavi,98400 11111,Madurai,ravi@x.in\n".encode())
+    assert rows == [(2, {"phone": "98400 11111", "email": "ravi@x.in", "city": "Madurai", "notes": "", "name": "Ravi"})]
+    # no title row: the cells are guessed
+    assert cust.read_people("a.csv", b"Kala,9840022222,Salem\n")[0][1] == {"name": "Kala", "phone": "9840022222", "city": "Salem"}
+    # a Google Contacts file
+    g = "First Name,Middle Name,Last Name,Phone 1 - Label,Phone 1 - Value\nAnu,,Raj,Mobile,+91 98400 33333\n"
+    assert cust.read_people("contacts.csv", g.encode())[0][1]["name"] == "Anu Raj"
+    assert cust.read_people("contacts.csv", g.encode())[0][1]["phone"] == "+91 98400 33333"
+
+
+def xlsx_file(rows):
+    import zipfile
+    buf = io.BytesIO()
+    strings = [v for r in rows for v in r if isinstance(v, str)]
+    sheet = "".join("<row>" + "".join(
+        f'<c r="{chr(65 + j)}{i + 1}" t="s"><v>{strings.index(v)}</v></c>' if isinstance(v, str) else f'<c r="{chr(65 + j)}{i + 1}"><v>{v}</v></c>'
+        for j, v in enumerate(r)) + "</row>" for i, r in enumerate(rows))
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("xl/sharedStrings.xml", f"<sst {ns}>" + "".join(f"<si><t>{s}</t></si>" for s in strings) + "</sst>")
+        z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {ns}><sheetData>{sheet}</sheetData></worksheet>")
+    return buf.getvalue()
+
+
+def test_customers_from_orders_import_and_export(client):
+    h = login(client)
+    assert order(client, [{"id": KUMKUM, "qty": 30}], phone="+91 98765 43210", email="priya@x.in").status_code == 201
+    d = client.get("/api/admin/customers", headers=h).get_json()
+    assert d["total"] == 1 and d["customers"][0]["phone"] == "9876543210" and d["customers"][0]["orders"] == 1
+    assert d["customers"][0]["source"] == "website" and d["customers"][0]["wa"] == "919876543210"
+    assert "{name}" in d["offer"]["message"]
+
+    data = xlsx_file([["Name", "Phone", "City"], ["Ravi", 9840011111, "Madurai"], ["Priya again", "98765 43210", "Salem"],
+                      ["No phone", "", "Trichy"], ["Ravi twin", "9840011111", ""]])
+    r = client.post("/api/admin/customers/import", data={"file": (io.BytesIO(data), "old.xlsx")}, headers=h,
+                    content_type="multipart/form-data")
+    res = r.get_json()
+    assert r.status_code == 200, res
+    assert res["added"] == 1 and res["updated"] == 0 and res["skippedCount"] == 3   # Priya is already there; her city is kept
+    d = client.get("/api/admin/customers?show=old", headers=h).get_json()
+    assert [c["name"] for c in d["customers"]] == ["Ravi"] and d["counts"]["all"] == 2
+    priya = client.get("/api/admin/customers?q=98765", headers=h).get_json()["customers"][0]
+    assert priya["city"] == "Chennai"
+
+    csv_text = client.get("/api/admin/customers/export", headers=h).get_data(as_text=True)
+    assert csv_text.startswith("\ufeffName,Phone") and "Ravi,9840011111,919840011111" in csv_text
+
+    r = client.post("/api/admin/customers/import", data={"file": (io.BytesIO(b"x"), "old.xls")}, headers=h,
+                    content_type="multipart/form-data")
+    assert r.status_code == 400 and ".xlsx" in r.get_json()["error"]
+
+
+def test_offer_round_and_no_offers(client):
+    h = login(client)
+    r = client.post("/api/admin/customers", json={"name": "Kala", "phone": "98400 22222"}, headers=h)
+    assert r.status_code == 201, r.get_json()
+    kala = r.get_json()["id"]
+    assert client.post("/api/admin/customers", json={"phone": "9840022222"}, headers=h).status_code == 409
+    assert client.post("/api/admin/customers", json={"name": "Ravi", "phone": "9840011111"}, headers=h).status_code == 201
+
+    o = client.put("/api/admin/customers/offer", json={"message": "Hi {name}, 10% off!", "newOffer": True}, headers=h).get_json()
+    assert o["since"] > 0
+    assert client.get("/api/admin/customers?show=todo", headers=h).get_json()["total"] == 2
+    assert client.post(f"/api/admin/customers/{kala}/offer-sent", headers=h).status_code == 200
+    d = client.get("/api/admin/customers?show=todo", headers=h).get_json()
+    assert d["total"] == 1 and d["counts"]["sent"] == 1
+
+    r = client.put(f"/api/admin/customers/{kala}", json={"name": "Kala", "noOffers": True}, headers=h)
+    assert r.status_code == 200 and r.get_json()["noOffers"]
+    assert client.post(f"/api/admin/customers/{kala}/offer-sent", headers=h).status_code == 400
+    assert client.get("/api/admin/customers?show=stop", headers=h).get_json()["total"] == 1
+
+    # a customer with website orders can't be deleted; an added one can
+    order(client, [{"id": KUMKUM, "qty": 30}], phone="9840011111")
+    ravi = client.get("/api/admin/customers?q=Ravi", headers=h).get_json()["customers"][0]
+    assert ravi["orders"] == 1 and ravi["source"] == "added"
+    assert client.delete(f"/api/admin/customers/{ravi['id']}", headers=h).status_code == 400
+    assert client.delete(f"/api/admin/customers/{kala}", headers=h).status_code == 200
+
+
+def test_customers_page_permission(client):
+    h = login(client)
+    client.post("/api/admin/users", json={"username": "ravi", "password": "staffpass1", "role": "staff", "pages": ["orders"]}, headers=h)
+    login_as(client, "ravi", "staffpass1")
+    assert client.get("/api/admin/customers").status_code == 403
+    assert client.get("/api/admin/customers/export").status_code == 403
+
+
+def test_offer_counts_before_any_offer_is_saved(client):
+    h = login(client)
+    cid = client.post("/api/admin/customers", json={"name": "Kala", "phone": "9840022222"}, headers=h).get_json()["id"]
+    assert client.get("/api/admin/customers?show=todo", headers=h).get_json()["total"] == 1
+    client.post(f"/api/admin/customers/{cid}/offer-sent", headers=h)
+    d = client.get("/api/admin/customers", headers=h).get_json()
+    assert d["counts"]["sent"] == 1 and d["counts"]["todo"] == 0

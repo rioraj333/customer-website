@@ -196,7 +196,25 @@ ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'owner';
 ALTER TABLE admins ADD COLUMN pages TEXT NOT NULL DEFAULT '[]'
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9]  # add new SQL strings here for future changes; never edit old ones
+# V10: the shop's customer list: everyone who ordered on the website (added by the server) plus old customers
+# the owner imports or types in. phone is the key: 10 digits for Indian numbers, else all digits with the country code.
+SCHEMA_V10 = """
+CREATE TABLE customers (
+    id            INTEGER PRIMARY KEY,
+    phone         TEXT NOT NULL UNIQUE,
+    name          TEXT NOT NULL DEFAULT '',
+    email         TEXT NOT NULL DEFAULT '',
+    city          TEXT NOT NULL DEFAULT '',
+    notes         TEXT NOT NULL DEFAULT '',
+    source        TEXT NOT NULL DEFAULT 'website',  -- website | import | added
+    no_offers     INTEGER NOT NULL DEFAULT 0,       -- 1 = asked not to get offers
+    offer_sent_at INTEGER NOT NULL DEFAULT 0,       -- last time an offer was sent on WhatsApp from the admin
+    created_at    INTEGER NOT NULL,
+    updated_at    INTEGER NOT NULL
+)
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {

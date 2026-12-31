@@ -175,7 +175,7 @@ async function logout() {
 }
 
 // ---------------------------------------------------------------- shell
-const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/reports", "📈", "Sales report", "reports"], ["#/products", "🎁", "Products", "products"],
+const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/customers", "📇", "Customers", "customers"], ["#/reports", "📈", "Sales report", "reports"], ["#/products", "🎁", "Products", "products"],
              ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
              ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"], ["#/users", "👥", "Users", "users"]];
 const ADMIN_PAGE_NAMES = Object.fromEntries(NAV.map(([, i, t, k]) => [k, `${i} ${t}`]));
@@ -187,7 +187,7 @@ function shell(active, html) {
     <div class="shell">
       <aside class="side">
         <a class="brand" href="${firstPage()}"><img src="../images/brand/icon.svg" alt=""><span><b>${esc(SETTINGS.shopName || "Shop")}</b><small>Shop admin</small></span></a>
-        <nav class="nav">${NAV.filter(n => can(n[3])).map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" || k === "users" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
+        <nav class="nav">${NAV.filter(n => can(n[3])).map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" || k === "users" || k === "customers" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
         <div class="bottom">
           <a href="../" target="_blank" rel="noopener">↗ View website</a>
           ${can("password") ? `<a href="#/password">🔑 My password</a>` : ""}
@@ -195,7 +195,7 @@ function shell(active, html) {
         </div>
       </aside>
       <div>
-        <div class="mtop"><img src="../images/brand/icon.svg" alt=""><span class="btns">${can("users") ? `<a class="btn ghost sm" href="#/users" title="Users">👥</a>` : ""}${can("password") ? `<a class="btn ghost sm" href="#/password" title="My password">🔑</a>` : ""}<a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
+        <div class="mtop"><img src="../images/brand/icon.svg" alt=""><span class="btns">${can("customers") ? `<a class="btn ghost sm" href="#/customers" title="Customers">📇</a>` : ""}${can("users") ? `<a class="btn ghost sm" href="#/users" title="Users">👥</a>` : ""}${can("password") ? `<a class="btn ghost sm" href="#/password" title="My password">🔑</a>` : ""}<a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
         <main id="view">${html}</main>
       </div>
     </div>`;
@@ -235,6 +235,9 @@ async function route() {
     if (parts[0] === "users" && parts[1]) return viewUser(parts[1] === "new" ? null : +parts[1]);
     if (parts[0] === "users") return viewUsers();
     if (parts[0] === "password") return viewPassword();
+    if (parts[0] === "customers" && parts[1] === "import") return viewCustomerImport();
+    if (parts[0] === "customers" && parts[1]) return viewCustomer(parts[1] === "new" ? null : +parts[1]);
+    if (parts[0] === "customers") return viewCustomers(new URLSearchParams(h.split("?")[1] || ""));
     if (parts[0] === "orders" && parts[1] && parts[2] === "print") return viewSlip(+parts[1]);
     if (parts[0] === "orders" && parts[1]) return viewOrder(+parts[1]);
     if (parts[0] === "orders") return viewOrders(new URLSearchParams(h.split("?")[1] || ""), d);
@@ -1604,6 +1607,190 @@ async function viewUser(id) {
   if (del) del.onclick = async () => {
     if (!confirm(`Delete the user "${u.username}"? They won't be able to log in any more.`)) return;
     if (await act(del, () => api("DELETE", `/users/${id}`), "User deleted")) { markSaved($("#uf")); location.hash = "#/users"; }
+  };
+}
+
+// ---------------------------------------------------------------- customers and offers
+const CUST_TABS = [["", "All", "all"], ["todo", "Offer not sent", "todo"], ["sent", "Offer sent", "sent"], ["buyers", "Ordered on website", "buyers"],
+                   ["old", "Imported / added", "old"], ["stop", "No offers", "stop"]];
+const SOURCE_TEXT = { website: "Website order", import: "Imported", added: "Added by hand" };
+const firstName = n => String(n || "").trim().split(/\s+/)[0] || "";
+// the offer text for one customer: {name} {shop} {link} are filled in
+const offerText = (msg, c) => msg.replace(/\{name\}/g, firstName(c.name) || "there").replace(/\{shop\}/g, SETTINGS.shopName || "our shop")
+  .replace(/\{link\}/g, location.origin + "/");
+const offerCell = (c, since) => c.noOffers ? `<span class="pill" style="background:#eee;color:#666">No offers</span>` :
+  `${since && c.offerSentAt >= since ? `<span class="small" style="color:var(--ok)">✓ Sent ${day(c.offerSentAt)}</span><br>` : ""}
+   <a class="btn wa sm" data-offer="${c.id}" target="_blank" rel="noopener" href="${waUrl(c.wa, offerText(CUST_OFFER.message, c))}">💬 ${since && c.offerSentAt >= since ? "Send again" : "Send offer"}</a>`;
+let CUST_OFFER = { message: "", since: 0 };
+
+// after the owner opens WhatsApp for a customer, remember that the offer went to them
+function bindOfferButtons(after) {
+  document.querySelectorAll("[data-offer]").forEach(a => a.addEventListener("click", () => {
+    const id = +a.dataset.offer;
+    api("POST", `/customers/${id}/offer-sent`).then(after).catch(e => toast(e.message, true));
+  }));
+}
+
+async function viewCustomers(qs) {
+  document.title = "Customers | Shop admin";
+  const show = qs.get("show") || "", q = qs.get("q") || "", sort = qs.get("sort") || "";
+  const query = `show=${encodeURIComponent(show)}&q=${encodeURIComponent(q)}&sort=${encodeURIComponent(sort)}`;
+  const d = await api("GET", `/customers?${query}&page=${parseInt(qs.get("page"), 10) || 1}&per=${perPage()}`);
+  CUST_OFFER = d.offer;
+  const since = d.offer.since;
+  const base = `#/customers?${query}`;
+  const from = (d.page - 1) * d.per;
+  const pg = { page: d.page, pages: d.pages, total: d.total, from: d.total ? from + 1 : 0, to: Math.min(d.total, from + d.per) };
+  const link = (o) => { const p = new URLSearchParams({ show, q, sort, ...o }); return "#/customers?" + p.toString(); };
+  shell("customers", `
+    <div class="top"><h1>Customers <span class="muted small">(${d.counts.all})</span></h1>
+      <span class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn ghost" href="#/customers/import">⬆ Import old customers</a>
+        <a class="btn ghost" href="/api/admin/customers/export?${query}" download>⬇ Download for Excel</a>
+        <a class="btn" href="#/customers/new">+ Add customer</a></span></div>
+    <form class="card" id="offf" style="margin-bottom:16px">
+      <h2>📣 Offer message</h2>
+      <textarea id="offmsg" rows="6" maxlength="1000">${esc(d.offer.message)}</textarea>
+      <p class="small muted" style="margin:6px 0 10px">Write your offer once. <b>{name}</b> becomes the customer's first name, <b>{shop}</b> the shop name and <b>{link}</b> the website link.
+        Then click <b>💬 Send offer</b> next to each customer: WhatsApp opens with the message ready, you tap Send.</p>
+      ${since ? `<p class="small" style="margin-bottom:10px">This offer: <b>${d.counts.sent}</b> sent · <b>${d.counts.todo}</b> still to send
+        <span class="muted">(started ${day(since)})</span></p>` : ""}
+      <div class="btns" style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" id="offsave">Save message</button>
+        ${since ? `<button type="button" class="btn ghost" id="offnew" title="Everyone shows as 'not sent' again">✨ Start a new offer</button>` : ""}
+      </div>
+    </form>
+    <div class="tabs">${CUST_TABS.map(([v, t, k]) => `<a class="tab ${v === show ? "on" : ""}" href="${link({ show: v })}">${t} <em>${d.counts[k]}</em></a>`).join("")}</div>
+    <form class="filters" id="cf"><input type="search" id="cq" placeholder="Search name, phone, city or email" value="${esc(q)}">
+      <select id="csort" style="max-width:200px"><option value="">Sort: name</option><option value="recent" ${sort === "recent" ? "selected" : ""}>Sort: newest first</option>
+        <option value="spent" ${sort === "spent" ? "selected" : ""}>Sort: spent most</option></select>
+      <button class="btn ghost">Search</button></form>
+    <div class="card table-wrap" style="padding:6px 14px">
+      ${d.customers.length ? `<table>
+        <thead><tr><th>Customer</th><th class="hide-m">City</th><th class="right">Orders</th><th class="right hide-m">Spent</th><th class="hide-m">Last order</th><th class="right">Offer</th></tr></thead>
+        <tbody>${d.customers.map(c => `
+          <tr class="click" data-href="#/customers/${c.id}">
+            <td><b>${esc(c.name || "(no name)")}</b><div class="small muted">${esc(c.phone)}${c.source !== "website" ? ` · ${SOURCE_TEXT[c.source] || ""}` : ""}</div></td>
+            <td class="hide-m">${esc(c.city)}</td>
+            <td class="right">${c.orders}</td>
+            <td class="right hide-m">${c.spent ? rupee(c.spent) : "–"}</td>
+            <td class="hide-m small">${c.lastOrder ? day(c.lastOrder) : '<span class="muted">–</span>'}</td>
+            <td class="right" data-cell="${c.id}">${offerCell(c, since)}</td>
+          </tr>`).join("")}</tbody></table>` : `<p class="empty">${d.counts.all ? "No customers here." : "No customers yet. They are added here when they order on the website, or import your old customers."}</p>`}
+    </div>
+    ${pager(pg, base, "customers")}
+    <p class="small muted" style="margin-top:14px">Tip: send offers only to people who bought from you, 1–2 times a month. If someone replies STOP, open them and tick "Doesn't want offers".
+      For hundreds of customers at once, download the list and use WhatsApp Business broadcast or an email tool.</p>`);
+  bindPager(base);
+  bindRowLinks();
+  guard($("#offf"));
+  const saveOffer = async (btn, newOffer) => {
+    const message = $("#offmsg").value.trim();
+    if (await act(btn, () => api("PUT", "/customers/offer", { message, newOffer }), newOffer ? "New offer started ✓ Everyone shows as not sent." : "Offer message saved ✓")) {
+      markSaved($("#offf")); route();
+    }
+  };
+  $("#offf").onsubmit = e => { e.preventDefault(); saveOffer($("#offsave"), false); };
+  const nb = $("#offnew");
+  if (nb) nb.onclick = () => { if (confirm("Start a new offer? Every customer will show as 'Offer not sent' again, so you can send them the new message.")) saveOffer(nb, true); };
+  $("#cf").onsubmit = e => { e.preventDefault(); location.hash = link({ q: $("#cq").value.trim(), sort: $("#csort").value }); };
+  $("#csort").onchange = () => { location.hash = link({ q: $("#cq").value.trim(), sort: $("#csort").value }); };
+  // a changed offer message that is not saved yet must not be sent: ask to save first
+  document.querySelectorAll("[data-offer]").forEach(a => a.addEventListener("click", e => {
+    if ($("#offmsg").value.trim() !== CUST_OFFER.message.trim()) { e.preventDefault(); e.stopImmediatePropagation(); toast("Please click Save message first, then send.", true); }
+  }));
+  bindOfferButtons(() => { toast("Marked as sent ✓"); redraw(route); });
+}
+
+async function viewCustomer(id) {
+  document.title = (id ? "Customer" : "New customer") + " | Shop admin";
+  const [c, offer] = await Promise.all([
+    id ? api("GET", `/customers/${id}`) : Promise.resolve({ name: "", phone: "", email: "", city: "", notes: "", noOffers: false, orderList: [], source: "added" }),
+    api("GET", "/customers?per=1").then(d => d.offer)]);
+  CUST_OFFER = offer;
+  const fromWeb = c.source === "website" || (c.orderList || []).length;
+  shell("customers", `
+    <a class="back" href="#/customers">← All customers</a>
+    <div class="top"><h1>${id ? esc(c.name || c.phone) : "New customer"}</h1>
+      ${id ? `<span class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
+        ${c.noOffers ? "" : `<a class="btn wa" data-offer="${c.id}" target="_blank" rel="noopener" href="${waUrl(c.wa, offerText(offer.message, c))}">💬 Send offer</a>`}
+        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${c.wa}">💬 Chat</a>
+        <a class="btn ghost" href="tel:+${c.wa}">📞 Call</a></span>` : ""}</div>
+    <div class="grid2">
+      <form class="card" id="cuf">
+        <label class="field"><span>Name</span><input id="cu_name" maxlength="80" value="${esc(c.name)}"></label>
+        <label class="field"><span>Phone (WhatsApp) *</span><input id="cu_phone" maxlength="20" inputmode="tel" value="${esc(c.phone)}" ${id && fromWeb ? "readonly" : ""}>
+          ${id && fromWeb ? `<small>This number has website orders, so it stays as it is.</small>` : `<small>10 digits, or with the country code for other countries.</small>`}</label>
+        <label class="field"><span>Email</span><input id="cu_email" inputmode="email" maxlength="120" value="${esc(c.email)}"></label>
+        <label class="field"><span>City</span><input id="cu_city" maxlength="60" value="${esc(c.city)}"></label>
+        <label class="field"><span>Notes</span><textarea id="cu_notes" rows="3" maxlength="300">${esc(c.notes)}</textarea></label>
+        <label class="check"><input type="checkbox" id="cu_stop" ${c.noOffers ? "checked" : ""}> <span><b>Doesn't want offers</b> (they replied STOP or asked you)</span></label>
+        <p class="err" id="cuerr"></p>
+        <div class="btns" style="display:flex;gap:10px"><button class="btn" id="cubtn">${id ? "Save" : "Add customer"}</button>
+          ${id && !fromWeb ? `<button type="button" class="btn ghost" id="cudel" style="margin-left:auto;color:var(--bad)">🗑 Delete</button>` : ""}</div>
+      </form>
+      ${id ? `<div class="card">
+        <h2>Orders <span class="muted small">(${c.orders} · ${rupee(c.spent)})</span></h2>
+        ${c.orderList.length ? `<table><tbody>${c.orderList.map(o => `<tr class="click" data-href="#/orders/${o.id}"><td><b>${esc(o.number)}</b><div class="small muted">${day(o.created_at)}</div></td>
+          <td class="right">${rupee(o.total)}</td><td>${statusPill(o.status)}</td></tr>`).join("")}</tbody></table>` : `<p class="empty">No website orders.</p>`}
+        <p class="small muted" style="margin-top:10px">${SOURCE_TEXT[c.source] || ""} · added ${day(c.createdAt)}${c.offerSentAt ? ` · last offer sent ${day(c.offerSentAt)}` : ""}</p>
+      </div>` : ""}
+    </div>`);
+  bindRowLinks();
+  guard($("#cuf"));
+  bindOfferButtons(() => { toast("Marked as sent ✓"); });
+  $("#cuf").onsubmit = async e => {
+    e.preventDefault(); $("#cuerr").textContent = "";
+    const data = { name: $("#cu_name").value.trim(), email: $("#cu_email").value.trim(), city: $("#cu_city").value.trim(),
+                   notes: $("#cu_notes").value.trim(), noOffers: $("#cu_stop").checked };
+    if (!(id && fromWeb)) data.phone = $("#cu_phone").value.trim();
+    try {
+      $("#cubtn").disabled = true;
+      const r = await api(id ? "PUT" : "POST", id ? `/customers/${id}` : "/customers", data);
+      markSaved($("#cuf"));
+      toast(id ? "Saved ✓" : "Customer added ✓");
+      if (id) redraw(() => viewCustomer(id)); else location.hash = `#/customers/${r.id}`;
+    } catch (x) { $("#cuerr").textContent = x.message; }
+    finally { const b = $("#cubtn"); if (b) b.disabled = false; }
+  };
+  const del = $("#cudel");
+  if (del) del.onclick = async () => {
+    if (!confirm(`Delete ${c.name || c.phone} from the customer list?`)) return;
+    if (await act(del, () => api("DELETE", `/customers/${id}`), "Customer deleted")) { markSaved($("#cuf")); location.hash = "#/customers"; }
+  };
+}
+
+function viewCustomerImport() {
+  document.title = "Import customers | Shop admin";
+  shell("customers", `
+    <a class="back" href="#/customers">← All customers</a>
+    <div class="top"><h1>Import old customers</h1></div>
+    <div class="card" style="max-width:720px">
+      <p>Add your existing customers from an <b>Excel (.xlsx)</b> or <b>CSV</b> file.</p>
+      <ul class="small" style="margin:10px 0 14px 18px;line-height:1.8">
+        <li>The first row should have titles, for example: <b>Name · Phone · City · Email</b>. Only the phone is needed.</li>
+        <li>Phone numbers can be written any way: <code>98765 43210</code>, <code>+91 98765 43210</code>, <code>098765-43210</code>.</li>
+        <li>Customers already in the list are not changed. Only their empty details are filled in.</li>
+        <li>From phone contacts: open <b>contacts.google.com</b> → Export → <b>Google CSV</b>, then import that file here.</li>
+        <li>Old Excel files (.xls): open in Excel, Save As <b>.xlsx</b> first.</li>
+      </ul>
+      <label class="field"><span>Choose the file</span><input type="file" id="impf" accept=".xlsx,.csv,.txt,text/csv"></label>
+      <button class="btn" id="impbtn">⬆ Import</button>
+      <div id="impres" style="margin-top:16px"></div>
+    </div>`);
+  $("#impbtn").onclick = async () => {
+    const f = $("#impf").files[0];
+    if (!f) return toast("Please choose a file first.", true);
+    if (f.size > 11 * 1024 * 1024) return toast("This file is too big. It must be under 11 MB.", true);
+    const fd = new FormData(); fd.append("file", f);
+    $("#impres").innerHTML = `<p class="muted">Importing…</p>`;
+    const r = await act($("#impbtn"), () => api("POST", "/customers/import", fd, true));
+    if (!r) { $("#impres").innerHTML = ""; return; }
+    $("#impres").innerHTML = `
+      <p><b>${r.added}</b> new customer${r.added === 1 ? "" : "s"} added · <b>${r.updated}</b> updated · <b>${r.skippedCount}</b> skipped <span class="muted small">(${r.rows} rows in the file)</span></p>
+      ${r.skipped.length ? `<details style="margin-top:8px"${r.added ? "" : " open"}><summary class="small">Rows skipped</summary><ul class="small" style="margin:6px 0 0 18px">
+        ${r.skipped.map(([n, why]) => `<li>Row ${n}: ${esc(why)}</li>`).join("")}${r.skippedCount > r.skipped.length ? `<li>… and ${r.skippedCount - r.skipped.length} more</li>` : ""}</ul></details>` : ""}
+      <a class="btn" href="#/customers?show=old" style="margin-top:12px">See imported customers →</a>`;
   };
 }
 
