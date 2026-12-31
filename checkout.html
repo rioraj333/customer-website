@@ -196,6 +196,13 @@ loadShop().then(() => {
   };
 
   function showDone(d, opened) {
+    // the shop's phone for a call button: the phone in Settings, else the WhatsApp number
+    const real = n => String(n || "").replace(/\D/g, "").length >= 10;   // skip a sample like "+91 [phone number]"
+    const shopPhone = real(SETTINGS.phone) ? SETTINGS.phone : real(SETTINGS.whatsapp) ? SETTINGS.whatsapp : "";
+    let digits = String(shopPhone).replace(/\D/g, "");
+    if (digits.length === 10) digits = "91" + digits;
+    const callHref = digits ? "tel:+" + digits : "";
+    const phoneText = /^91\d{10}$/.test(digits) ? `+91 ${digits.slice(2, 7)} ${digits.slice(7)}` : shopPhone;
     document.querySelector(".banner h1").textContent = "Thank you!";
     document.querySelector(".banner p").textContent = "Your order is placed.";
     main.innerHTML = `
@@ -204,11 +211,12 @@ loadShop().then(() => {
         <h2>Order ${esc(d.number)} placed</h2>
         <p>Total <b>${rupee(d.total)}</b>: gifts ${rupee(d.subtotal)} + delivery ${d.shipping ? rupee(d.shipping) : "free"}
           ${d.delivery ? `<br><span class="small">${esc(d.delivery.zone)} · ${d.delivery.kg} kg × ${rupee(d.delivery.perKg)}${d.delivery.minApplied ? ` (minimum charge)` : ""}${d.delivery.days ? ` · usually ${esc(d.delivery.days)}` : ""}</span>` : ""}</p>
-        <p class="info-box"><b>One last step:</b> ${opened ? "WhatsApp has opened with your order. Tap <b>Send</b> there so the shop gets it." :
-          "Tap the button below to send your order to the shop on WhatsApp."}
-          If WhatsApp didn't open, use the button.</p>
-        <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(d.whatsappText)}">💬 Send order on WhatsApp</a>
-        <p>No payment now. We'll confirm your order${d.hasCustom ? ", send you a sample of the printed name / message" : ""} and tell you how to pay.</p>
+        <p class="info-box"><b>✓ The shop has your order.</b> We'll call you or message you on WhatsApp to confirm it${d.hasCustom ? ", send you a sample of the printed name / message" : ""} and tell you how to pay. No payment now.</p>
+        <div class="done-btns">
+          ${callHref ? `<a class="btn btn-main" href="${callHref}">📞 Call the shop${phoneText ? ` <small>${esc(phoneText)}</small>` : ""}</a>` : ""}
+          <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(d.whatsappText)}">💬 Send on WhatsApp too</a>
+        </div>
+        <p class="small">${opened ? "WhatsApp opened with your order: tap Send there for a faster reply. " : ""}No WhatsApp? No problem: your order is placed. Keep your order number <b>${esc(d.number)}</b> and call us if you have a question.</p>
         <p><a href="shop.html" class="link">Continue shopping →</a></p>
       </div>`;
   }
