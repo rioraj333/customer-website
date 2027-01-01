@@ -324,3 +324,28 @@ a.stat:hover{border-color:var(--rose)}
 .ph.ig .igpic{text-align:center;cursor:pointer;padding:4px 6px;font-size:12px}
 .ptable .gain{color:var(--ok);font-weight:600}
 .ptable .loss{color:var(--bad);font-weight:600}
+
+/* computer menu: Log out always stays on the screen; the page list scrolls if the screen is too short for it */
+@media (min-width:901px){
+  .side .brand,.side .bottom{flex:none}
+  .side .nav{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  .side .bottom{border-top:1px solid var(--line);padding-top:8px}
+}
+@media (min-width:901px) and (max-height:900px){   /* laptops: smaller logo and tighter rows, so the whole menu fits */
+  .side{padding:12px 14px 8px}
+  .side .brand{flex-direction:row;text-align:left;padding:0 8px 10px;gap:10px}
+  .side .brand img{height:46px;width:46px;flex:none}
+  .side .brand b{font-size:19px}
+  .side .nav a{padding:5px 12px}
+  .side .bottom{gap:0;padding-top:6px}
+  .side .bottom a,.side .bottom button{padding:3px 12px}
+}
+
+/* password box with the eye button */
+.pw{position:relative;display:block}
+.pw input{width:100%;padding-right:48px}
+.pw input::-ms-reveal,.pw input::-ms-clear{display:none}
+.pw .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:none;border-radius:8px;background:none;color:var(--muted);cursor:pointer;padding:0}
+.pw .eye:hover,.pw .eye.on{color:var(--rose)}
+.pw .eye .off{display:none}
+.pw .eye.on .off{display:inline}
