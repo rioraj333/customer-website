@@ -141,21 +141,34 @@ async function redraw(view, saved) {
 }
 
 // ---------------------------------------------------------------- login
+const savedShopName = () => { try { return localStorage.getItem("rg_shop_name") || "Shop admin"; } catch (e) { return "Shop admin"; } };
+const lineIcon = d => `<svg class="li" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const LOGIN_ICONS = {
+  user: lineIcon('<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/>'),
+  lock: lineIcon('<rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/>'),
+};
 function showLogin(msg) {
   document.title = "Log in | Shop admin";
   $("#app").innerHTML = `
     <div class="login">
-      <form class="card" id="loginForm">
-        <img src="../images/brand/logo.png" alt="">
-        <h1>Shop admin</h1>
-        <label class="field"><span>Username</span><input id="lu" autocomplete="username" value="owner" required></label>
-        <label class="field"><span>Password</span>${pwBox(`id="lp" autocomplete="current-password" required`)}</label>
-        <p class="err" id="lerr">${esc(msg || "")}</p>
-        <button class="btn" id="lbtn">Log in</button>
-        <a class="small muted" href="../" style="text-align:center">← Back to the website</a>
+      <form class="glass" id="loginForm">
+        <div class="lbrand"><img src="../images/brand/logo.png" alt=""><b id="lshop">${esc(savedShopName())}</b></div>
+        <div><h1>Welcome back</h1><p class="lsub">Sign in to manage your shop.</p></div>
+        <label class="lbox">${LOGIN_ICONS.user}<input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" value="owner" placeholder="Username" aria-label="Username" required></label>
+        <label class="lbox">${LOGIN_ICONS.lock}${pwBox(`id="lp" autocomplete="current-password" placeholder="Password" aria-label="Password" required`)}</label>
+        <p class="err" id="lerr" role="alert">${esc(msg || "")}</p>
+        <button class="lbtn" id="lbtn">Sign in</button>
+        <a class="lback" href="../">← Back to the website</a>
       </form>
     </div>`;
   $("#lp").focus();
+  // the shop's name comes from the public shop data, and is remembered for next time
+  fetch("/api/shop").then(r => r.json()).then(d => {
+    const name = d.settings && d.settings.shopName, el = $("#lshop");
+    if (!name) return;
+    try { localStorage.setItem("rg_shop_name", name); } catch (e) {}
+    if (el) el.textContent = name;
+  }).catch(() => {});
   $("#loginForm").onsubmit = async e => {
     e.preventDefault();
     $("#lerr").textContent = "";
