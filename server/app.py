@@ -340,9 +340,12 @@ def insta_rows(c):
 
 
 def public_insta(c):
+    """The footer's posts, plus the shop's Instagram page and YouTube channel read from them."""
     rows = insta_rows(c)
-    handle = next((r["handle"] for r in rows if r["handle"]), "")
+    handle = next((r["handle"] for r in rows if r["handle"] and r["kind"] != "youtube"), "")
+    channel = next((r["handle"] for r in rows if r["handle"] and r["kind"] == "youtube"), "")
     return {"handle": handle, "profile": f"https://www.instagram.com/{handle}/" if handle else "",
+            "channel": channel, "youtube": f"https://www.youtube.com/{channel}" if channel else "",
             "posts": [{"url": r["url"], "img": r["img"], "kind": r["kind"]} for r in rows if r["img"]]}
 
 
@@ -1164,7 +1167,7 @@ def register_routes(app):
     def insta_answer(c, note=""):
         return {"posts": insta_rows(c), "max": MAX_INSTA, "note": note} | {k: v for k, v in public_insta(c).items() if k != "posts"}
 
-    NO_PICTURE = "Added, but Instagram didn't give us the picture. Click \"Add picture\" and choose a screenshot of the post."
+    NO_PICTURE = "Added, but we couldn't get the picture. Click \"Add picture\" and choose a screenshot of the post."
 
     @app.get("/api/admin/instagram")
     @admin_required
@@ -1223,7 +1226,7 @@ def register_routes(app):
         row = get_insta(c, iid)
         got = instagram.fetch(row["url"])
         if not got["picture"]:
-            raise ApiError("Instagram didn't give us the picture. Please add a screenshot of the post instead.")
+            raise ApiError("We couldn't get the picture. Please add a screenshot of the post instead.")
         img = insta_picture(got["picture"])
         c.execute("UPDATE insta_posts SET img=?, handle=CASE WHEN ?='' THEN handle ELSE ? END WHERE id=?",
                   (img, got["handle"], got["handle"], iid))

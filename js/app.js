@@ -115,13 +115,14 @@ function renderChrome(active) {
 
   // the Instagram link goes to the shop's page; a link to a single post in Settings is replaced by the page read from the posts
   const igLink = SETTINGS.instagram && !/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\//.test(SETTINGS.instagram) ? SETTINGS.instagram : (INSTA.profile || SETTINGS.instagram);
-  const social = [["Instagram", igLink], ["Facebook", SETTINGS.facebook]].filter(s => s[1]);
+  const social = [["Instagram", igLink], ["Facebook", SETTINGS.facebook], ["YouTube", INSTA.youtube]].filter(s => s[1]);
   const igPosts = (INSTA.posts || []).slice(0, 8);
   const instaStrip = igPosts.length ? `
       <div class="wrap insta">
-        <div class="insta-head"><h4>📸 See us on Instagram</h4>${igLink ? `<a href="${esc(igLink)}" target="_blank" rel="noopener">${INSTA.handle ? "@" + esc(INSTA.handle) : "Follow us"} →</a>` : ""}</div>
-        <div class="insta-grid">${igPosts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="ig${p.kind === "reel" ? " reel" : ""}"
-            aria-label="Open this ${p.kind === "reel" ? "reel" : "post"} on Instagram"><img src="${esc(p.img)}" alt="" loading="lazy" width="240" height="240">${p.kind === "reel" ? `<span class="play" aria-hidden="true">▶</span>` : ""}</a>`).join("")}</div>
+        <div class="insta-head"><h4>📸 See us on ${[igPosts.some(p => p.kind !== "youtube") && "Instagram", igPosts.some(p => p.kind === "youtube") && "YouTube"].filter(Boolean).join(" &amp; ")}</h4>
+          <span class="insta-links">${igLink ? `<a href="${esc(igLink)}" target="_blank" rel="noopener">${INSTA.handle ? "@" + esc(INSTA.handle) : "Instagram"} →</a>` : ""}${INSTA.youtube ? `<a href="${esc(INSTA.youtube)}" target="_blank" rel="noopener">▶ YouTube →</a>` : ""}</span></div>
+        <div class="insta-grid">${igPosts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="ig ${esc(p.kind)}"
+            aria-label="${p.kind === "youtube" ? "Watch this video on YouTube" : `Open this ${p.kind === "reel" ? "reel" : "post"} on Instagram`}"><img src="${esc(p.img)}" alt="" loading="lazy" width="240" height="240">${p.kind !== "post" ? `<span class="play" aria-hidden="true">▶</span>` : ""}</a>`).join("")}</div>
       </div>` : "";
   document.body.insertAdjacentHTML("beforeend", `
     <footer>${instaStrip}

@@ -1498,10 +1498,10 @@ async function viewSettings() {
       ${can("password") ? PASSWORD_FORM : ""}
     </div>
     <div class="card" style="margin-top:20px">
-      <h2>📸 Instagram posts in the footer</h2>
+      <h2>📸 Instagram &amp; YouTube in the footer</h2>
       <p class="small muted" style="margin:-6px 0 12px">Their pictures show at the bottom of every page of the website. A visitor clicks one and it opens on Instagram.
-        In Instagram, open the post or reel → tap ⋯ (or the paper plane ✈) → <b>Copy link</b>, then paste it here.</p>
-      <form id="igf" class="filters" style="margin-bottom:12px"><input id="igurl" placeholder="https://www.instagram.com/reel/…" style="max-width:480px" autocomplete="off">
+        In Instagram open the post or reel → ⋯ (or ✈) → <b>Copy link</b>. In YouTube open the video → <b>Share → Copy link</b>. Paste it here.</p>
+      <form id="igf" class="filters" style="margin-bottom:12px"><input id="igurl" placeholder="Instagram or YouTube link" style="max-width:480px" autocomplete="off">
         <button class="btn" id="igadd">+ Add post</button></form>
       <p class="err" id="igerr"></p>
       <div id="igposts" class="photos"><p class="muted small">Loading…</p></div>
@@ -1510,7 +1510,7 @@ async function viewSettings() {
   $("#igf").onsubmit = async e => {
     e.preventDefault(); $("#igerr").textContent = "";
     const url = $("#igurl").value.trim();
-    if (!url) { $("#igerr").textContent = "Please paste the link of an Instagram post or reel."; return; }
+    if (!url) { $("#igerr").textContent = "Please paste the link of an Instagram post or reel, or a YouTube video."; return; }
     const b = $("#igadd"); b.disabled = true; b.textContent = "Getting the picture…";
     try {
       const r = await api("POST", "/instagram", { url });
@@ -1540,14 +1540,14 @@ async function instaPosts(d) {
   try { d = d || await api("GET", "/instagram"); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   el.innerHTML = d.posts.length ? d.posts.map((p, i) => `
     <div class="ph ig"><a class="img" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on Instagram"
-        style="${p.img ? `background-image:url('${esc(imgUrl(p.img))}')` : ""}">${p.kind === "reel" ? "<b>▶ Reel</b>" : ""}${p.img ? "" : `<span class="noimg">No picture yet</span>`}</a>
+        style="${p.img ? `background-image:url('${esc(imgUrl(p.img))}')` : ""}">${p.kind === "reel" ? "<b>▶ Reel</b>" : p.kind === "youtube" ? '<b style="background:#e62117">▶ YouTube</b>' : ""}${p.img ? "" : `<span class="noimg">No picture yet</span>`}</a>
       <label class="btn ghost sm igpic" title="Use your own picture, e.g. a screenshot of the post">${p.img ? "🖼 Change" : "🖼 Add picture"}<input type="file" accept="image/*" data-igpic="${p.id}" hidden></label>
       <div class="acts"><button type="button" data-igmv="${i}" data-d="-1" title="Move left" ${i ? "" : "disabled"}>◀</button>
         <button type="button" data-igrm="${p.id}" title="Delete">🗑</button>
         <button type="button" data-igmv="${i}" data-d="1" title="Move right" ${i < d.posts.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
     : `<p class="muted small">No posts yet. Paste a link above.</p>`;
   el.querySelectorAll("[data-igrm]").forEach(b => b.onclick = async () => {
-    if (!confirm("Remove this post from the website footer? (It stays on Instagram.)")) return;
+    if (!confirm("Remove this from the website footer? (It stays on Instagram / YouTube.)")) return;
     const r = await act(b, () => api("DELETE", `/instagram/${b.dataset.igrm}`), "Removed");
     if (r) instaPosts(r);
   });

@@ -1254,3 +1254,20 @@ def test_instagram_needs_settings_page(client):
     client.post("/api/admin/users", json={"username": "ravi", "password": "staffpass1", "role": "staff", "pages": ["orders"]}, headers=h)
     login_as(client, "ravi", "staffpass1")
     assert client.get("/api/admin/instagram").status_code == 403
+
+
+def test_youtube_links_in_the_footer(client, monkeypatch):
+    import instagram
+    yt = "https://www.youtube.com/watch?v=CvugL0gMq4o"
+    for link in ("https://youtu.be/CvugL0gMq4o?si=bZiMsqwL7ziX0NIw", "https://m.youtube.com/watch?feature=share&v=CvugL0gMq4o"):
+        assert instagram.parse(link) == (yt, "youtube")
+    assert instagram.parse("https://youtube.com/shorts/CvugL0gMq4o?si=x") == ("https://www.youtube.com/shorts/CvugL0gMq4o", "youtube")
+    with pytest.raises(instagram.NotAPost):
+        instagram.parse("https://www.youtube.com/@Paradiseofgiftz")
+    monkeypatch.setattr(instagram, "fetch", lambda url: {"picture": jpeg_bytes((480, 360)), "handle": "@Paradiseofgiftz"})
+    h = login(client)
+    r = client.post("/api/admin/instagram", json={"url": "https://youtu.be/CvugL0gMq4o?si=bZiMsqwL7ziX0NIw"}, headers=h)
+    assert r.status_code == 201, r.get_json()
+    shop = client.get("/api/shop").get_json()["instagram"]
+    assert shop["posts"][0] == {"url": yt, "img": shop["posts"][0]["img"], "kind": "youtube"}
+    assert shop["youtube"] == "https://www.youtube.com/@Paradiseofgiftz" and shop["handle"] == "" and shop["profile"] == ""

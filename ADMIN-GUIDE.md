@@ -129,14 +129,14 @@ Everyone who orders on the website is added here by itself (one line per phone n
 - **Other tools:** ⬇ Download for Excel gives the list (the tab and search you are on). Use it for WhatsApp Business broadcast lists, or upload it to an email tool like Brevo or Mailchimp.
 - Send offers only to people who bought from you or agreed to hear from you, 1–2 times a month, so WhatsApp doesn't block the number.
 
-## Instagram posts in the footer (⚙️ Settings → 📸)
+## Instagram & YouTube in the footer (⚙️ Settings → 📸)
 
 Pictures of your Instagram posts and reels show at the bottom of every page; a visitor clicks one and it opens on Instagram.
 
-- In Instagram open the post or reel → ⋯ (or ✈) → **Copy link**. In the admin: Settings → **📸 Instagram posts in the footer** → paste → **+ Add post**. The picture is taken from Instagram by itself.
+- In Instagram open the post or reel → ⋯ (or ✈) → **Copy link**. In YouTube open the video → **Share → Copy link**. In the admin: Settings → **📸 Instagram & YouTube in the footer** → paste → **+ Add post**. The picture is taken by itself.
 - If it says Instagram didn't give the picture: click **🖼 Add picture** and choose a screenshot of the post.
 - Up to 8 posts. ◀ ▶ change the order, 🗑 removes a post from the website (not from Instagram).
-- The footer's "Instagram" link goes to the shop's Instagram page (@account), read from the posts.
+- The footer's "Instagram" and "YouTube" links go to the shop's Instagram page and YouTube channel, read from the posts. Facebook comes from Settings → Facebook link.
 
 ## Users (👥, owner only)
 
