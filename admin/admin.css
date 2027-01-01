@@ -189,11 +189,11 @@ textarea{min-height:90px;resize:vertical}
 }
 
 /* return gifts additions */
-.side .brand{display:flex;align-items:center;gap:10px}
-.side .brand img{height:42px;width:42px}
+.side .brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.side .brand img{height:120px;width:120px;border-radius:50%}
 .side .brand b{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:21px;color:var(--rose-dark);line-height:1.1}
-.login img{height:70px;width:70px}
-.mtop img{height:36px;width:36px}
+.login img{height:120px;width:120px;border-radius:50%}
+.mtop img{height:36px;width:36px;border-radius:50%}
 .st-Making{background:#f8efe1;color:#86612a}
 .pill.print{background:#fde8ec;color:#9c2c3a}
 .printtext{display:inline-block;margin-top:4px;background:#fde8ec;color:#9c2c3a;font-weight:600;border-radius:6px;padding:2px 8px;font-size:13px}
