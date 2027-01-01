@@ -208,6 +208,7 @@ loadShop().then(() => {
   const same = PRODUCTS.filter(x => x.cat === p.cat && x.id !== p.id && !x.soldOut);
   const others = PRODUCTS.filter(x => x.cat !== p.cat && !x.soldOut);
   document.getElementById("related").innerHTML = [...same, ...others].slice(0, 4).map(productCard).join("");
+  revealCards(document.getElementById("related"));
 });
 </script>
 </body>

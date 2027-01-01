@@ -107,8 +107,12 @@ function renderCover() {
   const slides = [...box.children], no = document.getElementById("slideNo");
   let at = 0, timer;
   const show = n => {
-    at = (n + slides.length) % slides.length;
-    slides.forEach((s, i) => { s.classList.toggle("on", i === at); s.tabIndex = i === at ? 0 : -1; });
+    const old = at; at = (n + slides.length) % slides.length;
+    box.style.setProperty("--dir", n < old ? -1 : 1);
+    slides.forEach((s, i) => {
+      s.classList.toggle("on", i === at); s.tabIndex = i === at ? 0 : -1;
+      s.classList.toggle("in", i === at && at !== old); s.classList.toggle("out", i === old && at !== old);
+    });
     no.textContent = `${at + 1}/${slides.length}`;
   };
   const auto = () => { clearInterval(timer); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(() => show(at + 1), 5000); };
@@ -137,9 +141,11 @@ loadShop().then(() => {
     document.getElementById("festNote").textContent = SETTINGS.festivalNote || "";
     document.getElementById("festGrid").innerHTML = fest.slice(0, 4).map(productCard).join("");
     document.getElementById("festWrap").hidden = false;
+    revealCards(document.getElementById("festGrid"));
   }
   const feat = PRODUCTS.filter(p => p.featured && !p.soldOut);
   document.getElementById("featured").innerHTML = (feat.length ? feat : PRODUCTS).slice(0, 8).map(productCard).join("");
+  revealCards(document.getElementById("featured"));
   const wa = waLink(`Hello ${SETTINGS.shopName}! I need return gifts.\nFunction: \nNumber of guests: \nBudget per gift: `);
   document.getElementById("ctaWa").href = wa;
 });

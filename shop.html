@@ -41,7 +41,7 @@ loadShop().then(() => {
   const q = document.getElementById("q"), sort = document.getElementById("sort");
   q.value = param("q") || "";
 
-  function render() {
+  function render(typing) {
     const c = catBySlug(cat);
     document.getElementById("title").textContent = c ? c.name : "All return gifts";
     document.getElementById("sub").textContent = c ? c.note : "Bulk prices for every function";
@@ -70,6 +70,7 @@ loadShop().then(() => {
     document.getElementById("sub").hidden = !document.getElementById("sub").textContent;
     document.getElementById("grid").innerHTML = list.length ? list.map(productCard).join("") :
       `<p class="empty">No gifts match. <a href="#" id="reset">Show everything</a> or <a href="${waLink("Hello! I'm looking for return gifts: " + q.value)}" target="_blank" rel="noopener">ask us on WhatsApp</a>.</p>`;
+    if (!typing) revealCards(document.getElementById("grid"));   // not on every letter of a search
     const reset = document.getElementById("reset");
     if (reset) reset.onclick = e => { e.preventDefault(); q.value = ""; cat = ""; budget = ""; render(); };
 
@@ -78,8 +79,8 @@ loadShop().then(() => {
   }
   document.getElementById("filters").onclick = e => { const b = e.target.closest("[data-cat]"); if (b) { cat = b.dataset.cat; render(); } };
   document.getElementById("budget").onclick = e => { const b = e.target.closest("[data-budget]"); if (b) { budget = b.dataset.budget; render(); } };
-  q.addEventListener("input", render);
-  sort.addEventListener("change", render);
+  q.addEventListener("input", () => render(true));
+  sort.addEventListener("change", () => render());
   render();
   // on phones each filter row slides sideways: start with the chosen one in view
   document.querySelectorAll(".filters .on").forEach(b => { const f = b.parentNode; f.scrollLeft = b.offsetLeft - f.offsetLeft - 16; });

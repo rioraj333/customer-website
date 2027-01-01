@@ -182,6 +182,20 @@ function productCard(p) {
     </div>`;
 }
 
+// Gift cards in this grid come up one after the other as they scroll into view.
+// Without it (old browser, or animations switched off on the device) they are simply there.
+function revealCards(grid) {
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const io = new IntersectionObserver(seen => {
+    seen.filter(x => x.isIntersecting).forEach((x, i) => {
+      io.unobserve(x.target);
+      x.target.style.animationDelay = `${Math.min(i, 8) * 80}ms`;
+      x.target.classList.replace("wait", "show");
+    });
+  });
+  grid.querySelectorAll(".card-wrap").forEach(c => { c.classList.add("wait"); io.observe(c); });
+}
+
 // ---------- Wishlist (kept in the browser, no sign-up) ----------
 // A list of product ids. Customers can share it as a link: wishlist.html?ids=3,7,11
 let wish = [];
