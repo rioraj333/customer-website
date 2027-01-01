@@ -52,17 +52,17 @@ function stockOf(p, size) {
 // ---------- Header / footer ----------
 function renderChrome(active) {
   const links = [["index.html", "Home", "home"], ["shop.html", "Shop", "shop"], ["about.html", "About", "about"], ["contact.html", "Contact", "contact"]];
-  const shipNote = SETTINGS.freeShippingAbove ? `✨ Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)} &nbsp;|&nbsp; ` : "✨ ";
+  const shipNote = SETTINGS.freeShippingAbove ? `${icon("sparkle", 13)} Free shipping on orders above ${rupee(SETTINGS.freeShippingAbove)} &nbsp;|&nbsp; ` : `${icon("sparkle", 13)} `;
   document.body.insertAdjacentHTML("afterbegin", `
-    <div class="strip">${shipNote}Order easily on WhatsApp ✨</div>
+    <div class="strip">${shipNote}Order easily on WhatsApp ${icon("sparkle", 13)}</div>
     <header>
       <div class="wrap nav">
-        <a href="index.html" class="logo"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="58" height="58"></a>
+        <a href="index.html" class="logo" aria-label="Home" onclick="return goHome(event)"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="58" height="58"></a>
         <nav class="links" id="links">
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
         <div class="nav-right">
-          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open bag">🛍️ Bag <em id="count">0</em></button>
+          <button class="cart-btn" onclick="toggleCart(true)" aria-label="Open cart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12h11.2l2.3-8.5H6.2"/></svg> Cart <em id="count">0</em></button>
           <button class="menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">☰</button>
         </div>
       </div>
@@ -73,7 +73,7 @@ function renderChrome(active) {
     <footer>
       <div class="wrap fgrid">
         <div>
-          <a href="index.html" class="logo"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="80" height="80"></a>
+          <a href="index.html" class="logo" aria-label="Home" onclick="return goHome(event)"><img src="images/brand/logo-round.png" alt="${esc(SETTINGS.shopName)}" width="80" height="80"></a>
           <p>Silk sarees, cotton sarees, chudithars, salwar suits and more, chosen with care for every occasion.</p>
         </div>
         <div><h4>Shop</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
@@ -83,11 +83,11 @@ function renderChrome(active) {
       </div>
       <div class="copy">© ${new Date().getFullYear()} ${esc(SETTINGS.shopName)}. All rights reserved.</div>
     </footer>
-    <a class="float-wa" href="${waLink("Hello " + SETTINGS.shopName + "! I have a question.")}" target="_blank" rel="noopener" title="Chat on WhatsApp">💬</a>
+    <a class="float-wa" href="${waLink("Hello " + SETTINGS.shopName + "! I have a question.")}" target="_blank" rel="noopener" title="Chat on WhatsApp" aria-label="Chat on WhatsApp">${icon("whatsapp", 30)}</a>
     <div id="cartRoot">
       <div class="overlay" onclick="toggleCart(false)"></div>
-      <aside class="drawer" aria-label="Your bag">
-        <div class="dhead"><h3>Your bag</h3><button class="x" onclick="toggleCart(false)" aria-label="Close">×</button></div>
+      <aside class="drawer" aria-label="Your cart">
+        <div class="dhead"><h3>Your cart</h3><button class="x" onclick="toggleCart(false)" aria-label="Close">×</button></div>
         <div class="items" id="items"></div>
         <div class="dfoot">
           <p class="ship" id="ship"></p>
@@ -116,6 +116,35 @@ function productCard(p) {
       </div>
     </a>`;
 }
+
+
+// ---------- Line icons (drawn in the site's colours, no emojis) ----------
+const ICON_PATHS = {
+  thread: '<path d="M6 3h12l3.5 5.5L12 21 2.5 8.5z"/><path d="M2.5 8.5h19M9 3 7.5 8.5 12 21l4.5-12.5L15 3"/>',
+  rupee: '<path d="M7 4h10M7 8.5h10"/><path d="M9.5 4c3 0 4.5 1.8 4.5 4.3S12.5 13 9.5 13H7l7 7"/>',
+  tag: '<path d="M3 12.6V4.5A1.5 1.5 0 0 1 4.5 3h8.1a1.5 1.5 0 0 1 1 .4l7 7a1.5 1.5 0 0 1 0 2.2l-8.1 8.1a1.5 1.5 0 0 1-2.2 0l-7-7a1.5 1.5 0 0 1-.3-1.1z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+  truck: '<path d="M2 6.5h11v9.5H2z"/><path d="M13 9.5h4.5l3.5 3.5v3h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
+  box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="m7.8 5.2 8.5 4.6"/>',
+  pin: '<path d="M12 21s-6.5-6.2-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  phone: '<path d="M5 3.5h3.2l1.6 4.2-2.1 1.4a11 11 0 0 0 5.2 5.2l1.4-2.1 4.2 1.6V17a2.5 2.5 0 0 1-2.7 2.5A15.5 15.5 0 0 1 2.5 6.2 2.5 2.5 0 0 1 5 3.5z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
+  cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12h11.2l2.3-8.5H6.2"/>',
+  bolt: '<path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z"/>',
+  gift: '<path d="M3.5 8.5h17v4h-17zM5 12.5h14V21H5zM12 8.5V21"/><path d="M12 8.5C10 4 6.5 4.5 7 7s5 1.5 5 1.5zM12 8.5c2-4.5 5.5-4 5-1.5s-5 1.5-5 1.5z"/>',
+  sparkle: '<path d="M12 3c.6 4.2 2.6 6.4 7 7-4.4.6-6.4 2.8-7 7-.6-4.2-2.6-6.4-7-7 4.4-.6 6.4-2.8 7-7z"/>',
+};
+const WA_PATH = '<path fill="currentColor" stroke="none" d="M12 2.2a9.7 9.7 0 0 0-8.4 14.6L2.3 21.7l5-1.3A9.7 9.7 0 1 0 12 2.2zm0 17.7c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 19.9zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8 1c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3.9 2.5c.1.2 1.7 2.6 4.1 3.6 1.5.7 2.1.7 2.9.6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.4-.4z"/>';
+function icon(name, size = 22) {
+  const body = name === "whatsapp" ? WA_PATH : (ICON_PATHS[name] || "");
+  return `<svg class="icn" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+// fill every <i data-icon="name"> on the page
+function fillIcons(root = document) {
+  root.querySelectorAll("i[data-icon]").forEach(el => { el.outerHTML = icon(el.dataset.icon, +el.dataset.size || undefined); });
+}
+document.addEventListener("DOMContentLoaded", () => fillIcons());
 
 // ---------- Bag (stored in the browser, shared across pages) ----------
 // key: "id" or "id|size"
@@ -157,14 +186,14 @@ function renderCart() {
       <a href="product.html?id=${l.p.id}" class="sw" style="background-image:url('${esc(l.p.img)}')"></a>
       <div class="t">${esc(l.p.name)}${l.size ? `<small>Size: ${esc(l.size)}</small>` : ""}<b>${rupee(l.p.price)}</b></div>
       <div class="qty"><button onclick="changeQty('${l.key}',-1)" aria-label="Less">−</button>${l.qty}<button onclick="changeQty('${l.key}',1)" aria-label="More">+</button></div>
-    </div>`).join("") : `<p class="empty">Your bag is empty.<br><a href="shop.html">Start shopping →</a></p>`;
+    </div>`).join("") : `<p class="empty">Your cart is empty.<br><a href="shop.html">Start shopping →</a></p>`;
   document.getElementById("total").textContent = rupee(total);
   document.getElementById("count").textContent = count;
   document.getElementById("checkout").disabled = !lines.length;
   const left = (SETTINGS.freeShippingAbove || 0) - total;
-  document.getElementById("ship").textContent = !lines.length ? "" :
+  document.getElementById("ship").innerHTML = !lines.length ? "" :
     left > 0 ? `Add ${rupee(left)} more for free shipping` + (SETTINGS.shippingFee ? ` (shipping ${rupee(SETTINGS.shippingFee)})` : "")
-             : "🎉 You get free shipping!";
+             : `${icon("gift", 16)} You get free shipping!`;
 }
 function toggleCart(open) { document.getElementById("cartRoot").classList.toggle("open", open); }
 function orderText(lines) {
@@ -185,4 +214,10 @@ function toast(text) {
   if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
   t.textContent = text; t.classList.add("show");
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+// The logo always goes home: on the home page it glides back to the top, elsewhere it opens the home page.
+function goHome(e) {
+  if (document.getElementById("silk")) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); return false; }
+  return true;
 }

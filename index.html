@@ -6,25 +6,21 @@
 <title>Sai Boutique | Sarees, Chudithars & Salwar Suits</title>
 <meta name="description" content="Sai Boutique: silk sarees, cotton sarees, chudithars, salwar suits, kurtis and lehengas. Order easily on WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Dancing+Script:wght@600&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" type="image/png" href="images/brand/icon-64.png">
 <link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
 </head>
 <body>
-<section class="hero" style="padding:0">
-  <div class="wrap">
-    <div>
-      <div class="eyebrow">Style that speaks you</div>
-      <h1>Drape yourself in timeless beauty</h1>
-      <p>Silk sarees, everyday cotton sarees, chudithars and salwar suits, chosen with care for every occasion: weddings, festivals and every day.</p>
-      <div class="btns">
-        <a href="shop.html" class="btn btn-gold">Shop the collection</a>
-        <a href="contact.html" class="btn btn-ghost">Visit our store</a>
-      </div>
-    </div>
-    <div class="logo-card"><img src="images/brand/sai-boutique-logo.jpg" alt="Sai Boutique – Style that speaks you" width="900" height="900"></div>
+<section class="silk" id="silk" aria-roledescription="carousel" aria-label="Featured outfits">
+  <div class="sk-bg" aria-hidden="true"></div>
+  <div class="wrap sk-wrap">
+    <h1 class="sk-title"></h1>
+    <div class="sk-stage" aria-hidden="true"></div>
+    <div class="sk-card" aria-live="polite"></div>
+    <div class="sk-swatches" role="tablist" aria-label="Choose a colour"></div>
   </div>
+  <div class="sk-border" aria-hidden="true"></div>
 </section>
 
 <section>
@@ -44,10 +40,10 @@
 
 <section class="why">
   <div class="wrap feats">
-    <div class="feat"><div class="ic">🧵</div><h3>Quality fabrics</h3><p>Pure silks and breathable cottons, checked piece by piece.</p></div>
-    <div class="feat"><div class="ic">💰</div><h3>Fair prices</h3><p>Fair, honest prices for every budget.</p></div>
-    <div class="feat"><div class="ic">🚚</div><h3>Fast delivery</h3><p>Shipped across India, carefully packed.</p></div>
-    <div class="feat"><div class="ic">💬</div><h3>WhatsApp support</h3><p>Ask for more photos, colours or sizes any time.</p></div>
+    <div class="feat"><div class="ic"><i data-icon="thread" data-size="28"></i></div><h3>Quality fabrics</h3><p>Pure silks and breathable cottons, checked piece by piece.</p></div>
+    <div class="feat"><div class="ic"><i data-icon="tag" data-size="28"></i></div><h3>Fair prices</h3><p>Fair, honest prices for every budget.</p></div>
+    <div class="feat"><div class="ic"><i data-icon="truck" data-size="28"></i></div><h3>Fast delivery</h3><p>Shipped across India, carefully packed.</p></div>
+    <div class="feat"><div class="ic wa"><i data-icon="whatsapp" data-size="30"></i></div><h3>WhatsApp support</h3><p>Ask for more photos, colours or sizes any time.</p></div>
   </div>
 </section>
 
@@ -67,20 +63,22 @@
   <div class="wrap">
     <h2>Need help choosing?</h2>
     <p>Message us on WhatsApp for more photos, colours, sizes or a video call.</p>
-    <div class="btns"><a id="ctaWa" class="btn btn-wa" target="_blank" rel="noopener">💬 Chat on WhatsApp</a><a href="contact.html" class="btn btn-ghost">Visit the store</a></div>
+    <div class="btns"><a id="ctaWa" class="btn btn-wa" target="_blank" rel="noopener"><i data-icon="whatsapp" data-size="18"></i> Chat on WhatsApp</a><a href="contact.html" class="btn btn-ghost">Visit the store</a></div>
   </div>
 </section>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
+<script src="js/hero3d.js"></script>
 <script>
 loadShop().then(() => {
   renderChrome("home");
-  document.getElementById("cats").innerHTML = CATEGORIES.map(c => `
+  const real = img => !/\.svg$/i.test(img || "");   // drawings stay off the home page until a real photo is added
+  document.getElementById("cats").innerHTML = CATEGORIES.filter(c => real(c.img)).map(c => `
     <a class="cat" href="shop.html?cat=${c.slug}">
       <div class="ring"><div style="background-image:url('${c.img}')"></div></div>
       <h3>${c.name}</h3><small>${c.note}</small>
     </a>`).join("");
-  document.getElementById("featured").innerHTML = PRODUCTS.filter(p => p.featured).slice(0, 8).map(productCard).join("");
+  document.getElementById("featured").innerHTML = [...PRODUCTS.filter(p => p.featured && real(p.img)), ...PRODUCTS.filter(p => !p.featured && real(p.img))].slice(0, 8).map(productCard).join("");
   document.getElementById("ctaWa").href = waLink(`Hello ${SETTINGS.shopName}! I need help choosing an outfit.`);
 });
 </script>

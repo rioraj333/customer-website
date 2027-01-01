@@ -6,7 +6,7 @@
 <title>Checkout | Sai Boutique</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Dancing+Script:wght@600&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" type="image/png" href="images/brand/icon-64.png">
 <link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
@@ -27,12 +27,12 @@ loadShop().then(() => {
   if (done && param("placed")) return showDone(done);
 
   if (!LIVE) {
-    main.innerHTML = `<div class="notice"><h3>Order on WhatsApp</h3><p>Online checkout isn't available here. Send your bag to us on WhatsApp and we'll confirm it.</p>
-      <button class="btn btn-wa" onclick="checkout()">💬 Order on WhatsApp</button></div>`;
+    main.innerHTML = `<div class="notice"><h3>Order on WhatsApp</h3><p>Online checkout isn't available here. Send your cart to us on WhatsApp and we'll confirm it.</p>
+      <button class="btn btn-wa" onclick="checkout()">${icon("whatsapp", 18)} Order on WhatsApp</button></div>`;
     return;
   }
   if (!cartLines().length) {
-    main.innerHTML = `<p class="empty">Your bag is empty.<br><a href="shop.html">Start shopping →</a></p>`;
+    main.innerHTML = `<p class="empty">Your cart is empty.<br><a href="shop.html">Start shopping →</a></p>`;
     return;
   }
 
@@ -117,7 +117,7 @@ loadShop().then(() => {
         if (p && p.stock) p.stock[d.size || "ONE"] = d.available;
         if (d.available > 0) cart[key] = Math.min(cart[key] || 0, d.available); else delete cart[key];
         saveCart(); summary();
-        err.textContent = d.error + " We've updated your bag. Please check and place the order again.";
+        err.textContent = d.error + " We've updated your cart. Please check and place the order again.";
         return;
       }
       if (!r.ok) { err.textContent = d.error || "Something went wrong. Please try again, or order on WhatsApp."; return; }
@@ -144,7 +144,7 @@ loadShop().then(() => {
         <h2>Order ${esc(d.number)} placed</h2>
         <p>Total <b>${rupee(d.total)}</b>${d.shipping ? ` (incl. ${rupee(d.shipping)} shipping)` : ""}</p>
         <p>We'll confirm your order on WhatsApp soon. To get it confirmed faster, send it to us now:</p>
-        <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(d.whatsappText)}">💬 Send order on WhatsApp</a>
+        <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(d.whatsappText)}">${icon("whatsapp", 18)} Send order on WhatsApp</a>
         <p><a href="shop.html" class="link">Continue shopping →</a></p>
       </div>`;
   }

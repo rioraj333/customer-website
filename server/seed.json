@@ -28,13 +28,13 @@
    "slug": "kurtis",
    "name": "Kurtis",
    "note": "Casual & office",
-   "img": "/images/kurti-black.svg"
+   "img": "/images/products/straight-kurti-teal.jpg"
   },
   {
    "slug": "lehenga",
    "name": "Lehenga",
    "note": "Party wear",
-   "img": "/images/festive-lehenga.svg"
+   "img": "/images/products/festive-lehenga-raspberry.jpg"
   }
  ],
  "products": [
@@ -232,7 +232,7 @@
    ]
   },
   {
-   "name": "Straight Cut Kurti, Black",
+   "name": "Straight Cut Kurti, Peacock Teal",
    "cat": "kurtis",
    "price": 749,
    "mrp": 999,
@@ -244,10 +244,10 @@
     "XL",
     "XXL"
    ],
-   "img": "/images/kurti-black.svg",
-   "colour": "Black with red floral",
+   "img": "/images/products/straight-kurti-teal.jpg",
+   "colour": "Peacock teal with ivory embroidery",
    "fabric": "Rayon",
-   "desc": "A versatile black straight-cut kurti with a red floral print. Pairs with jeans, leggings or palazzos.",
+   "desc": "A peacock teal straight-cut kurti with ivory floral embroidery on the neckline and sleeve hems. Pairs with jeans, leggings or palazzos.",
    "details": [
     "Kurti only",
     "Length about 40 inches",
@@ -268,10 +268,10 @@
     "XL",
     "XXL"
    ],
-   "img": "/images/festive-lehenga.svg",
-   "colour": "Purple with pink",
+   "img": "/images/products/festive-lehenga-raspberry.jpg",
+   "colour": "Raspberry pink with gold",
    "fabric": "Georgette",
-   "desc": "Twirl-ready purple lehenga with floral motifs, a pink choli and a soft net dupatta.",
+   "desc": "Twirl-ready raspberry pink lehenga with gold floral embroidery, a matching choli and a soft blush net dupatta.",
    "details": [
     "Lehenga, choli, dupatta",
     "Semi-stitched choli",

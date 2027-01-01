@@ -296,6 +296,17 @@ def register_routes(app):
         s = db.get_settings(c)
         cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories ORDER BY sort")]
         prods = [public_product(p) for p in product_rows("active=1")]
+        for cat in cats:   # a category drawing gives way to a real photo of one of its products
+            if not cat["img"] or cat["img"].endswith(".svg"):
+                photo = next((p["img"] for p in prods if p["cat"] == cat["slug"] and not p["img"].endswith(".svg")), None)
+                if photo:
+                    cat["img"] = photo
+        # Products that only have a placeholder drawing stay hidden until a real photo is uploaded
+        # (a new product with no photo yet keeps the brand icon and still shows)
+        drawing = lambda img: img.endswith(".svg") and not img.startswith("/images/brand/")
+        prods = [p for p in prods if not drawing(p["img"])]
+        shown = {p["cat"] for p in prods}
+        cats = [cat for cat in cats if cat["slug"] in shown or not (cat["img"] or "").endswith(".svg")]
         settings = {k: s[k] for k in db.DEFAULT_SETTINGS if k != "lowStockAt"}
         return {"settings": settings, "categories": cats, "products": prods}
 
