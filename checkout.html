@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png">
 </head>
 <body>
-<div class="banner"><h1>Checkout</h1><p>Almost done! We'll confirm your order on WhatsApp.</p></div>
-<section style="padding-top:40px">
+<div class="wrap page-title"><h1>Checkout</h1><p>Almost done! We'll confirm your order on WhatsApp.</p></div>
+<section class="after-title">
   <div class="wrap" id="main"></div>
 </section>
 <script src="js/data.js"></script>
@@ -203,8 +203,8 @@ loadShop().then(() => {
     if (digits.length === 10) digits = "91" + digits;
     const callHref = digits ? "tel:+" + digits : "";
     const phoneText = /^91\d{10}$/.test(digits) ? `+91 ${digits.slice(2, 7)} ${digits.slice(7)}` : shopPhone;
-    document.querySelector(".banner h1").textContent = "Thank you!";
-    document.querySelector(".banner p").textContent = "Your order is placed.";
+    document.querySelector(".page-title h1").textContent = "Thank you!";
+    document.querySelector(".page-title p").textContent = "Your order is placed.";
     main.innerHTML = `
       <div class="done">
         <div class="tick">✓</div>

@@ -132,14 +132,14 @@ header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid 
 .wish-btn.on{color:var(--red)}
 .wish-btn em{position:absolute;right:3px;bottom:5px;font-style:normal;background:var(--red);color:#fff;border-radius:20px;min-width:19px;height:19px;padding:0 5px;font-size:11px;font-weight:800;line-height:19px;text-align:center}
 .wish-btn em[hidden]{display:none}
-.wlist{display:grid;gap:14px;max-width:860px;margin:0 auto}
+.wlist{display:grid;gap:14px;max-width:860px}
 .witem{display:grid;grid-template-columns:96px 1fr auto;gap:16px;align-items:center;background:#fff;border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
 .witem .sw{width:96px;height:96px;border-radius:12px;background:#f5ecdf center/cover}
 .witem h3{font-family:var(--body);font-weight:700;font-size:17px;color:var(--ink)}
 .witem .acts{display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .witem .acts .btn{padding:10px 18px;font-size:14px}
 .witem .rm{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}
-.wbar{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:0 auto 26px;max-width:860px}
+.wbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .fest{position:absolute;bottom:10px;right:10px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;font-size:16px}
 .note-line{font-size:14px;color:var(--muted);margin-top:6px}
 .note-line b{color:var(--ink)}
@@ -159,10 +159,11 @@ header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid 
 .tiers .save{display:inline-block;background:#e8f5e9;color:var(--ok);font-size:12px;font-weight:600;padding:2px 9px;border-radius:20px}
 .item .tip{color:var(--ok);font-size:13px;font-weight:500;margin-top:4px;grid-column:1/-1}
 
-/* banner (inner pages) */
-.banner{background:linear-gradient(135deg,#f6ebe7,#f8efe1);color:var(--muted);text-align:center;padding:52px 16px;border-bottom:1px solid var(--line)}
-.banner h1{color:var(--brand-dark);font-size:clamp(34px,4.4vw,50px)}
-.banner p{margin-top:4px;letter-spacing:.3px}
+/* title of the inner pages: small, so the page itself shows without scrolling */
+.page-title{padding-top:18px}
+.page-title h1{font-size:30px;line-height:1.1;color:var(--brand-dark)}
+.page-title p{color:var(--muted);font-size:14px;line-height:1.35;margin-top:2px}
+.after-title{padding-top:18px}
 
 /* shop toolbar */
 .toolbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
@@ -174,10 +175,9 @@ header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid 
 .chip{padding:8px 16px;border-radius:30px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-weight:700;font-size:14px;color:var(--muted)}
 .chip:hover{border-color:var(--brand);color:var(--brand)}
 .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
-.result-count{color:var(--muted);font-size:14px;margin:12px 0 18px}
 
 /* product page */
-.crumbs{font-size:14px;color:var(--muted);padding:22px 0}
+.crumbs{font-size:14px;color:var(--muted);padding:12px 0}
 .crumbs a:hover{color:var(--brand)}
 .crumbs span{margin:0 8px}
 .pd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:24px 48px;padding-bottom:60px}
@@ -396,3 +396,25 @@ footer .insta-grid a.ig{display:block;position:relative;aspect-ratio:1;border-ra
 .ship-info{font-size:13px;color:var(--muted);margin:-2px 0 6px;text-align:right}
 
 @media (max-width:480px){ .pers{left:8px;bottom:8px;font-size:11px;padding:3px 8px;white-space:nowrap} }
+
+/* shop page: title, search and filters stay small, so the gifts show without scrolling */
+.shop{padding-top:16px}
+.shop .toolbar{align-items:center;gap:10px 12px;margin-bottom:12px}
+.shop .page-title{margin-right:12px;padding-top:0}
+.page-title #count2+#sub:not([hidden])::before{content:"·";margin:0 6px}
+.shop .search,.shop .sort{padding-top:9px;padding-bottom:9px}
+.shop .filters{gap:6px;margin-bottom:8px}
+.shop .chip{padding:5px 13px;font-size:13.5px}
+.shop .grid{margin-top:14px}
+@media (max-width:600px){
+  .shop{padding-top:12px}
+  .page-title{padding-top:14px}
+  .page-title h1{font-size:25px}
+  .after-title{padding-top:14px}
+  .shop .page-title{flex:0 0 100%;margin:0}
+  .shop .search{flex:1 1 0;min-width:0}
+  .shop .sort{flex:0 1 auto;max-width:44%}
+  .shop .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}
+  .shop .filters::-webkit-scrollbar{display:none}
+  .shop .chip{flex:none;padding:7px 14px}
+}
