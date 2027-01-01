@@ -188,6 +188,16 @@ def kg(grams):
     return f"{grams / 1000:.2f}".rstrip("0").rstrip(".") + " kg"
 
 
+def purchase_price(data):
+    """What the shop pays for one piece: empty, or rupees with up to 2 decimals (e.g. 12.50)."""
+    v = str(data.get("cost") if data.get("cost") is not None else "").strip().replace("₹", "").replace(",", "")
+    if not v:
+        return None
+    if not re.fullmatch(r"\d{1,7}(\.\d{1,2})?", v) or float(v) <= 0:
+        raise ApiError("Purchase price must be a number like 45 or 12.50.")
+    return round(float(v), 2)
+
+
 def customer_email(data, key="email"):
     """An optional email address: empty, or one that looks right."""
     v = text(data, key, "Email", 0, 120, required=False).replace(" ", "")
@@ -309,6 +319,7 @@ def product_rows(where="1=1", args=()):
             "customMoq": r["custom_moq"], "customExtra": r["custom_extra"],
             "makeDays": r["make_days"], "assorted": bool(r["assorted"]), "festival": bool(r["festival"]),
             "weightG": r["weight_g"],
+            "cost": r["cost"],   # purchase price: admin only (public_product removes it)
             "img": imgs[0]["path"] if imgs else "/images/brand/icon.svg",
             "images": imgs,
             "createdAt": r["created_at"], "updatedAt": r["updated_at"],
@@ -317,7 +328,7 @@ def product_rows(where="1=1", args=()):
 
 
 def public_product(p):
-    p = {k: v for k, v in p.items() if k not in ("active", "createdAt", "updatedAt")}
+    p = {k: v for k, v in p.items() if k not in ("active", "createdAt", "updatedAt", "cost")}   # cost = purchase price, never public
     # variantImg: colour -> index of its first photo, so the shop can show it when that colour is picked
     p["variantImg"] = {}
     for n, i in enumerate(p["images"]):
@@ -1762,6 +1773,7 @@ def register_routes(app):
             "assorted": 1 if data.get("assorted") else 0,
             "festival": 1 if data.get("festival") else 0,
             "weight_g": integer(data, "weightG", "Weight of one piece (grams)", 1, 100_000),
+            "cost": purchase_price(data),
         }
         if not c.execute("SELECT 1 FROM categories WHERE slug=?", (f["cat"],)).fetchone():
             raise ApiError("Please choose a category.")

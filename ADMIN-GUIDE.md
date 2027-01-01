@@ -63,6 +63,8 @@ to see more at once. Search and the occasion filter start again from page 1.
 - **A photo for each colour**: photos are numbered (Photo 1, Photo 2, ...). In the colour list, each colour has a **Photo** menu: pick the photo that shows that colour, then click **Save**. When a customer clicks that colour on the shop page, its photo comes up. "No photo" keeps the picture as it is.
 - **Delete**: a product that already has orders is hidden from the website instead.
 
+**🔒 Purchase price:** on a product, type what you pay for one piece (e.g. 45 or 12.50). It is never shown on the website. The price table then shows your profit per piece for each quantity, warns if a price is below it, and the product list shows it under the price.
+
 ## Occasions
 **Occasions** lists the groups your gifts are shown in (Wedding, Pooja, Baby shower...): on the home page,
 in the shop filters and in the footer.

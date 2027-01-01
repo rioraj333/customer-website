@@ -4,6 +4,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rupee = n => "₹" + Number(n || 0).toLocaleString("en-IN");
+const money2 = n => { n = Math.round(Number(n || 0) * 100) / 100; return "₹" + n.toLocaleString("en-IN", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}); };   // purchase prices may have paise
 const when = t => new Date(t * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const day = t => new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const dateText = iso => iso ? new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
@@ -703,7 +704,7 @@ async function viewProducts() {
           <tr class="click" data-href="#/products/${p.id}">
             <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><a href="#/products/${p.id}"><b>${esc(p.name)}</b></a>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ' <span title="Festival section">🪔</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
             <td class="hide-m">${esc(catName(p.cat))}</td>
-            <td class="right">${tierText(p)}</td>
+            <td class="right">${tierText(p)}${p.cost ? `<div class="small muted" title="Purchase price (only in the admin)" style="white-space:nowrap">🔒 ${money2(p.cost)}</div>` : ""}</td>
             <td class="hide-m"><div class="stockchips">${Object.entries(p.stock).map(([s, n]) => `<span class="${n === 0 ? "zero" : n <= low ? "low" : ""}">${s === ONE ? "" : esc(s) + ": "}${n}</span>`).join("")}</div></td>
             <td class="hide-m">${p.active ? (p.soldOut ? '<span class="pill st-Cancelled">Out of stock</span>' : '<span class="pill st-Delivered">Showing</span>') : '<span class="pill hidden-pill">Hidden</span>'}</td>
             <td class="right"><a class="btn ghost sm" href="#/products/${p.id}">✎ Edit</a></td>
@@ -757,6 +758,11 @@ async function viewProduct(id) {
           <div class="row">
             <label class="field"><span>Price for 1 piece (₹) *</span><input id="f_one" type="number" min="1" value="${esc(onePrice)}" placeholder="e.g. 100"><small>What a customer pays for a single piece.</small></label>
             <label class="field"><span>Original price / MRP (₹)</span><input id="f_mrp" type="number" min="1" value="${esc(p.mrp ?? "")}"><small>Optional. Shown crossed out.</small></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>🔒 Purchase price (₹ per piece)</span><input id="f_cost" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(p.cost ?? "")}" placeholder="e.g. 45 or 12.50">
+              <small>What you pay for one piece. <b>Only shown in the admin</b>, never on the website.</small></label>
+            <div></div>
           </div>
           <h3 class="sub">Bulk discounts <span class="muted small">(optional)</span></h3>
           <p class="small muted" style="margin-bottom:10px">A lower price per piece when a customer buys more. Each row needs more pieces and a lower price than the row above.</p>
@@ -817,6 +823,7 @@ async function viewProduct(id) {
     $("#discEd").querySelector(".disc-row:last-child input[data-k='1']").focus();
   };
   $("#f_one").oninput = () => { onePrice = $("#f_one").value; pricePreview(); };
+  $("#f_cost").oninput = () => pricePreview();
 
   // the price table as customers will see it, plus problems to fix before saving
   function pricePreview() {
@@ -834,14 +841,18 @@ async function viewProduct(id) {
       levels.push(r);
     }
     const save = pr => Math.round((1 - pr / one) * 100);
+    const cost = +$("#f_cost").value > 0 ? +$("#f_cost").value : 0;
+    const profit = pr => { const g = pr - cost; return `<span class="${g < 0 ? "loss" : "gain"}">${g < 0 ? "−" : ""}${money2(Math.abs(g))}</span> <span class="muted small">(${Math.round(g / pr * 100)}%)</span>`; };
+    if (cost && cost >= one) notes.push(["bad", `The price for 1 piece (${rupee(one)}) is not more than the purchase price (${money2(cost)}). You would sell at a loss.`]);
+    else if (cost && levels.some(l => l.price <= cost)) notes.push(["bad", `A bulk price is not more than the purchase price (${money2(cost)}). You would sell at a loss.`]);
     const big = levels[levels.length - 1], ex = levels.length > 1 ? Math.max(big.min, 100) : 10;
     const exPrice = levels.reduce((p, l) => ex >= l.min ? l.price : p, one);
     box.innerHTML = `
       <h3 class="sub">What customers will see</h3>
-      <table class="ptable"><thead><tr><th>Pieces</th><th class="right">Price per piece</th><th class="right"></th></tr></thead><tbody>
+      <table class="ptable"><thead><tr><th>Pieces</th><th class="right">Price per piece</th><th class="right"></th>${cost ? `<th class="right" title="Only you see this">🔒 Your profit / piece</th>` : ""}</tr></thead><tbody>
       ${levels.map((l, i) => { const nx = levels[i + 1];
         const range = nx ? (nx.min - 1 === l.min ? `${l.min}` : `${l.min} – ${nx.min - 1}`) : (levels.length > 1 ? `${l.min} or more` : "Any number");
-        return `<tr><td>${range}</td><td class="right"><b>${rupee(l.price)}</b> each</td><td class="right">${i ? `<span class="pill st-Delivered">Save ${save(l.price)}%</span>` : ""}</td></tr>`; }).join("")}
+        return `<tr><td>${range}</td><td class="right"><b>${rupee(l.price)}</b> each</td><td class="right">${i ? `<span class="pill st-Delivered">Save ${save(l.price)}%</span>` : ""}</td>${cost ? `<td class="right">${profit(l.price)}</td>` : ""}</tr>`; }).join("")}
       </tbody></table>
       <p class="small" style="margin-top:8px">Example: ${ex} pieces × ${rupee(exPrice)} = <b>${rupee(ex * exPrice)}</b>${exPrice < one ? ` (${rupee(ex * (one - exPrice))} less than at the single price)` : ""}.</p>
       ${notes.map(([k, t]) => `<p class="pnote ${k}">${k === "bad" ? "⚠" : "ℹ"} ${esc(t)}</p>`).join("")}`;
@@ -941,7 +952,7 @@ async function viewProduct(id) {
     const cleanTiers = [{ min: 1, price: onePrice },
       ...discounts.filter(([m, pr]) => String(m).trim() || String(pr).trim()).map(([m, pr]) => ({ min: m, price: pr }))];
     const v = k => { const el = $("#f_" + k); return el ? el.value : ""; };
-    const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"), weightG: v("weightG"),
+    const data = { name: v("name"), cat: v("cat"), tiers: cleanTiers, mrp: v("mrp"), cost: v("cost"), tag: v("tag"), material: v("material"), sizeInfo: v("sizeInfo"), weightG: v("weightG"),
                    desc: v("desc"), details: v("details"), hasVariants, stock, active: $("#f_active").checked, featured: $("#f_featured").checked,
                    custom: $("#f_custom").checked, customLabel: v("customLabel"), customMax: v("customMax") || 40,
                    customExtra: v("customExtra") || 0, customMoq: v("customMoq") || 0, makeDays: v("makeDays") || 0,

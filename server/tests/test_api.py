@@ -1271,3 +1271,16 @@ def test_youtube_links_in_the_footer(client, monkeypatch):
     shop = client.get("/api/shop").get_json()["instagram"]
     assert shop["posts"][0] == {"url": yt, "img": shop["posts"][0]["img"], "kind": "youtube"}
     assert shop["youtube"] == "https://www.youtube.com/@Paradiseofgiftz" and shop["handle"] == "" and shop["profile"] == ""
+
+
+def test_purchase_price_is_only_in_the_admin(client):
+    h = login(client)
+    r = client.post("/api/admin/products", json=product_body(cost="45.50"), headers=h)
+    assert r.status_code == 201, r.get_json()
+    pid = r.get_json()["id"]
+    assert client.get(f"/api/admin/products/{pid}", headers=h).get_json()["cost"] == 45.5
+    assert all("cost" not in p for p in client.get("/api/shop").get_json()["products"])
+    assert "cost" not in client.get(f"/api/products/{pid}").get_json()
+    assert client.put(f"/api/admin/products/{pid}", json=product_body(cost=""), headers=h).get_json()["cost"] is None
+    for bad in ("abc", "-5", "1.234", 0):
+        assert client.put(f"/api/admin/products/{pid}", json=product_body(cost=bad), headers=h).status_code == 400

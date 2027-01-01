@@ -322,3 +322,5 @@ a.stat:hover{border-color:var(--rose)}
 .ph.ig .img{display:grid;place-items:center}
 .ph.ig .noimg{font-size:12px;color:var(--muted);text-align:center;padding:6px}
 .ph.ig .igpic{text-align:center;cursor:pointer;padding:4px 6px;font-size:12px}
+.ptable .gain{color:var(--ok);font-weight:600}
+.ptable .loss{color:var(--bad);font-weight:600}

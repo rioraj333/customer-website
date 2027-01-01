@@ -227,7 +227,12 @@ CREATE TABLE insta_posts (
 )
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11]  # add new SQL strings here for future changes; never edit old ones
+# V12: what the shop pays for one piece (₹, may have paise). Only the admin sees it, never the website.
+SCHEMA_V12 = """
+ALTER TABLE products ADD COLUMN cost REAL
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
