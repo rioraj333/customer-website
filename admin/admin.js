@@ -759,11 +759,11 @@ async function viewProduct(id) {
             <label class="field"><span>Price for 1 piece (₹) *</span><input id="f_one" type="number" min="1" value="${esc(onePrice)}" placeholder="e.g. 100"><small>What a customer pays for a single piece.</small></label>
             <label class="field"><span>Original price / MRP (₹)</span><input id="f_mrp" type="number" min="1" value="${esc(p.mrp ?? "")}"><small>Optional. Shown crossed out.</small></label>
           </div>
-          <div class="row">
+          ${ROLE === "owner" ? `<div class="row">
             <label class="field"><span>🔒 Purchase price (₹ per piece)</span><input id="f_cost" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(p.cost ?? "")}" placeholder="e.g. 45 or 12.50">
-              <small>What you pay for one piece. <b>Only shown in the admin</b>, never on the website.</small></label>
+              <small>What you pay for one piece. <b>Only you see this</b>: not on the website, not for staff users.</small></label>
             <div></div>
-          </div>
+          </div>` : ""}
           <h3 class="sub">Bulk discounts <span class="muted small">(optional)</span></h3>
           <p class="small muted" style="margin-bottom:10px">A lower price per piece when a customer buys more. Each row needs more pieces and a lower price than the row above.</p>
           <div id="discEd"></div>
@@ -823,7 +823,7 @@ async function viewProduct(id) {
     $("#discEd").querySelector(".disc-row:last-child input[data-k='1']").focus();
   };
   $("#f_one").oninput = () => { onePrice = $("#f_one").value; pricePreview(); };
-  $("#f_cost").oninput = () => pricePreview();
+  if ($("#f_cost")) $("#f_cost").oninput = () => pricePreview();
 
   // the price table as customers will see it, plus problems to fix before saving
   function pricePreview() {
@@ -841,7 +841,7 @@ async function viewProduct(id) {
       levels.push(r);
     }
     const save = pr => Math.round((1 - pr / one) * 100);
-    const cost = +$("#f_cost").value > 0 ? +$("#f_cost").value : 0;
+    const cost = $("#f_cost") && +$("#f_cost").value > 0 ? +$("#f_cost").value : 0;
     const profit = pr => { const g = pr - cost; return `<span class="${g < 0 ? "loss" : "gain"}">${g < 0 ? "−" : ""}${money2(Math.abs(g))}</span> <span class="muted small">(${Math.round(g / pr * 100)}%)</span>`; };
     if (cost && cost >= one) notes.push(["bad", `The price for 1 piece (${rupee(one)}) is not more than the purchase price (${money2(cost)}). You would sell at a loss.`]);
     else if (cost && levels.some(l => l.price <= cost)) notes.push(["bad", `A bulk price is not more than the purchase price (${money2(cost)}). You would sell at a loss.`]);

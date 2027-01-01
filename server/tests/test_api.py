@@ -1284,3 +1284,17 @@ def test_purchase_price_is_only_in_the_admin(client):
     assert client.put(f"/api/admin/products/{pid}", json=product_body(cost=""), headers=h).get_json()["cost"] is None
     for bad in ("abc", "-5", "1.234", 0):
         assert client.put(f"/api/admin/products/{pid}", json=product_body(cost=bad), headers=h).status_code == 400
+
+
+def test_purchase_price_is_for_the_owner_only(client):
+    h = login(client)
+    pid = client.post("/api/admin/products", json=product_body(cost=40), headers=h).get_json()["id"]
+    client.post("/api/admin/users", json={"username": "ravi", "password": "staffpass1", "role": "staff", "pages": ["products", "inventory"]}, headers=h)
+    staff = {"X-CSRF-Token": login_as(client, "ravi", "staffpass1")["csrf"]}
+    assert "cost" not in client.get(f"/api/admin/products/{pid}").get_json()
+    assert all("cost" not in p for p in client.get("/api/admin/products").get_json()["products"])
+    r = client.put(f"/api/admin/products/{pid}", json=product_body(name="Brass Diya", cost=1), headers=staff)
+    assert r.status_code == 200 and "cost" not in r.get_json()
+    login_as(client, "owner", PASSWORD)
+    p = client.get(f"/api/admin/products/{pid}").get_json()
+    assert p["cost"] == 40 and p["name"] == "Brass Diya"   # the staff save kept the purchase price

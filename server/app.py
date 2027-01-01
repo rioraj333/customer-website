@@ -461,6 +461,11 @@ def current_admin():
     return conn().execute("SELECT * FROM admins WHERE id=?", (aid,)).fetchone() if aid else None
 
 
+def is_owner():
+    row = current_admin()
+    return bool(row) and row["role"] == "owner"
+
+
 def can(page):
     row = current_admin()
     return bool(row) and page in admin_pages(row)
@@ -1737,13 +1742,19 @@ def register_routes(app):
             where.append("(name LIKE ? OR material LIKE ? OR description LIKE ?)"); args += [f"%{q}%"] * 3
         if cat:
             where.append("cat=?"); args.append(cat)
-        return {"products": product_rows(" AND ".join(where), args)}
+        return {"products": [cost_for_owner(p) for p in product_rows(" AND ".join(where), args)]}
+
+    def cost_for_owner(p):
+        """The purchase price is for the owner only: staff users never get it."""
+        if not is_owner():
+            p.pop("cost", None)
+        return p
 
     def get_product(pid):
         p = product_rows("id=?", (pid,))
         if not p:
             raise ApiError("Product not found.", 404)
-        return p[0]
+        return cost_for_owner(p[0])
 
     @app.get("/api/admin/products/<int:pid>")
     @admin_required
@@ -1773,8 +1784,9 @@ def register_routes(app):
             "assorted": 1 if data.get("assorted") else 0,
             "festival": 1 if data.get("festival") else 0,
             "weight_g": integer(data, "weightG", "Weight of one piece (grams)", 1, 100_000),
-            "cost": purchase_price(data),
         }
+        if is_owner():   # a staff user's save keeps the purchase price as it is
+            f["cost"] = purchase_price(data)
         if not c.execute("SELECT 1 FROM categories WHERE slug=?", (f["cat"],)).fetchone():
             raise ApiError("Please choose a category.")
         if f["mrp"] is not None and f["mrp"] <= tiers[0]["price"]:
