@@ -36,7 +36,10 @@ section{padding:64px 0}
 .btns{display:flex;gap:12px;flex-wrap:wrap}
 
 /* header: shop name, links, icons (white, simple) */
-.topline{background:var(--brand-dark);color:#fff;font-size:14px;text-align:center;padding:7px 12px;display:flex;justify-content:center;flex-wrap:wrap;gap:0 28px}
+.topline{background:var(--brand-dark);color:#fff;font-size:14px;text-align:center;padding:7px 12px;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:0 12px}
+.topline .sep{font-style:normal;opacity:.55}
+.topline span{white-space:nowrap}
+@media (max-width:600px){.topline{font-size:12px;gap:0 7px;padding:6px 8px}}
 header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid #ececec}
 .nav{display:flex;align-items:center;gap:36px;height:84px}
 .logo{display:flex;align-items:center;gap:10px;min-width:0}

@@ -86,10 +86,10 @@ function renderChrome(active) {
     heart: icon('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>'),
   };
   // the thin line above the header: smallest order and free delivery (both from the admin settings; 0 = not shown)
-  const offers = [SETTINGS.minOrderValue ? `Minimum order value: <b>${rupee(SETTINGS.minOrderValue)}</b>` : "",
-                  SETTINGS.freeShippingAbove ? `Free delivery on orders of <b>${rupee(SETTINGS.freeShippingAbove)}</b> or more` : ""].filter(Boolean);
+  const offers = [SETTINGS.minOrderValue ? `Minimum order <b>${rupee(SETTINGS.minOrderValue)}</b>` : "",
+                  SETTINGS.freeShippingAbove ? `Free delivery on orders of <b>${rupee(SETTINGS.freeShippingAbove)}</b>` : ""].filter(Boolean);
   document.body.insertAdjacentHTML("afterbegin", `
-    ${offers.length ? `<div class="topline">${offers.map(t => `<span>${t}</span>`).join("")}</div>` : ""}
+    ${offers.length ? `<div class="topline">${offers.map(t => `<span>${t}</span>`).join('<i class="sep" aria-hidden="true">|</i>')}</div>` : ""}
     <header>
       <div class="wrap nav">
         <button class="icon-btn menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">${ICONS.menu}</button>
