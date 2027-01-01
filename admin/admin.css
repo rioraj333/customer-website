@@ -139,24 +139,24 @@ textarea{min-height:90px;resize:vertical}
 .adj b{min-width:30px;text-align:center}
 
 /* login: a glass panel over a photo of gift boxes. The photo's left part is blurred on purpose: the panel covers it. */
-.login{--green:#3a4f27;--green-dark:#1f2f14;min-height:100vh;min-height:100dvh;display:grid;padding:4vh 2.4vw;background:#e6d8c6 url(../images/brand/login.webp) right center/cover no-repeat;color:#2c3322}
+.login{min-height:100vh;min-height:100dvh;display:grid;padding:4vh 2.4vw;background:#e6d8c6 url(../images/brand/login.webp) right center/cover no-repeat;color:var(--ink)}
 .glass{width:44.5vw;display:grid;align-content:center;justify-self:start;gap:clamp(10px,2vh,18px);padding:22px max(24px,calc((44.5vw - 460px)/2));border:1.5px solid rgba(255,255,255,.85);border-radius:24px;background:rgba(250,245,236,.55);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 20px 60px rgba(70,50,20,.18)}
 .lbrand{display:grid;justify-items:center;text-align:center;gap:6px;margin-bottom:clamp(0px,1.500vh,14px)}
 .lbrand img{width:clamp(72px,13vh,116px);height:auto;border-radius:50%;box-shadow:0 4px 16px rgba(70,50,20,.18)}
-.lbrand b{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(25px,4.200vh,36px);line-height:1.1;color:var(--green-dark)}
-.login h1{font-size:clamp(32px,6vh,50px);font-weight:700;line-height:1.05;color:var(--green-dark)}
+.lbrand b{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(25px,4.200vh,36px);line-height:1.1;color:var(--rose-dark)}
+.login h1{font-size:clamp(32px,6vh,50px);font-weight:700;line-height:1.05;color:var(--rose-dark)}
 .lsub{font-size:17px;margin-top:4px}
 .lbox{position:relative;display:block}
-.lbox .li{position:absolute;left:16px;top:50%;transform:translateY(-50%);z-index:1;color:var(--green-dark);pointer-events:none}
-.login .lbox input{height:54px;padding:0 16px 0 54px;border:1px solid rgba(58,79,39,.6);border-radius:12px;background:rgba(255,253,248,.6);font-size:17px;color:#22281b}
-.login .lbox input::placeholder{color:#4d5442;opacity:1}
-.login .lbox input:focus{outline:2px solid var(--green);outline-offset:0;border-color:var(--green);background:rgba(255,253,248,.85)}
+.lbox .li{position:absolute;left:16px;top:50%;transform:translateY(-50%);z-index:1;color:var(--rose-dark);pointer-events:none}
+.login .lbox input{height:54px;padding:0 16px 0 54px;border:1px solid rgba(138,75,85,.55);border-radius:12px;background:rgba(255,253,248,.6);font-size:17px;color:var(--ink)}
+.login .lbox input::placeholder{color:#6b5a54;opacity:1}
+.login .lbox input:focus{outline:2px solid var(--rose);outline-offset:0;border-color:var(--rose);background:rgba(255,253,248,.85)}
 .login .lbox .pw input{padding-right:54px}
-.login .eye{right:7px;color:var(--green-dark)}
-.login .eye:hover,.login .eye.on{color:var(--green)}
+.login .eye{right:7px;color:var(--rose-dark)}
+.login .eye:hover,.login .eye.on{color:var(--rose)}
 .login .err:empty{display:none}
-.lbtn{height:56px;border:none;border-radius:12px;background:var(--green);color:#fff;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:25px;cursor:pointer;transition:background .2s}
-.lbtn:hover{background:var(--green-dark)}
+.lbtn{height:56px;border:none;border-radius:12px;background:var(--rose);color:#fff;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:25px;cursor:pointer;transition:background .2s}
+.lbtn:hover{background:var(--rose-dark)}
 .lbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .lbtn:disabled{opacity:.6;cursor:wait}
 .lback{justify-self:center;font-size:15px;text-decoration:underline;text-underline-offset:4px}
