@@ -93,7 +93,7 @@ function renderChrome(active) {
     <header>
       <div class="wrap nav">
         <button class="icon-btn menu-toggle" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('show')">${ICONS.menu}</button>
-        <a href="index.html" class="logo"><span>${esc(SETTINGS.shopName)}</span></a>
+        <a href="index.html" class="logo"><img src="images/brand/logo.png" alt="" width="56" height="56"><span>${esc(SETTINGS.shopName)}</span></a>
         <nav class="links" id="links">
           ${links.map(([h, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("")}
         </nav>
@@ -128,7 +128,7 @@ function renderChrome(active) {
     <footer>${instaStrip}
       <div class="wrap fgrid">
         <div>
-          <a href="index.html" class="logo"><img src="images/brand/icon.svg" alt="" width="44" height="44"><span>${esc(SETTINGS.shopName)}</span></a>
+          <a href="index.html" class="logo"><img src="images/brand/logo.png" alt="" width="56" height="56"><span>${esc(SETTINGS.shopName)}</span></a>
           <p>${esc(SETTINGS.tagline)}. Bulk return gifts for weddings, poojas, baby showers, birthdays and every function.</p>
         </div>
         <div><h4>Shop by occasion</h4>${CATEGORIES.map(c => `<a href="shop.html?cat=${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
