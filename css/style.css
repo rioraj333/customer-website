@@ -363,6 +363,7 @@ footer .insta-grid a.ig{display:block;position:relative;aspect-ratio:1;border-ra
   .steps,.fgrid,.row2{grid-template-columns:1fr}
   .logo span{font-size:19px}
   .logo img{width:42px;height:42px}
+  header .logo span{white-space:normal;font-size:18px;line-height:1.05;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .pd{gap:24px}
   .slide .caption{align-items:flex-end;background:linear-gradient(0deg,rgba(253,249,245,.96) 0%,rgba(253,249,245,.85) 42%,rgba(253,249,245,0) 72%)}
   .slide .caption .wrap{padding-bottom:22px}
