@@ -84,6 +84,8 @@ function renderChrome(active) {
     bag: icon('<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
     close: icon('<path d="M6 6l12 12M18 6 6 18"/>'),
     heart: icon('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>'),
+    instagram: icon('<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.6 7.4h.01"/>'),
+    youtube: icon('<rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="m10.5 9.5 4 2.5-4 2.5Z" fill="currentColor"/>'),
   };
   // the thin line above the header: smallest order and free delivery (both from the admin settings; 0 = not shown)
   const offers = [SETTINGS.minOrderValue ? `Minimum order <b>${rupee(SETTINGS.minOrderValue)}</b>` : "",
@@ -119,8 +121,8 @@ function renderChrome(active) {
   const igPosts = (INSTA.posts || []).slice(0, 8);
   const instaStrip = igPosts.length ? `
       <div class="wrap insta">
-        <div class="insta-head"><h4>📸 See us on ${[igPosts.some(p => p.kind !== "youtube") && "Instagram", igPosts.some(p => p.kind === "youtube") && "YouTube"].filter(Boolean).join(" &amp; ")}</h4>
-          <span class="insta-links">${igLink ? `<a href="${esc(igLink)}" target="_blank" rel="noopener">${INSTA.handle ? "@" + esc(INSTA.handle) : "Instagram"} →</a>` : ""}${INSTA.youtube ? `<a href="${esc(INSTA.youtube)}" target="_blank" rel="noopener">▶ YouTube →</a>` : ""}</span></div>
+        <div class="insta-head"><h4>See us on ${[igPosts.some(p => p.kind !== "youtube") && "Instagram", igPosts.some(p => p.kind === "youtube") && "YouTube"].filter(Boolean).join(" &amp; ")}</h4>
+          <span class="insta-links">${igLink ? `<a href="${esc(igLink)}" target="_blank" rel="noopener" aria-label="${INSTA.handle ? "@" + esc(INSTA.handle) + " on " : ""}Instagram">${ICONS.instagram}<span>${INSTA.handle ? "@" + esc(INSTA.handle) : "Instagram"}</span></a>` : ""}${INSTA.youtube ? `<a href="${esc(INSTA.youtube)}" target="_blank" rel="noopener" aria-label="YouTube channel">${ICONS.youtube}<span>YouTube</span></a>` : ""}</span></div>
         <div class="insta-grid">${igPosts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="ig ${esc(p.kind)}"
             aria-label="${p.kind === "youtube" ? "Watch this video on YouTube" : `Open this ${p.kind === "reel" ? "reel" : "post"} on Instagram`}"><img src="${esc(p.img)}" alt="" loading="lazy" width="240" height="240">${p.kind !== "post" ? `<span class="play" aria-hidden="true">▶</span>` : ""}</a>`).join("")}</div>
       </div>` : "";
