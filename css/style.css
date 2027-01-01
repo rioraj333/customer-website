@@ -108,9 +108,8 @@ header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid 
 .step .art span{position:absolute;top:75%;transform:translateX(-50%);min-width:28px;padding:1px 8px;border-radius:20px;background:var(--brand-dark);color:#fff;font-size:13px;font-weight:600;text-align:center}
 .step::before{z-index:1}
 /* the arrow to the next step */
-/* arrow to the next step: a solid circle inside the gap, level with the middle of the 3:2 photo
-   (a margin in % is a share of the card's width, and half the photo's height is a third of it) */
-.step+.step::after{content:"";position:absolute;left:-39px;top:0;margin-top:calc(33.333% - 17px);width:34px;height:34px;border-radius:50%;box-shadow:var(--shadow);
+/* arrow to the next step: a solid circle inside the gap, level with the middle of the card */
+.step+.step::after{content:"";position:absolute;left:-39px;top:50%;margin-top:-17px;width:34px;height:34px;border-radius:50%;box-shadow:var(--shadow);
   background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/20px no-repeat}
 .soft{background:var(--brand-soft)}
 
