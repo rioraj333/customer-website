@@ -103,8 +103,10 @@ header{background:#fff;position:sticky;top:0;z-index:30;border-bottom:1px solid 
 .step::before{counter-increment:s;content:counter(s);position:absolute;top:-14px;left:22px;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--ink);font-weight:800;display:grid;place-items:center}
 .step h3{font-size:20px;margin:8px 0 6px}
 .step p{color:var(--muted);font-size:15px}
-.step .art{background:var(--accent-soft);border-radius:12px;margin-bottom:16px;padding:8px}
-.step .art svg{display:block;width:100%;max-width:300px;height:auto;margin:auto}
+.step .art{position:relative;margin:-24px -24px 18px;border-radius:var(--radius) var(--radius) 0 0;overflow:hidden;background:var(--accent-soft)}
+.step .art img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.step .art span{position:absolute;top:75%;transform:translateX(-50%);min-width:28px;padding:1px 8px;border-radius:20px;background:var(--brand-dark);color:#fff;font-size:13px;font-weight:600;text-align:center}
+.step::before{z-index:1}
 /* the arrow to the next step */
 .step+.step::after{content:"";position:absolute;left:-16px;top:96px;width:11px;height:11px;border:solid var(--accent-dark);border-width:3px 3px 0 0;transform:rotate(45deg)}
 .soft{background:var(--brand-soft)}
