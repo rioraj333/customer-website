@@ -168,7 +168,7 @@ function productCard(p) {
     <a class="card" href="product.html?id=${p.id}">
       <div class="thumb" style="background-image:url('${esc(p.img)}')">
         ${p.soldOut ? `<span class="badge sold">Out of stock</span>` : p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ""}
-        ${p.custom ? `<span class="pers">✎ Add your name</span>` : ""}
+        ${p.custom ? `<span class="pers">✎ Add personalization</span>` : ""}
         ${p.festival && SETTINGS.festivalTitle ? `<span class="fest" title="${esc(SETTINGS.festivalTitle)}">🪔</span>` : ""}
       </div>
       <div class="info">

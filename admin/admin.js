@@ -22,6 +22,40 @@ let ROLE = "staff", PAGES = [];   // who is logged in: "owner" sees everything; 
 const can = k => k === "users" || k === "password" ? ROLE === "owner" : PAGES.includes(k);
 const setMe = d => { ME = d.username; CSRF = d.csrf; ROLE = d.role || "owner"; PAGES = d.pages || []; };
 
+// ---------------------------------------------------------------- icons (Lucide line icons, lucide.dev, ISC licence)
+const I = Object.fromEntries(Object.entries({
+  edit: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  home: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+  orders: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  contact: '<path d="M16 2v2"/><path d="M17.915 21a6 6 0 1 0-12 0"/><path d="M8 2v2"/><circle cx="12" cy="11" r="4"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
+  chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  gift: '<path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/>',
+  box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+  occasion: '<path d="M12.127 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5.125"/><path d="M14.62 17.8A2.25 2.25 0 1 1 18 14.836a2.25 2.25 0 1 1 3.38 2.966l-2.626 2.856a.998.998 0 0 1-1.507 0z"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/>',
+  images: '<path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/>',
+  truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+  users: '<path d="M14 21a6 6 0 0 0-12 0"/><path d="M22 17a6 6 0 0 0-6-6 4 4 0 1 0-3.2-6.4"/><circle cx="8" cy="11" r="4"/>',
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
+  printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  mail: '<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>',
+  phone: '<path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  trash: '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  camera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+  megaphone: '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>',
+  chat: '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/>',
+  festival: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+  warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+}).map(([k, d]) => [k, `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
+
 // ---------------------------------------------------------------- api
 // answers that come from the web server in front of the shop server, without a message of their own
 const BUSY = "The shop server isn't answering, so this was not saved. Wait a minute and try again.";
@@ -205,10 +239,10 @@ document.addEventListener("click", e => {
 });
 
 // ---------------------------------------------------------------- shell
-const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/customers", "📇", "Customers", "customers"], ["#/reports", "📈", "Sales report", "reports"], ["#/products", "🎁", "Products", "products"],
-             ["#/inventory", "📦", "Stock", "inventory"], ["#/occasions", "🎉", "Occasions", "occasions"], ["#/slides", "🖼️", "Slides", "slides"],
-             ["#/delivery", "🚚", "Delivery", "delivery"], ["#/settings", "⚙️", "Settings", "settings"], ["#/users", "👥", "Users", "users"]];
-const ADMIN_PAGE_NAMES = Object.fromEntries(NAV.map(([, i, t, k]) => [k, `${i} ${t}`]));
+const NAV = [["#/", I.home, "Dashboard", "dash"], ["#/orders", I.orders, "Orders", "orders"], ["#/customers", I.contact, "Customers", "customers"], ["#/reports", I.chart, "Sales report", "reports"], ["#/products", I.gift, "Products", "products"],
+             ["#/inventory", I.box, "Stock", "inventory"], ["#/occasions", I.occasion, "Occasions", "occasions"], ["#/slides", I.images, "Slides", "slides"],
+             ["#/delivery", I.truck, "Delivery", "delivery"], ["#/settings", I.settings, "Settings", "settings"], ["#/users", I.users, "Users", "users"]];
+const ADMIN_PAGE_NAMES = Object.fromEntries(NAV.map(([, i, t, k]) => [k, `${i}${t}`]));
 const firstPage = () => (NAV.find(n => can(n[3])) || ["#/"])[0];
 
 function shell(active, html) {
@@ -219,13 +253,13 @@ function shell(active, html) {
         <a class="brand" href="${firstPage()}"><img src="../images/brand/logo.png" alt=""><span><b>${esc(SETTINGS.shopName || "Shop")}</b><small>Shop admin</small></span></a>
         <nav class="nav">${NAV.filter(n => can(n[3])).map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? "on" : ""}${k === "reports" || k === "users" || k === "customers" ? " side-only" : ""}"><i>${i}</i>${t}${k === "orders" && NEW_COUNT ? `<span class="badge">${NEW_COUNT}</span>` : ""}</a>`).join("")}</nav>
         <div class="bottom">
-          <a href="../" target="_blank" rel="noopener">↗ View website</a>
-          ${can("password") ? `<a href="#/password">🔑 My password</a>` : ""}
-          <button id="logoutBtn">⎋ Log out (${esc(ME)})</button>
+          <a href="../" target="_blank" rel="noopener">${I.external}View website</a>
+          ${can("password") ? `<a href="#/password">${I.key}My password</a>` : ""}
+          <button id="logoutBtn">${I.logout}Log out (${esc(ME)})</button>
         </div>
       </aside>
       <div>
-        <div class="mtop"><img src="../images/brand/logo.png" alt=""><span class="btns">${can("customers") ? `<a class="btn ghost sm" href="#/customers" title="Customers">📇</a>` : ""}${can("users") ? `<a class="btn ghost sm" href="#/users" title="Users">👥</a>` : ""}${can("password") ? `<a class="btn ghost sm" href="#/password" title="My password">🔑</a>` : ""}<a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
+        <div class="mtop"><img src="../images/brand/logo.png" alt=""><span class="btns">${can("customers") ? `<a class="btn ghost sm" href="#/customers" title="Customers">${I.contact}</a>` : ""}${can("users") ? `<a class="btn ghost sm" href="#/users" title="Users">${I.users}</a>` : ""}${can("password") ? `<a class="btn ghost sm" href="#/password" title="My password">${I.key}</a>` : ""}<a class="btn ghost sm" href="../" target="_blank" rel="noopener">Website ↗</a><button id="logoutBtnM">Log out</button></span></div>
         <main id="view">${html}</main>
       </div>
     </div>`;
@@ -382,7 +416,7 @@ async function viewReport(qs, today) {
   const rowName = r => d.by === "month" ? reportDay(r.date, { month: "long", year: "numeric" }) : reportDay(r.date, { weekday: "short", ...long });
   const t = d && d.totals;
   shell("reports", `
-    <div class="top"><h1>Sales report</h1>${t && t.orders ? `<button class="btn ghost" id="csv">⬇ Download for Excel</button>` : ""}</div>
+    <div class="top"><h1>Sales report</h1>${t && t.orders ? `<button class="btn ghost" id="csv">${I.download}Download for Excel</button>` : ""}</div>
     <div class="tabs">${REPORT_RANGES.map(([k, n]) => `<a class="tab ${k === range ? "on" : ""}" href="#/reports?range=${k}">${n}</a>`).join("")}</div>
     <form class="filters dates" id="rf">
       <label>From <input type="date" id="rfrom" value="${esc(from)}" max="${esc(today)}" required></label>
@@ -397,7 +431,7 @@ async function viewReport(qs, today) {
       <div class="stat"><small>Not paid yet</small><b>${rupee(d.unpaid.amount)}</b><span>${orderCount(d.unpaid.orders)} placed on these dates, not in the sales</span></div>
     </div>
     ${d.methods.length ? `<p class="report-dates">Received by: ${d.methods.map(([m, a]) => `${esc(m || "Not given")} <b>${rupee(a)}</b>`).join(" · ")}</p>` : ""}
-    ${d.refund.orders ? `<p class="box report-dates">⚠ ${orderCount(d.refund.orders)} (${rupee(d.refund.amount)}) paid on these dates ${d.refund.orders === 1 ? "was" : "were"} cancelled later. Not in the sales. Return the money, then click "Money returned to customer" on the order.</p>` : ""}
+    ${d.refund.orders ? `<p class="box report-dates">${I.warn}${orderCount(d.refund.orders)} (${rupee(d.refund.amount)}) paid on these dates ${d.refund.orders === 1 ? "was" : "were"} cancelled later. Not in the sales. Return the money, then click "Money returned to customer" on the order.</p>` : ""}
     ${t.orders ? `
     ${d.rows.length > 1 ? `<div class="card" style="margin-bottom:20px"><h2>Sales by ${d.by}</h2>${salesChart(d, rowName)}</div>` : ""}
     <div class="grid2">
@@ -510,14 +544,14 @@ async function viewOrder(id) {
     <a class="back" href="#/orders">← All orders</a>
     <div class="top">
       <div><h1>${esc(o.number)} ${statusPill(o.status)}${printPill(o)}</h1><div class="muted small">Placed ${when(o.created_at)}</div></div>
-      <div class="btns no-print"><a class="btn ghost" href="#/orders/${o.id}/print">🖨️ Packing slip / bill</a>
-        <button class="btn ghost" id="mailBill">✉️ Email bill</button></div>
+      <div class="btns no-print"><a class="btn ghost" href="#/orders/${o.id}/print">${I.printer}Packing slip / bill</a>
+        <button class="btn ghost" id="mailBill">${I.mail}Email bill</button></div>
     </div>
     <div class="card" style="margin-bottom:20px">
       <div class="status-bar">
         <b style="margin-right:6px">Move to:</b>
         ${nexts.length ? nexts.map(s => `<button class="btn ${s === "Cancelled" ? "danger" : s === nexts[0] ? "" : "line"} sm" data-st="${s}">${s === "Cancelled" ? "✕ Cancel order" : s === "New" ? "↩ Back to New" : "→ " + s}</button>`).join("") : `<span class="muted">This order is cancelled.</span>`}
-        <a class="btn wa sm" style="margin-left:auto" target="_blank" rel="noopener" href="${waUrl(o.phone, customerMessage(o, o.status))}">💬 WhatsApp customer</a>
+        <a class="btn wa sm" style="margin-left:auto" target="_blank" rel="noopener" href="${waUrl(o.phone, customerMessage(o, o.status))}">${I.chat}WhatsApp customer</a>
       </div>
     </div>
     <div class="grid2">
@@ -559,8 +593,8 @@ async function viewOrder(id) {
             <dt>Address</dt><dd>${esc(o.address).replace(/\n/g, "<br>")}<br>${esc(o.city)} – ${esc(o.pincode)}</dd>
             ${o.notes ? `<dt>Notes</dt><dd>${esc(o.notes)}</dd>` : ""}
           </dl>
-          <div class="btns" style="margin-top:14px"><a class="btn ghost sm" href="tel:${esc(o.phone)}">📞 Call</a>
-            <button class="btn ghost sm" id="copyAddr">📋 Copy address</button></div>
+          <div class="btns" style="margin-top:14px"><a class="btn ghost sm" href="tel:${esc(o.phone)}">${I.phone}Call</a>
+            <button class="btn ghost sm" id="copyAddr">${I.copy}Copy address</button></div>
         </div>
         <div class="card">
           <h2>Payment ${payPill(o)}</h2>
@@ -611,7 +645,7 @@ async function viewSlip(id) {
   const s = SETTINGS;
   shell("orders", `
     <div class="top no-print"><a class="back" href="#/orders/${o.id}">← Back to order</a>
-      <div class="btns"><button class="btn ghost" id="mailBill">✉️ Email bill</button><button class="btn" onclick="print()">🖨️ Print</button></div></div>
+      <div class="btns"><button class="btn ghost" id="mailBill">${I.mail}Email bill</button><button class="btn" onclick="print()">${I.printer}Print</button></div></div>
     <div class="slip">
       <header>
         <div style="display:flex;gap:12px;align-items:center"><img src="../images/brand/logo.png" alt="" style="height:70px"><b style="font-size:20px">${esc(s.shopName)}</b></div>
@@ -652,7 +686,7 @@ function emailBill(o, after) {
       <label class="field" style="margin-top:10px"><span>Customer's email</span>
         <input id="mailTo" type="email" maxlength="120" value="${esc(o.email || "")}" placeholder="name@gmail.com" required></label>
       <p class="err" id="mailErr"></p>
-      <div class="btns" style="margin-top:12px"><button class="btn" id="mailGo" value="go">✉️ Send bill</button>
+      <div class="btns" style="margin-top:12px"><button class="btn" id="mailGo" value="go">${I.mail}Send bill</button>
         <button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
     </form>`;
   document.body.appendChild(dlg);
@@ -668,7 +702,7 @@ function emailBill(o, after) {
     try {
       await api("POST", `/orders/${o.id}/email`, { email: to });
       done(); toast(`Bill emailed to ${to} ✓`); after();
-    } catch (x) { dlg.querySelector("#mailErr").textContent = x.message; go.disabled = false; go.textContent = "✉️ Send bill"; }
+    } catch (x) { dlg.querySelector("#mailErr").textContent = x.message; go.disabled = false; go.innerHTML = `${I.mail}Send bill`; }
   };
   dlg.showModal();
   dlg.querySelector("#mailTo").focus();
@@ -733,12 +767,12 @@ async function viewProducts() {
         <thead><tr><th>Product</th><th class="hide-m">Occasion</th><th class="right">Price / piece</th><th class="hide-m">Stock</th><th class="hide-m">On website</th><th class="right"><span class="sr">Edit</span></th></tr></thead>
         <tbody>${pg.items.map(p => `
           <tr class="click" data-href="#/products/${p.id}">
-            <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><a href="#/products/${p.id}"><b>${esc(p.name)}</b></a>${p.featured ? ' <span title="Shown on home page">⭐</span>' : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ' <span title="Festival section">🪔</span>' : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
+            <td><div class="namecell"><span class="thumb" style="background-image:url('${esc(imgUrl(p.img))}')"></span><span><a href="#/products/${p.id}"><b>${esc(p.name)}</b></a>${p.featured ? ` <span title="Shown on home page">${I.star}</span>` : ""}${p.custom ? ' <span class="pill print">✎</span>' : ""}${p.festival ? ` <span title="Festival section">${I.festival}</span>` : ""}<div class="small muted">${esc(p.material)}</div></span></div></td>
             <td class="hide-m">${esc(catName(p.cat))}</td>
-            <td class="right">${tierText(p)}${p.cost ? `<div class="small muted" title="Purchase price (only in the admin)" style="white-space:nowrap">🔒 ${money2(p.cost)}</div>` : ""}</td>
+            <td class="right">${tierText(p)}${p.cost ? `<div class="small muted" title="Purchase price (only in the admin)" style="white-space:nowrap">${I.lock}${money2(p.cost)}</div>` : ""}</td>
             <td class="hide-m"><div class="stockchips">${Object.entries(p.stock).map(([s, n]) => `<span class="${n === 0 ? "zero" : n <= low ? "low" : ""}">${s === ONE ? "" : esc(s) + ": "}${n}</span>`).join("")}</div></td>
             <td class="hide-m">${p.active ? (p.soldOut ? '<span class="pill st-Cancelled">Out of stock</span>' : '<span class="pill st-Delivered">Showing</span>') : '<span class="pill hidden-pill">Hidden</span>'}</td>
-            <td class="right"><a class="btn ghost sm" href="#/products/${p.id}">✎ Edit</a></td>
+            <td class="right"><a class="btn ghost sm" href="#/products/${p.id}">${I.edit}Edit</a></td>
           </tr>`).join("")}</tbody></table>` : `<p class="empty">No products found.</p>`}
     </div>
     ${pager(pg, base, "products")}`);
@@ -791,7 +825,7 @@ async function viewProduct(id) {
             <label class="field"><span>Original price / MRP (₹)</span><input id="f_mrp" type="number" min="1" value="${esc(p.mrp ?? "")}"><small>Optional. Shown crossed out.</small></label>
           </div>
           ${ROLE === "owner" ? `<div class="row">
-            <label class="field"><span>🔒 Purchase price (₹ per piece)</span><input id="f_cost" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(p.cost ?? "")}" placeholder="e.g. 45 or 12.50">
+            <label class="field"><span>${I.lock}Purchase price (₹ per piece)</span><input id="f_cost" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(p.cost ?? "")}" placeholder="e.g. 45 or 12.50">
               <small>What you pay for one piece. <b>Only you see this</b>: not on the website, not for staff users.</small></label>
             <div></div>
           </div>` : ""}
@@ -822,8 +856,8 @@ async function viewProduct(id) {
         <div class="card">
           <h2>On the website</h2>
           <label class="check"><input type="checkbox" id="f_active" ${p.active ? "checked" : ""}> Show on the website</label>
-          <label class="check"><input type="checkbox" id="f_featured" ${p.featured ? "checked" : ""}> Feature on the home page ⭐</label>
-          <label class="check"><input type="checkbox" id="f_festival" ${p.festival ? "checked" : ""}> Show in the festival section 🪔${SETTINGS.festivalTitle ? ` <span class="muted small">(${esc(SETTINGS.festivalTitle)})</span>` : ` <span class="muted small">(set a festival title in Settings)</span>`}</label>
+          <label class="check"><input type="checkbox" id="f_featured" ${p.featured ? "checked" : ""}> Feature on the home page ${I.star}</label>
+          <label class="check"><input type="checkbox" id="f_festival" ${p.festival ? "checked" : ""}> Show in the festival section ${I.festival}${SETTINGS.festivalTitle ? ` <span class="muted small">(${esc(SETTINGS.festivalTitle)})</span>` : ` <span class="muted small">(set a festival title in Settings)</span>`}</label>
           <label class="check"><input type="checkbox" id="f_assorted" ${p.assorted ? "checked" : ""}> Assorted designs (colours / designs come in a mix)</label>
           <label class="field" style="margin-top:6px"><span>Days to make / pack</span><input id="f_makeDays" type="number" min="0" max="90" value="${esc(p.makeDays || 0)}"><small>0 = ready stock. Shown on the product page and used to warn customers whose function is too soon.</small></label>
         </div>
@@ -880,13 +914,13 @@ async function viewProduct(id) {
     const exPrice = levels.reduce((p, l) => ex >= l.min ? l.price : p, one);
     box.innerHTML = `
       <h3 class="sub">What customers will see</h3>
-      <table class="ptable"><thead><tr><th>Pieces</th><th class="right">Price per piece</th><th class="right"></th>${cost ? `<th class="right" title="Only you see this">🔒 Your profit / piece</th>` : ""}</tr></thead><tbody>
+      <table class="ptable"><thead><tr><th>Pieces</th><th class="right">Price per piece</th><th class="right"></th>${cost ? `<th class="right" title="Only you see this">${I.lock}Your profit / piece</th>` : ""}</tr></thead><tbody>
       ${levels.map((l, i) => { const nx = levels[i + 1];
         const range = nx ? (nx.min - 1 === l.min ? `${l.min}` : `${l.min} – ${nx.min - 1}`) : (levels.length > 1 ? `${l.min} or more` : "Any number");
         return `<tr><td>${range}</td><td class="right"><b>${rupee(l.price)}</b> each</td><td class="right">${i ? `<span class="pill st-Delivered">Save ${save(l.price)}%</span>` : ""}</td>${cost ? `<td class="right">${profit(l.price)}</td>` : ""}</tr>`; }).join("")}
       </tbody></table>
       <p class="small" style="margin-top:8px">Example: ${ex} pieces × ${rupee(exPrice)} = <b>${rupee(ex * exPrice)}</b>${exPrice < one ? ` (${rupee(ex * (one - exPrice))} less than at the single price)` : ""}.</p>
-      ${notes.map(([k, t]) => `<p class="pnote ${k}">${k === "bad" ? "⚠" : "ℹ"} ${esc(t)}</p>`).join("")}`;
+      ${notes.map(([k, t]) => `<p class="pnote ${k}">${k === "bad" ? I.warn : "ℹ"} ${esc(t)}</p>`).join("")}`;
   }
   discEditor();
 
@@ -945,9 +979,9 @@ async function viewProduct(id) {
       <div class="ph"><div class="img" style="background-image:url('${esc(imgUrl(im.path))}')">${i ? "" : "<b>Main</b>"}</div>
         <div class="ph-no">Photo ${i + 1}${im.variant ? ` · <span>${esc(im.variant)}</span>` : ""}</div>
         <div class="acts"><button type="button" data-mv="${i}" data-d="-1" title="Move left" ${i ? "" : "disabled"}>◀</button>
-          <button type="button" data-rm="${im.id}" title="Delete photo">🗑</button>
+          <button type="button" data-rm="${im.id}" title="Delete photo">${I.trash}</button>
           <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < prod.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
-      + (prod.images.length < 8 ? `<label class="upload" id="up">📷<br>Add photos<input type="file" accept="image/*" multiple id="file"></label>` : "");
+      + (prod.images.length < 8 ? `<label class="upload" id="up">${I.camera}<br>Add photos<input type="file" accept="image/*" multiple id="file"></label>` : "");
     if (clean) markSaved($("#prodForm"));
     el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       if (!confirm("Delete this photo?")) return;
@@ -1173,7 +1207,7 @@ async function viewOccasion(slug) {
           <h2>Photo</h2>
           <p class="small muted" style="margin-bottom:12px">Shown on the home page. Cropped to a square. JPG, PNG or WebP, at least 300 × 300 pixels, under 12 MB.</p>
           <div class="photos"><div class="ph"><div class="img" style="background-image:url('${esc(imgUrl(c.img))}')"></div></div>
-            <label class="upload" id="up">📷<br>${c.img ? "Change photo" : "Add photo"}<input type="file" accept="image/*" id="file"></label></div>
+            <label class="upload" id="up">${I.camera}<br>${c.img ? "Change photo" : "Add photo"}<input type="file" accept="image/*" id="file"></label></div>
         </div>
         <div class="card"><h2>Gifts</h2><p>${c.products} gift${c.products === 1 ? "" : "s"} in this occasion. <a href="#/products?cat=${encodeURIComponent(c.slug)}"><u>See them</u></a></p></div>
       </div>
@@ -1255,9 +1289,9 @@ function pictureManager(el, show, max, after) {
   el.innerHTML = `<div class="slide-pics">${show.images.map((im, i) => `
       <div class="spic"><div class="img" style="background-image:url('${esc(imgUrl(im.path))}')"><b>${i + 1}</b></div>
         <div class="acts"><button type="button" data-mv="${i}" data-d="-1" title="Move left" ${i ? "" : "disabled"}>◀</button>
-          <button type="button" data-rm="${im.id}" title="Delete picture">🗑</button>
+          <button type="button" data-rm="${im.id}" title="Delete picture">${I.trash}</button>
           <button type="button" data-mv="${i}" data-d="1" title="Move right" ${i < show.images.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")}
-      ${show.images.length < max ? `<label class="upload wide">📷<br>Add pictures<input type="file" accept="image/*" multiple></label>` : ""}</div>
+      ${show.images.length < max ? `<label class="upload wide">${I.camera}<br>Add pictures<input type="file" accept="image/*" multiple></label>` : ""}</div>
     <p class="small muted" style="margin-top:8px">${picCount(show.images.length)} of up to ${max}. Use wide pictures: best 1600 × 640 pixels, at least 1000 × 400. JPG, PNG or WebP, under 12 MB. Keep the left side plain if the slideshow has words.</p>`;
   const reload = d => after(show.kind === "default" ? d.default : d.slides.find(x => x.id === show.id));
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
@@ -1530,7 +1564,7 @@ async function viewSettings() {
         <div class="row">${f("lowStockAt", "Low stock warning at", 'type="number" min="0"', "Warn when a gift has this many pieces or fewer.")}<div></div></div>
         <p class="small muted" style="margin:-4px 0 8px">Delivery charges and free delivery are on the <a href="#/delivery"><u>Delivery</u></a> page.</p>
         <p class="small" style="margin:-4px 0 14px">Bills by email: ${s.mailReady ? '<b class="ok">ready ✓</b>' : '<b>not set up yet</b> <span class="muted">(the email account is added on the shop server, see DEPLOY.md)</span>'}</p>
-        <h2 style="margin-top:10px">Festival section 🪔</h2>
+        <h2 style="margin-top:10px">Festival section ${I.festival}</h2>
         <div class="row">${f("festivalTitle", "Title on the home page", 'placeholder="e.g. Diwali Special"', "Leave empty to hide the section.")}${f("festivalNote", "Short line under the title", 'placeholder="e.g. Gifts for Diwali and office gifting"')}</div>
         <p class="small muted" style="margin:-6px 0 14px">Pick the gifts for it on each product: "Show in the festival section".</p>
         <div class="row">${f("instagram", "Instagram link", 'placeholder="https://instagram.com/…"')}${f("facebook", "Facebook link", 'placeholder="https://facebook.com/…"')}</div>
@@ -1540,7 +1574,7 @@ async function viewSettings() {
       ${can("password") ? PASSWORD_FORM : ""}
     </div>
     <div class="card" style="margin-top:20px">
-      <h2>📸 Instagram &amp; YouTube in the footer</h2>
+      <h2>${I.camera}Instagram &amp; YouTube in the footer</h2>
       <p class="small muted" style="margin:-6px 0 12px">Their pictures show at the bottom of every page of the website. A visitor clicks one and it opens on Instagram.
         In Instagram open the post or reel → ⋯ (or ✈) → <b>Copy link</b>. In YouTube open the video → <b>Share → Copy link</b>. Paste it here.</p>
       <form id="igf" class="filters" style="margin-bottom:12px"><input id="igurl" placeholder="Instagram or YouTube link" style="max-width:480px" autocomplete="off">
@@ -1583,9 +1617,9 @@ async function instaPosts(d) {
   el.innerHTML = d.posts.length ? d.posts.map((p, i) => `
     <div class="ph ig"><a class="img" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on Instagram"
         style="${p.img ? `background-image:url('${esc(imgUrl(p.img))}')` : ""}">${p.kind === "reel" ? "<b>▶ Reel</b>" : p.kind === "youtube" ? '<b style="background:#e62117">▶ YouTube</b>' : ""}${p.img ? "" : `<span class="noimg">No picture yet</span>`}</a>
-      <label class="btn ghost sm igpic" title="Use your own picture, e.g. a screenshot of the post">${p.img ? "🖼 Change" : "🖼 Add picture"}<input type="file" accept="image/*" data-igpic="${p.id}" hidden></label>
+      <label class="btn ghost sm igpic" title="Use your own picture, e.g. a screenshot of the post">${p.img ? `${I.image}Change` : `${I.image}Add picture`}<input type="file" accept="image/*" data-igpic="${p.id}" hidden></label>
       <div class="acts"><button type="button" data-igmv="${i}" data-d="-1" title="Move left" ${i ? "" : "disabled"}>◀</button>
-        <button type="button" data-igrm="${p.id}" title="Delete">🗑</button>
+        <button type="button" data-igrm="${p.id}" title="Delete">${I.trash}</button>
         <button type="button" data-igmv="${i}" data-d="1" title="Move right" ${i < d.posts.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
     : `<p class="muted small">No posts yet. Paste a link above.</p>`;
   el.querySelectorAll("[data-igrm]").forEach(b => b.onclick = async () => {
@@ -1639,7 +1673,7 @@ function viewPassword() {
 }
 
 // ---------------------------------------------------------------- users (owner only)
-const pageList = u => u.role === "owner" ? "<b>Full access</b> · every page + users" : u.pages.map(k => esc(ADMIN_PAGE_NAMES[k] || k)).join(" · ");
+const pageList = u => u.role === "owner" ? "<b>Full access</b> · every page + users" : u.pages.map(k => (ADMIN_PAGE_NAMES[k] || esc(k))).join(" · ");
 
 async function viewUsers() {
   document.title = "Users | Shop admin";
@@ -1652,7 +1686,7 @@ async function viewUsers() {
       <tbody>${d.users.map(u => `
         <tr class="click" data-href="#/users/${u.id}"><td><b>${esc(u.username)}</b>${u.me ? ' <span class="muted small">(you)</span>' : ""}</td>
           <td class="small">${pageList(u)}</td><td class="small muted hide-m">${day(u.createdAt)}</td>
-          <td class="right"><a class="btn ghost sm" href="#/users/${u.id}">✎ Edit</a></td></tr>`).join("")}
+          <td class="right"><a class="btn ghost sm" href="#/users/${u.id}">${I.edit}Edit</a></td></tr>`).join("")}
       </tbody></table></div>`);
   bindRowLinks();
 }
@@ -1673,12 +1707,12 @@ async function viewUser(id) {
       <h2 style="margin-top:6px">What can ${id ? esc(u.username) : "this user"} open?</h2>
       <label class="check"><input type="checkbox" id="u_owner" ${role === "owner" ? "checked" : ""} ${u.me ? "disabled" : ""}> <span><b>Full access</b>: every page, and can add or change users${u.me ? ' <span class="muted small">(you can\'t remove this from yourself)</span>' : ""}</span></label>
       <div id="u_pages" class="user-pages">${d.pages.map(k => `
-        <label class="check"><input type="checkbox" value="${k}" ${role === "owner" || u.pages.includes(k) ? "checked" : ""}> ${esc(ADMIN_PAGE_NAMES[k] || k)}</label>`).join("")}
+        <label class="check"><input type="checkbox" value="${k}" ${role === "owner" || u.pages.includes(k) ? "checked" : ""}> ${(ADMIN_PAGE_NAMES[k] || esc(k))}</label>`).join("")}
       </div>
       <p class="small muted">The Stock page also shows the product list (read only). Every user can see the shop name and occasion names.</p>
       <p class="err" id="uerr"></p>
       <div class="btns" style="display:flex;gap:10px"><button class="btn" id="ubtn">${id ? "Save" : "Add user"}</button>
-        ${id && !u.me ? `<button type="button" class="btn ghost" id="udel" style="margin-left:auto;color:var(--bad)">🗑 Delete user</button>` : ""}</div>
+        ${id && !u.me ? `<button type="button" class="btn ghost" id="udel" style="margin-left:auto;color:var(--bad)">${I.trash}Delete user</button>` : ""}</div>
     </form>`);
   const boxes = () => [...document.querySelectorAll("#u_pages input")];
   const showPages = () => {
@@ -1720,7 +1754,7 @@ const offerText = (msg, c) => msg.replace(/\{name\}/g, firstName(c.name) || "the
   .replace(/\{link\}/g, location.origin + "/");
 const offerCell = (c, since) => c.noOffers ? `<span class="pill" style="background:#eee;color:#666">No offers</span>` :
   `${since && c.offerSentAt >= since ? `<span class="small" style="color:var(--ok)">✓ Sent ${day(c.offerSentAt)}</span><br>` : ""}
-   <a class="btn wa sm" data-offer="${c.id}" target="_blank" rel="noopener" href="${waUrl(c.wa, offerText(CUST_OFFER.message, c))}">💬 ${since && c.offerSentAt >= since ? "Send again" : "Send offer"}</a>`;
+   <a class="btn wa sm" data-offer="${c.id}" target="_blank" rel="noopener" href="${waUrl(c.wa, offerText(CUST_OFFER.message, c))}">${I.chat}${since && c.offerSentAt >= since ? "Send again" : "Send offer"}</a>`;
 let CUST_OFFER = { message: "", since: 0 };
 
 // after the owner opens WhatsApp for a customer, remember that the offer went to them
@@ -1745,20 +1779,20 @@ async function viewCustomers(qs) {
   shell("customers", `
     <div class="top"><h1>Customers <span class="muted small">(${d.counts.all})</span></h1>
       <span class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
-        <a class="btn ghost" href="#/customers/import">⬆ Import old customers</a>
-        <a class="btn ghost" href="/api/admin/customers/export?${query}" download>⬇ Download for Excel</a>
-        <a class="btn ghost" href="#/customers/broadcast">📣 Bulk send (broadcast)</a>
+        <a class="btn ghost" href="#/customers/import">${I.upload}Import old customers</a>
+        <a class="btn ghost" href="/api/admin/customers/export?${query}" download>${I.download}Download for Excel</a>
+        <a class="btn ghost" href="#/customers/broadcast">${I.megaphone}Bulk send (broadcast)</a>
         <a class="btn" href="#/customers/new">+ Add customer</a></span></div>
     <form class="card" id="offf" style="margin-bottom:16px">
-      <h2>📣 Offer message</h2>
+      <h2>${I.megaphone}Offer message</h2>
       <textarea id="offmsg" rows="6" maxlength="1000">${esc(d.offer.message)}</textarea>
       <p class="small muted" style="margin:6px 0 10px">Write your offer once. <b>{name}</b> becomes the customer's first name, <b>{shop}</b> the shop name and <b>{link}</b> the website link.
-        Then click <b>💬 Send offer</b> next to each customer: WhatsApp opens with the message ready, you tap Send.</p>
+        Then click <b>${I.chat}Send offer</b> next to each customer: WhatsApp opens with the message ready, you tap Send.</p>
       ${since ? `<p class="small" style="margin-bottom:10px">This offer: <b>${d.counts.sent}</b> sent · <b>${d.counts.todo}</b> still to send
         <span class="muted">(started ${day(since)})</span></p>` : ""}
       <div class="btns" style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn" id="offsave">Save message</button>
-        ${since ? `<button type="button" class="btn ghost" id="offnew" title="Everyone shows as 'not sent' again">✨ Start a new offer</button>` : ""}
+        ${since ? `<button type="button" class="btn ghost" id="offnew" title="Everyone shows as 'not sent' again">${I.festival}Start a new offer</button>` : ""}
       </div>
     </form>
     <div class="tabs">${CUST_TABS.map(([v, t, k]) => `<a class="tab ${v === show ? "on" : ""}" href="${link({ show: v })}">${t} <em>${d.counts[k]}</em></a>`).join("")}</div>
@@ -1814,9 +1848,9 @@ async function viewCustomer(id) {
     <a class="back" href="#/customers">← All customers</a>
     <div class="top"><h1>${id ? esc(c.name || c.phone) : "New customer"}</h1>
       ${id ? `<span class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
-        ${c.noOffers ? "" : `<a class="btn wa" data-offer="${c.id}" target="_blank" rel="noopener" href="${waUrl(c.wa, offerText(offer.message, c))}">💬 Send offer</a>`}
-        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${c.wa}">💬 Chat</a>
-        <a class="btn ghost" href="tel:+${c.wa}">📞 Call</a></span>` : ""}</div>
+        ${c.noOffers ? "" : `<a class="btn wa" data-offer="${c.id}" target="_blank" rel="noopener" href="${waUrl(c.wa, offerText(offer.message, c))}">${I.chat}Send offer</a>`}
+        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${c.wa}">${I.chat}Chat</a>
+        <a class="btn ghost" href="tel:+${c.wa}">${I.phone}Call</a></span>` : ""}</div>
     <div class="grid2">
       <form class="card" id="cuf">
         <label class="field"><span>Name</span><input id="cu_name" maxlength="80" value="${esc(c.name)}"></label>
@@ -1828,7 +1862,7 @@ async function viewCustomer(id) {
         <label class="check"><input type="checkbox" id="cu_stop" ${c.noOffers ? "checked" : ""}> <span><b>Doesn't want offers</b> (they replied STOP or asked you)</span></label>
         <p class="err" id="cuerr"></p>
         <div class="btns" style="display:flex;gap:10px"><button class="btn" id="cubtn">${id ? "Save" : "Add customer"}</button>
-          ${id && !fromWeb ? `<button type="button" class="btn ghost" id="cudel" style="margin-left:auto;color:var(--bad)">🗑 Delete</button>` : ""}</div>
+          ${id && !fromWeb ? `<button type="button" class="btn ghost" id="cudel" style="margin-left:auto;color:var(--bad)">${I.trash}Delete</button>` : ""}</div>
       </form>
       ${id ? `<div class="card">
         <h2>Orders <span class="muted small">(${c.orders} · ${rupee(c.spent)})</span></h2>
@@ -1875,7 +1909,7 @@ async function viewBroadcast() {
       <p>Send one offer to all <b>${ready}</b> customers at once with a <b>WhatsApp Business broadcast</b>. It's free. One list holds up to 256 people${ready > 256 ? `, so make ${Math.ceil(ready / 256)} lists` : ""}.</p>
       <ol class="bsteps">
         <li><b>Download the contacts file</b> (customers who said STOP are left out):<br>
-          <a class="btn" style="margin-top:8px" href="/api/admin/customers/export?format=google" download>⬇ Download for Google Contacts</a></li>
+          <a class="btn" style="margin-top:8px" href="/api/admin/customers/export?format=google" download>${I.download}Download for Google Contacts</a></li>
         <li>On a computer, open <a href="https://contacts.google.com" target="_blank" rel="noopener"><b>contacts.google.com</b></a> with the <b>same Google account as the shop phone</b>.
           Click <b>Import</b> → choose the file → Import. They get the label "<b>${esc(SETTINGS.shopName || "Shop")} customers</b>".</li>
         <li>On the shop phone, wait a few minutes for the contacts to sync. If Google asks, <b>Merge</b> duplicates.</li>
@@ -1885,12 +1919,12 @@ async function viewBroadcast() {
       <h2 style="margin-top:18px">Your offer message</h2>
       <p class="small muted">From the Customers page. Copy it and paste it in WhatsApp. (In a broadcast every customer gets the same text, so the name is left out.)</p>
       <textarea id="bmsg" rows="6" readonly>${esc(msg)}</textarea>
-      <div class="btns" style="display:flex;gap:10px;margin-top:8px"><button class="btn ghost" id="bcopy">📋 Copy message</button>
-        <a class="btn ghost" href="#/customers">✎ Change the message</a></div>
+      <div class="btns" style="display:flex;gap:10px;margin-top:8px"><button class="btn ghost" id="bcopy">${I.copy}Copy message</button>
+        <a class="btn ghost" href="#/customers">${I.edit}Change the message</a></div>
       <div class="note" style="margin-top:18px;padding:12px 14px;border-radius:10px;background:var(--gold-soft)">
-        <b>⚠️ Important:</b> a customer receives the broadcast <b>only if they saved the shop's number (${esc(shopNo)})</b> in their phone.
+        <b>${I.warn}Important:</b> a customer receives the broadcast <b>only if they saved the shop's number (${esc(shopNo)})</b> in their phone.
         Ask customers to save it: write "Save our number for offers" on bills and packets, and say it when you confirm an order.
-        Customers who haven't saved it: send them the offer one by one with the 💬 Send offer button.
+        Customers who haven't saved it: send them the offer one by one with the ${I.chat}Send offer button.
       </div>
       <p class="small muted" style="margin-top:12px">Send offers 1–2 times a month. Too many messages, or many people tapping "Report", can get the shop number blocked by WhatsApp.</p>
     </div>`);
@@ -1915,7 +1949,7 @@ function viewCustomerImport() {
         <li>Old Excel files (.xls): open in Excel, Save As <b>.xlsx</b> first.</li>
       </ul>
       <label class="field"><span>Choose the file</span><input type="file" id="impf" accept=".xlsx,.csv,.txt,text/csv"></label>
-      <button class="btn" id="impbtn">⬆ Import</button>
+      <button class="btn" id="impbtn">${I.upload}Import</button>
       <div id="impres" style="margin-top:16px"></div>
     </div>`);
   $("#impbtn").onclick = async () => {

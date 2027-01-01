@@ -391,3 +391,5 @@ footer .insta-grid a.ig{display:block;position:relative;aspect-ratio:1;border-ra
 }
 .cover-ctrl[hidden]{display:none}
 .ship-info{font-size:13px;color:var(--muted);margin:-2px 0 6px;text-align:right}
+
+@media (max-width:480px){ .pers{left:8px;bottom:8px;font-size:11px;padding:3px 8px;white-space:nowrap} }

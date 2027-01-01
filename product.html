@@ -76,7 +76,7 @@ loadShop().then(() => {
           <div class="opt"><label for="qty">How many pieces?</label>
             <div class="qty-row"><input class="qty-input" id="qty" type="number" inputmode="numeric" min="1" max="${MAX_QTY}" value="1">
               ${p.tiers.slice(1).map(t => `<button class="quick" data-q="${t.min}">${t.min}</button>`).join("")}</div></div>
-          ${p.custom ? `<div class="opt custom-box"><label for="custom">✎ ${esc(p.customLabel || "Name or message to print")} <span style="font-weight:400">(optional)</span></label>
+          ${p.custom ? `<div class="opt custom-box"><label for="custom">✎ Add personalization: ${esc(p.customLabel || "Name or message to print")} <span style="font-weight:400">(optional)</span></label>
             <input id="custom" maxlength="${p.customMax}" placeholder="e.g. Ravi &amp; Meena · Thank you for coming">
             <small><span id="cc">0</span>/${p.customMax} letters. We'll send you a sample on WhatsApp before printing.${SETTINGS.customDays ? ` Printed gifts need about ${SETTINGS.customDays} extra days.` : ""}</small>
             ${p.customExtra || p.customMoq ? `<small><b>${[p.customExtra ? `Printing: +${rupee(p.customExtra)} per piece` : "", p.customMoq ? `Printing needs at least ${p.customMoq} pieces` : ""].filter(Boolean).join(" · ")}</b></small>` : ""}</div>` : ""}

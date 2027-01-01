@@ -370,3 +370,12 @@ a.stat:hover{border-color:var(--rose)}
 .pw .eye:hover,.pw .eye.on{color:var(--rose)}
 .pw .eye .off{display:none}
 .pw .eye.on .off{display:inline}
+
+/* line icons: as big as the text beside them */
+.ic{width:1.2em;height:1.2em;flex:none;vertical-align:-.24em;margin-right:.4em}
+.nav i .ic,.btn .ic{margin-right:0}
+.nav a i{display:inline-grid;place-items:center}
+.nav a i .ic{width:20px;height:20px}
+.side .bottom a,.side .bottom button{display:flex;align-items:center;gap:10px}
+.side .bottom .ic{width:17px;height:17px;margin:0 2px}
+.upload .ic{width:26px;height:26px;margin:0 0 4px}

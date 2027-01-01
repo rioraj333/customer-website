@@ -33,7 +33,7 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
-const BUDGETS = [["", "Any budget"], ["0-50", "Under ₹50"], ["50-100", "₹50 – ₹100"], ["100-", "Above ₹100"], ["custom", "✎ Can add a name"]];
+const BUDGETS = [["", "Any budget"], ["0-50", "Under ₹50"], ["50-100", "₹50 – ₹100"], ["100-", "Above ₹100"], ["custom", "✎ Can be personalized"]];
 loadShop().then(() => {
   renderChrome("shop");
   if (SETTINGS.festivalTitle && PRODUCTS.some(p => p.festival)) BUDGETS.splice(1, 0, ["festival", "🪔 " + SETTINGS.festivalTitle]);
