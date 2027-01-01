@@ -141,21 +141,34 @@ async function redraw(view, saved) {
 }
 
 // ---------------------------------------------------------------- login
+const savedShopName = () => { try { return localStorage.getItem("rg_shop_name") || "Shop admin"; } catch (e) { return "Shop admin"; } };
+const lineIcon = d => `<svg class="li" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const LOGIN_ICONS = {
+  user: lineIcon('<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/>'),
+  lock: lineIcon('<rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/>'),
+};
 function showLogin(msg) {
   document.title = "Log in | Shop admin";
   $("#app").innerHTML = `
     <div class="login">
-      <form class="card" id="loginForm">
-        <img src="../images/brand/logo.png" alt="">
-        <h1>Shop admin</h1>
-        <label class="field"><span>Username</span><input id="lu" autocomplete="username" value="owner" required></label>
-        <label class="field"><span>Password</span><input id="lp" type="password" autocomplete="current-password" required></label>
-        <p class="err" id="lerr">${esc(msg || "")}</p>
-        <button class="btn" id="lbtn">Log in</button>
-        <a class="small muted" href="../" style="text-align:center">← Back to the website</a>
+      <form class="glass" id="loginForm">
+        <div class="lbrand"><img src="../images/brand/logo.png" alt=""><b id="lshop">${esc(savedShopName())}</b></div>
+        <div><h1>Welcome back</h1><p class="lsub">Sign in to manage your shop.</p></div>
+        <label class="lbox">${LOGIN_ICONS.user}<input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" value="owner" placeholder="Username" aria-label="Username" required></label>
+        <label class="lbox">${LOGIN_ICONS.lock}${pwBox(`id="lp" autocomplete="current-password" placeholder="Password" aria-label="Password" required`)}</label>
+        <p class="err" id="lerr" role="alert">${esc(msg || "")}</p>
+        <button class="lbtn" id="lbtn">Sign in</button>
+        <a class="lback" href="../">← Back to the website</a>
       </form>
     </div>`;
   $("#lp").focus();
+  // the shop's name comes from the public shop data, and is remembered for next time
+  fetch("/api/shop").then(r => r.json()).then(d => {
+    const name = d.settings && d.settings.shopName, el = $("#lshop");
+    if (!name) return;
+    try { localStorage.setItem("rg_shop_name", name); } catch (e) {}
+    if (el) el.textContent = name;
+  }).catch(() => {});
   $("#loginForm").onsubmit = async e => {
     e.preventDefault();
     $("#lerr").textContent = "";
@@ -174,6 +187,22 @@ async function logout() {
   await api("POST", "/logout").catch(() => {});
   ME = null; CSRF = ""; location.hash = ""; showLogin("You have logged out.");
 }
+
+// A password box with an eye button that shows or hides what was typed.
+function pwBox(attrs) {
+  return `<span class="pw"><input type="password" ${attrs}><button type="button" class="eye" aria-label="Show password" title="Show password">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path class="off" d="M4 4l16 16"/></svg></button></span>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".eye");
+  if (!b) return;
+  const input = b.previousElementSibling, show = input.type === "password";
+  input.type = show ? "text" : "password";
+  b.classList.toggle("on", show);
+  b.title = show ? "Hide password" : "Show password";
+  b.setAttribute("aria-label", b.title);
+  input.focus();
+});
 
 // ---------------------------------------------------------------- shell
 const NAV = [["#/", "🏠", "Dashboard", "dash"], ["#/orders", "🧾", "Orders", "orders"], ["#/customers", "📇", "Customers", "customers"], ["#/reports", "📈", "Sales report", "reports"], ["#/products", "🎁", "Products", "products"],
@@ -202,6 +231,8 @@ function shell(active, html) {
     </div>`;
   $("#logoutBtn").onclick = logout;
   $("#logoutBtnM").onclick = logout;
+  const on = $(".nav a.on");
+  if (on) on.scrollIntoView({ block: "nearest" });  // on a short screen the menu scrolls: keep the open page in view
   scrollTo(0, 0);
 }
 
@@ -1581,9 +1612,9 @@ async function instaPosts(d) {
 const PASSWORD_FORM = `
       <form class="card" id="pwf">
         <h2>Change my password</h2>
-        <label class="field"><span>Current password</span><input type="password" id="pw0" autocomplete="current-password"></label>
-        <label class="field"><span>New password</span><input type="password" id="pw1" autocomplete="new-password"><small>At least 8 characters.</small></label>
-        <label class="field"><span>New password again</span><input type="password" id="pw2" autocomplete="new-password"></label>
+        <label class="field"><span>Current password</span>${pwBox(`id="pw0" autocomplete="current-password"`)}</label>
+        <label class="field"><span>New password</span>${pwBox(`id="pw1" autocomplete="new-password"`)}<small>At least 8 characters.</small></label>
+        <label class="field"><span>New password again</span>${pwBox(`id="pw2" autocomplete="new-password"`)}</label>
         <p class="err" id="pwerr"></p>
         <button class="btn" id="pwbtn">Change password</button>
       </form>`;

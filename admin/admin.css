@@ -138,11 +138,33 @@ textarea{min-height:90px;resize:vertical}
 .adj button:hover{background:var(--blush)}
 .adj b{min-width:30px;text-align:center}
 
-/* login */
-.login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(120deg,#f6ebe7,#fdf9f5 55%,#f8efe1);padding:20px}
-.login .card{width:min(400px,100%);padding:34px;display:grid;gap:14px;box-shadow:0 20px 50px rgba(92,47,56,.14)}
-.login img{height:90px;justify-self:center}
-.login h1{text-align:center;font-size:24px}
+/* login: a glass panel over a photo of gift boxes. The photo's left part is blurred on purpose: the panel covers it. */
+.login{min-height:100vh;min-height:100dvh;display:grid;padding:4vh 2.4vw;background:#e6d8c6 url(../images/brand/login.webp) right center/cover no-repeat;color:var(--ink)}
+.glass{width:44.5vw;display:grid;align-content:center;justify-self:start;gap:clamp(10px,2vh,18px);padding:22px max(24px,calc((44.5vw - 460px)/2));border:1.5px solid rgba(255,255,255,.85);border-radius:24px;background:rgba(250,245,236,.55);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 20px 60px rgba(70,50,20,.18)}
+.lbrand{display:grid;justify-items:center;text-align:center;gap:6px;margin-bottom:clamp(0px,1.500vh,14px)}
+.lbrand img{width:clamp(72px,13vh,116px);height:auto;border-radius:50%;box-shadow:0 4px 16px rgba(70,50,20,.18)}
+.lbrand b{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(25px,4.200vh,36px);line-height:1.1;color:var(--rose-dark)}
+.login h1{font-size:clamp(32px,6vh,50px);font-weight:700;line-height:1.05;color:var(--rose-dark)}
+.lsub{font-size:17px;margin-top:4px}
+.lbox{position:relative;display:block}
+.lbox .li{position:absolute;left:16px;top:50%;transform:translateY(-50%);z-index:1;color:var(--rose-dark);pointer-events:none}
+.login .lbox input{height:54px;padding:0 16px 0 54px;border:1px solid rgba(138,75,85,.55);border-radius:12px;background:rgba(255,253,248,.6);font-size:17px;color:var(--ink)}
+.login .lbox input::placeholder{color:#6b5a54;opacity:1}
+.login .lbox input:focus{outline:2px solid var(--rose);outline-offset:0;border-color:var(--rose);background:rgba(255,253,248,.85)}
+.login .lbox .pw input{padding-right:54px}
+.login .eye{right:7px;color:var(--rose-dark)}
+.login .eye:hover,.login .eye.on{color:var(--rose)}
+.login .err:empty{display:none}
+.lbtn{height:56px;border:none;border-radius:12px;background:var(--rose);color:#fff;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:25px;cursor:pointer;transition:background .2s}
+.lbtn:hover{background:var(--rose-dark)}
+.lbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.lbtn:disabled{opacity:.6;cursor:wait}
+.lback{justify-self:center;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+@media (max-width:900px){   /* phones and small tablets: the gift box on top, the panel below */
+  .login{padding:30vh 16px 20px;background-image:url(../images/brand/login-phone.webp);background-position:center top}
+  .glass{width:min(460px,100%);justify-self:center;align-self:end;align-content:start;padding:20px;border-radius:22px;background:rgba(250,245,236,.74)}
+  .lbrand img{width:68px}
+}
 
 /* mobile */
 .mtop{display:none}
@@ -192,7 +214,6 @@ textarea{min-height:90px;resize:vertical}
 .side .brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
 .side .brand img{height:120px;width:120px;border-radius:50%}
 .side .brand b{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:21px;color:var(--rose-dark);line-height:1.1}
-.login img{height:120px;width:120px;border-radius:50%}
 .mtop img{height:36px;width:36px;border-radius:50%}
 .st-Making{background:#f8efe1;color:#86612a}
 .pill.print{background:#fde8ec;color:#9c2c3a}
@@ -324,3 +345,28 @@ a.stat:hover{border-color:var(--rose)}
 .ph.ig .igpic{text-align:center;cursor:pointer;padding:4px 6px;font-size:12px}
 .ptable .gain{color:var(--ok);font-weight:600}
 .ptable .loss{color:var(--bad);font-weight:600}
+
+/* computer menu: Log out always stays on the screen; the page list scrolls if the screen is too short for it */
+@media (min-width:901px){
+  .side .brand,.side .bottom{flex:none}
+  .side .nav{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  .side .bottom{border-top:1px solid var(--line);padding-top:8px}
+}
+@media (min-width:901px) and (max-height:900px){   /* laptops: smaller logo and tighter rows, so the whole menu fits */
+  .side{padding:12px 14px 8px}
+  .side .brand{flex-direction:row;text-align:left;padding:0 8px 10px;gap:10px}
+  .side .brand img{height:46px;width:46px;flex:none}
+  .side .brand b{font-size:19px}
+  .side .nav a{padding:5px 12px}
+  .side .bottom{gap:0;padding-top:6px}
+  .side .bottom a,.side .bottom button{padding:3px 12px}
+}
+
+/* password box with the eye button */
+.pw{position:relative;display:block}
+.pw input{width:100%;padding-right:48px}
+.pw input::-ms-reveal,.pw input::-ms-clear{display:none}
+.pw .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:none;border-radius:8px;background:none;color:var(--muted);cursor:pointer;padding:0}
+.pw .eye:hover,.pw .eye.on{color:var(--rose)}
+.pw .eye .off{display:none}
+.pw .eye.on .off{display:inline}
