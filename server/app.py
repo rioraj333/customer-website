@@ -16,11 +16,13 @@ from functools import wraps
 
 from flask import Flask, abort, g, jsonify, request, send_from_directory, session
 from PIL import Image, ImageOps, UnidentifiedImageError
+from werkzeug.datastructures import FileStorage
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import customers as cust
 import db
+import instagram
 import mailer
 import payments
 import shipping as delivery
@@ -329,6 +331,21 @@ def public_settings(s):
     return {k: s[k] for k in db.DEFAULT_SETTINGS if k != "lowStockAt"}
 
 
+MAX_INSTA = 8   # Instagram posts in the footer
+INSTA_PHOTO_SIZE, INSTA_PHOTO_MIN = (480, 480), (150, 150)
+
+
+def insta_rows(c):
+    return [dict(r) for r in c.execute("SELECT * FROM insta_posts ORDER BY sort, id")]
+
+
+def public_insta(c):
+    rows = insta_rows(c)
+    handle = next((r["handle"] for r in rows if r["handle"]), "")
+    return {"handle": handle, "profile": f"https://www.instagram.com/{handle}/" if handle else "",
+            "posts": [{"url": r["url"], "img": r["img"], "kind": r["kind"]} for r in rows if r["img"]]}
+
+
 def slide_images(sid, admin=False):
     rows = conn().execute("SELECT id, path FROM slide_images WHERE slide_id=? ORDER BY sort, id", (sid,))
     return [{"id": r["id"], "path": r["path"]} if admin else r["path"] for r in rows]
@@ -407,6 +424,8 @@ def page_needed(path, method):
         return {"products", "inventory"} if read else {"products"}
     if part == "stock":
         return {"inventory"}
+    if part == "instagram":   # the footer posts are set on the Settings page
+        return {"settings"}
     if part == "reports":
         return {"reports"}
     return {part} if part in PAGES else OWNER
@@ -542,7 +561,7 @@ def register_routes(app):
         cats = [dict(r) for r in c.execute("SELECT slug, name, note, img FROM categories WHERE active=1 ORDER BY sort, name")]
         prods = [public_product(p) for p in product_rows("active=1")]
         return {"settings": public_settings(db.get_settings(c)), "categories": cats, "products": prods,
-                "slides": live_slides(), "defaultSlides": default_slides()}
+                "slides": live_slides(), "defaultSlides": default_slides(), "instagram": public_insta(c)}
 
     @app.get("/api/products/<int:pid>")
     def product(pid):
@@ -1136,6 +1155,103 @@ def register_routes(app):
                          VALUES (?,?,?,?,?, 'import', ?, ?)""", (key, name, email, city, notes, t, t))
             added += 1
         return {"rows": len(people), "added": added, "updated": updated, "skipped": skipped[:200], "skippedCount": len(skipped)}
+
+    # ---------- admin: Instagram posts in the footer ----------
+
+    def insta_picture(data):
+        return save_photo(FileStorage(stream=io.BytesIO(data), filename="instagram.jpg"), INSTA_PHOTO_SIZE, INSTA_PHOTO_MIN)
+
+    def insta_answer(c, note=""):
+        return {"posts": insta_rows(c), "max": MAX_INSTA, "note": note} | {k: v for k, v in public_insta(c).items() if k != "posts"}
+
+    NO_PICTURE = "Added, but Instagram didn't give us the picture. Click \"Add picture\" and choose a screenshot of the post."
+
+    @app.get("/api/admin/instagram")
+    @admin_required
+    def list_insta():
+        return insta_answer(conn())
+
+    @app.post("/api/admin/instagram")
+    @admin_required
+    def add_insta():
+        data = body()
+        try:
+            url, kind = instagram.parse(text(data, "url", "Instagram link", 10, 300))
+        except instagram.NotAPost as e:
+            raise ApiError(str(e))
+        c = conn()
+        if c.execute("SELECT 1 FROM insta_posts WHERE url=?", (url,)).fetchone():
+            raise ApiError("This post is already in the list.")
+        if c.execute("SELECT COUNT(*) FROM insta_posts").fetchone()[0] >= MAX_INSTA:
+            raise ApiError(f"The footer shows up to {MAX_INSTA} posts. Delete an old one first.")
+        got = instagram.fetch(url)
+        img, note = "", NO_PICTURE
+        if got["picture"]:
+            try:
+                img, note = insta_picture(got["picture"]), ""
+            except ApiError:
+                pass
+        sort = c.execute("SELECT COALESCE(MIN(sort), 0) - 1 FROM insta_posts").fetchone()[0]   # newest first
+        c.execute("INSERT INTO insta_posts (url, kind, img, handle, sort, created_at) VALUES (?,?,?,?,?,?)",
+                  (url, kind, img, got["handle"], sort, db.now()))
+        return insta_answer(c, note), 201
+
+    def get_insta(c, iid):
+        row = c.execute("SELECT * FROM insta_posts WHERE id=?", (iid,)).fetchone()
+        if not row:
+            raise ApiError("This post is not in the list any more.", 404)
+        return row
+
+    @app.post("/api/admin/instagram/<int:iid>/image")
+    @admin_required
+    def insta_image(iid):
+        c = conn()
+        row = get_insta(c, iid)
+        f = request.files.get("photo")
+        if not f:
+            raise ApiError("Please choose a picture.")
+        img = save_photo(f, INSTA_PHOTO_SIZE, INSTA_PHOTO_MIN)
+        c.execute("UPDATE insta_posts SET img=? WHERE id=?", (img, iid))
+        if row["img"]:
+            remove_upload(row["img"])
+        return insta_answer(c)
+
+    @app.post("/api/admin/instagram/<int:iid>/refresh")
+    @admin_required
+    def insta_refresh(iid):
+        c = conn()
+        row = get_insta(c, iid)
+        got = instagram.fetch(row["url"])
+        if not got["picture"]:
+            raise ApiError("Instagram didn't give us the picture. Please add a screenshot of the post instead.")
+        img = insta_picture(got["picture"])
+        c.execute("UPDATE insta_posts SET img=?, handle=CASE WHEN ?='' THEN handle ELSE ? END WHERE id=?",
+                  (img, got["handle"], got["handle"], iid))
+        if row["img"]:
+            remove_upload(row["img"])
+        return insta_answer(c)
+
+    @app.delete("/api/admin/instagram/<int:iid>")
+    @admin_required
+    def delete_insta(iid):
+        c = conn()
+        row = get_insta(c, iid)
+        c.execute("DELETE FROM insta_posts WHERE id=?", (iid,))
+        if row["img"]:
+            remove_upload(row["img"])
+        return insta_answer(c)
+
+    @app.post("/api/admin/instagram/order")
+    @admin_required
+    def order_insta():
+        ids = body().get("ids")
+        c = conn()
+        have = {r["id"] for r in c.execute("SELECT id FROM insta_posts")}
+        if not isinstance(ids, list) or set(ids) != have or len(ids) != len(have):
+            raise ApiError("The list changed meanwhile. Please refresh the page.")
+        for n, iid in enumerate(ids):
+            c.execute("UPDATE insta_posts SET sort=? WHERE id=?", (n, iid))
+        return insta_answer(c)
 
     # ---------- admin: dashboard ----------
 

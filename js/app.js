@@ -13,6 +13,7 @@ const MAX_QTY = 100000;
 // LIVE = products, prices and stock come from the shop server (admin panel).
 // Without a server (a static preview) the site uses js/data.js and orders go by WhatsApp only.
 let LIVE = false;
+let INSTA = { handle: "", profile: "", posts: [] };   // Instagram posts shown in the footer (from the shop server)
 let _shopLoading = null;
 function loadShop() {
   if (_shopLoading) return _shopLoading;
@@ -29,6 +30,7 @@ function loadShop() {
           PRODUCTS.splice(0, PRODUCTS.length, ...d.products);
           SLIDES.splice(0, SLIDES.length, ...(d.slides || []));
           if (d.defaultSlides) Object.assign(DEFAULT_SLIDES, d.defaultSlides);
+          if (d.instagram) INSTA = d.instagram;
           LIVE = true;
         }
       } catch (e) { /* no server: keep the built-in data */ }
@@ -111,9 +113,18 @@ function renderChrome(active) {
       </form>
     </header>`);
 
-  const social = [["Instagram", SETTINGS.instagram], ["Facebook", SETTINGS.facebook]].filter(s => s[1]);
+  // the Instagram link goes to the shop's page; a link to a single post in Settings is replaced by the page read from the posts
+  const igLink = SETTINGS.instagram && !/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\//.test(SETTINGS.instagram) ? SETTINGS.instagram : (INSTA.profile || SETTINGS.instagram);
+  const social = [["Instagram", igLink], ["Facebook", SETTINGS.facebook]].filter(s => s[1]);
+  const igPosts = (INSTA.posts || []).slice(0, 8);
+  const instaStrip = igPosts.length ? `
+      <div class="wrap insta">
+        <div class="insta-head"><h4>📸 See us on Instagram</h4>${igLink ? `<a href="${esc(igLink)}" target="_blank" rel="noopener">${INSTA.handle ? "@" + esc(INSTA.handle) : "Follow us"} →</a>` : ""}</div>
+        <div class="insta-grid">${igPosts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="ig${p.kind === "reel" ? " reel" : ""}"
+            aria-label="Open this ${p.kind === "reel" ? "reel" : "post"} on Instagram"><img src="${esc(p.img)}" alt="" loading="lazy" width="240" height="240">${p.kind === "reel" ? `<span class="play" aria-hidden="true">▶</span>` : ""}</a>`).join("")}</div>
+      </div>` : "";
   document.body.insertAdjacentHTML("beforeend", `
-    <footer>
+    <footer>${instaStrip}
       <div class="wrap fgrid">
         <div>
           <a href="index.html" class="logo"><img src="images/brand/icon.svg" alt="" width="44" height="44"><span>${esc(SETTINGS.shopName)}</span></a>

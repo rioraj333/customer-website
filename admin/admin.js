@@ -1496,7 +1496,30 @@ async function viewSettings() {
         <button class="btn" id="sbtn">Save settings</button>
       </form>
       ${can("password") ? PASSWORD_FORM : ""}
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>📸 Instagram posts in the footer</h2>
+      <p class="small muted" style="margin:-6px 0 12px">Their pictures show at the bottom of every page of the website. A visitor clicks one and it opens on Instagram.
+        In Instagram, open the post or reel → tap ⋯ (or the paper plane ✈) → <b>Copy link</b>, then paste it here.</p>
+      <form id="igf" class="filters" style="margin-bottom:12px"><input id="igurl" placeholder="https://www.instagram.com/reel/…" style="max-width:480px" autocomplete="off">
+        <button class="btn" id="igadd">+ Add post</button></form>
+      <p class="err" id="igerr"></p>
+      <div id="igposts" class="photos"><p class="muted small">Loading…</p></div>
     </div>`);
+  instaPosts();
+  $("#igf").onsubmit = async e => {
+    e.preventDefault(); $("#igerr").textContent = "";
+    const url = $("#igurl").value.trim();
+    if (!url) { $("#igerr").textContent = "Please paste the link of an Instagram post or reel."; return; }
+    const b = $("#igadd"); b.disabled = true; b.textContent = "Getting the picture…";
+    try {
+      const r = await api("POST", "/instagram", { url });
+      $("#igurl").value = "";
+      instaPosts(r);
+      if (r.note) $("#igerr").textContent = r.note; else toast("Post added ✓ It shows on the website now.");
+    } catch (x) { $("#igerr").textContent = x.message; }
+    finally { b.disabled = false; b.textContent = "+ Add post"; }
+  };
   guard($("#sf"));
   if (can("password")) bindPasswordForm();
   $("#sf").onsubmit = async e => {
@@ -1508,6 +1531,40 @@ async function viewSettings() {
     catch (x) { $("#serr").textContent = x.message; }
     finally { const b = $("#sbtn"); if (b) b.disabled = false; }
   };
+}
+
+// the Instagram posts card on the Settings page
+async function instaPosts(d) {
+  const el = $("#igposts");
+  if (!el) return;
+  try { d = d || await api("GET", "/instagram"); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  el.innerHTML = d.posts.length ? d.posts.map((p, i) => `
+    <div class="ph ig"><a class="img" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on Instagram"
+        style="${p.img ? `background-image:url('${esc(imgUrl(p.img))}')` : ""}">${p.kind === "reel" ? "<b>▶ Reel</b>" : ""}${p.img ? "" : `<span class="noimg">No picture yet</span>`}</a>
+      <label class="btn ghost sm igpic" title="Use your own picture, e.g. a screenshot of the post">${p.img ? "🖼 Change" : "🖼 Add picture"}<input type="file" accept="image/*" data-igpic="${p.id}" hidden></label>
+      <div class="acts"><button type="button" data-igmv="${i}" data-d="-1" title="Move left" ${i ? "" : "disabled"}>◀</button>
+        <button type="button" data-igrm="${p.id}" title="Delete">🗑</button>
+        <button type="button" data-igmv="${i}" data-d="1" title="Move right" ${i < d.posts.length - 1 ? "" : "disabled"}>▶</button></div></div>`).join("")
+    : `<p class="muted small">No posts yet. Paste a link above.</p>`;
+  el.querySelectorAll("[data-igrm]").forEach(b => b.onclick = async () => {
+    if (!confirm("Remove this post from the website footer? (It stays on Instagram.)")) return;
+    const r = await act(b, () => api("DELETE", `/instagram/${b.dataset.igrm}`), "Removed");
+    if (r) instaPosts(r);
+  });
+  el.querySelectorAll("[data-igmv]").forEach(b => b.onclick = async () => {
+    const ids = d.posts.map(x => x.id), i = +b.dataset.igmv, j = i + +b.dataset.d;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const r = await act(b, () => api("POST", "/instagram/order", { ids }));
+    if (r) instaPosts(r);
+  });
+  el.querySelectorAll("[data-igpic]").forEach(inp => inp.onchange = async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    if (f.size > PHOTO_MAX_BYTES) return toast("This picture file is too big. It must be under 12 MB.", true);
+    const fd = new FormData(); fd.append("photo", f);
+    const r = await act(null, () => api("POST", `/instagram/${inp.dataset.igpic}/image`, fd, true), "Picture saved ✓");
+    if (r) { $("#igerr").textContent = ""; instaPosts(r); }
+  });
 }
 
 const PASSWORD_FORM = `

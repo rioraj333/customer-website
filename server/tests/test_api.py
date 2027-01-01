@@ -1196,3 +1196,61 @@ def test_google_contacts_file_leaves_out_no_offers(client):
     assert lines[0].startswith("First Name,Last Name") and len(lines) == 3
     assert "Anu,Raj,Salem,* myContacts ::: " in t and ",Mobile,+919840033333" in t
     assert "Customer 5555" in t and "9840044444" not in t
+
+
+# ---------------------------------------------------------------- Instagram posts in the footer
+
+def jpeg_bytes(size=(640, 800)):
+    buf = io.BytesIO()
+    Image.new("RGB", size, (200, 80, 90)).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def test_instagram_links_are_checked(app_mod):
+    import instagram
+    assert instagram.parse("https://www.instagram.com/reel/DhiFK3jNnPH/?avpt=abc") == ("https://www.instagram.com/reel/DhiFK3jNnPH/", "reel")
+    assert instagram.parse("https://instagram.com/return_gifts_nellai/p/Cabc123/") == ("https://www.instagram.com/p/Cabc123/", "post")
+    for bad in ("https://www.instagram.com/return_gifts_nellai/", "https://evil.com/reel/abcdef/", "http://127.0.0.1/p/abcdef/"):
+        with pytest.raises(instagram.NotAPost):
+            instagram.parse(bad)
+
+
+def test_instagram_posts_in_the_footer(client, monkeypatch):
+    import instagram
+    got = {"picture": jpeg_bytes(), "handle": "return_gifts_nellai"}
+    monkeypatch.setattr(instagram, "fetch", lambda url: got)
+    h = login(client)
+    r = client.post("/api/admin/instagram", json={"url": "https://www.instagram.com/reel/DhiFK3jNnPH/?x=1"}, headers=h)
+    assert r.status_code == 201, r.get_json()
+    d = r.get_json()
+    assert d["note"] == "" and d["posts"][0]["img"].startswith("/uploads/") and d["posts"][0]["kind"] == "reel"
+    assert client.post("/api/admin/instagram", json={"url": "https://www.instagram.com/reel/DhiFK3jNnPH/"}, headers=h).status_code == 400
+    assert client.post("/api/admin/instagram", json={"url": "https://example.com/p/abcdef/"}, headers=h).status_code == 400
+
+    # no picture from Instagram: the post waits for a picture and is not shown yet
+    got = {"picture": None, "handle": ""}
+    d = client.post("/api/admin/instagram", json={"url": "https://www.instagram.com/p/Cabc123/"}, headers=h).get_json()
+    assert "Add picture" in d["note"] and d["posts"][0]["img"] == ""
+    shop = client.get("/api/shop").get_json()["instagram"]
+    assert shop["handle"] == "return_gifts_nellai" and shop["profile"] == "https://www.instagram.com/return_gifts_nellai/"
+    assert [p["url"] for p in shop["posts"]] == ["https://www.instagram.com/reel/DhiFK3jNnPH/"]
+
+    pid = d["posts"][0]["id"]
+    r = client.post(f"/api/admin/instagram/{pid}/image", data={"photo": (io.BytesIO(jpeg_bytes((500, 500))), "shot.jpg")},
+                    headers=h, content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    assert len(client.get("/api/shop").get_json()["instagram"]["posts"]) == 2
+    assert client.post(f"/api/admin/instagram/{pid}/refresh", headers=h).status_code == 400   # still no picture from Instagram
+
+    ids = [p["id"] for p in client.get("/api/admin/instagram", headers=h).get_json()["posts"]]
+    assert client.post("/api/admin/instagram/order", json={"ids": ids[::-1]}, headers=h).status_code == 200
+    assert client.get("/api/shop").get_json()["instagram"]["posts"][0]["url"] == "https://www.instagram.com/reel/DhiFK3jNnPH/"
+    assert client.delete(f"/api/admin/instagram/{pid}", headers=h).status_code == 200
+    assert len(client.get("/api/admin/instagram", headers=h).get_json()["posts"]) == 1
+
+
+def test_instagram_needs_settings_page(client):
+    h = login(client)
+    client.post("/api/admin/users", json={"username": "ravi", "password": "staffpass1", "role": "staff", "pages": ["orders"]}, headers=h)
+    login_as(client, "ravi", "staffpass1")
+    assert client.get("/api/admin/instagram").status_code == 403

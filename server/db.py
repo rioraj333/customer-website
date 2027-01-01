@@ -214,7 +214,20 @@ CREATE TABLE customers (
 )
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10]  # add new SQL strings here for future changes; never edit old ones
+# V11: Instagram posts and reels shown as pictures in the website footer (a click opens them on Instagram)
+SCHEMA_V11 = """
+CREATE TABLE insta_posts (
+    id         INTEGER PRIMARY KEY,
+    url        TEXT NOT NULL UNIQUE,
+    kind       TEXT NOT NULL DEFAULT 'post',   -- post | reel
+    img        TEXT NOT NULL DEFAULT '',       -- /uploads/... picture, '' = not found yet
+    handle     TEXT NOT NULL DEFAULT '',       -- the Instagram account, read from the post
+    sort       INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+)
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11]  # add new SQL strings here for future changes; never edit old ones
 
 # SAMPLE DETAILS: replace in the admin panel (Settings) once the client sends the real ones.
 DEFAULT_SETTINGS = {
