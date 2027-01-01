@@ -1184,3 +1184,15 @@ def test_offer_counts_before_any_offer_is_saved(client):
     client.post(f"/api/admin/customers/{cid}/offer-sent", headers=h)
     d = client.get("/api/admin/customers", headers=h).get_json()
     assert d["counts"]["sent"] == 1 and d["counts"]["todo"] == 0
+
+
+def test_google_contacts_file_leaves_out_no_offers(client):
+    h = login(client)
+    client.post("/api/admin/customers", json={"name": "Anu Raj", "phone": "9840033333", "city": "Salem"}, headers=h)
+    client.post("/api/admin/customers", json={"name": "Stop Me", "phone": "9840044444", "noOffers": True}, headers=h)
+    client.post("/api/admin/customers", json={"phone": "9840055555"}, headers=h)
+    t = client.get("/api/admin/customers/export?format=google", headers=h).get_data(as_text=True)
+    lines = t.strip().splitlines()
+    assert lines[0].startswith("First Name,Last Name") and len(lines) == 3
+    assert "Anu,Raj,Salem,* myContacts ::: " in t and ",Mobile,+919840033333" in t
+    assert "Customer 5555" in t and "9840044444" not in t

@@ -125,7 +125,8 @@ Everyone who orders on the website is added here by itself (one line per phone n
 - **Send an offer on WhatsApp:** write the offer in **📣 Offer message** and click **Save message**. `{name}` becomes the customer's first name, `{shop}` the shop name, `{link}` the website. Then click **💬 Send offer** next to a customer: WhatsApp opens with the message ready, tap Send. The customer moves from "Offer not sent" to "Offer sent".
 - **Next offer:** change the message and click **✨ Start a new offer**. Everyone shows as "Offer not sent" again.
 - **Someone replies STOP:** open the customer and tick **Doesn't want offers**. They get no Send offer button any more.
-- **Many customers at once:** ⬇ Download for Excel gives the list (the tab and search you are on). Use it for WhatsApp Business broadcast lists, or upload it to an email tool like Brevo or Mailchimp.
+- **Send to everyone at once (free):** Customers → **📣 Bulk send (broadcast)**. Download the Google Contacts file, import it at contacts.google.com (same Google account as the shop phone), then in WhatsApp Business make a **New broadcast** list (up to 256 people) and send the offer. Only customers who saved the shop number receive broadcasts.
+- **Other tools:** ⬇ Download for Excel gives the list (the tab and search you are on). Use it for WhatsApp Business broadcast lists, or upload it to an email tool like Brevo or Mailchimp.
 - Send offers only to people who bought from you or agreed to hear from you, 1–2 times a month, so WhatsApp doesn't block the number.
 
 ## Users (👥, owner only)

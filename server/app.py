@@ -962,6 +962,8 @@ def register_routes(app):
         rows = pick_customers(customer_list(c), request.args.get("show", ""), request.args.get("q", "").strip(), offer["since"])
         buf = io.StringIO()
         w = csv.writer(buf)
+        if request.args.get("format") == "google":
+            return google_contacts(rows, buf, w)
         w.writerow(["Name", "Phone", "WhatsApp", "Email", "City", "Orders", "Total spent (Rs)", "Last order", "Wants offers",
                     "Offer sent", "From", "Notes"])
         date = lambda t: datetime.datetime.fromtimestamp(t).strftime("%d-%m-%Y") if t else ""
@@ -973,6 +975,21 @@ def register_routes(app):
                         safe(r["notes"])])
         name = f"customers-{today().isoformat()}.csv"
         return app.response_class("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                                  headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+    def google_contacts(rows, buf, w):
+        """A file for contacts.google.com → Import: the customers reach the shop phone's contacts (and WhatsApp).
+        Customers who don't want offers are left out. Every contact gets the label '<shop> customers'."""
+        label = f"{db.get_settings(conn()).get('shopName') or 'Shop'} customers".replace(":::", " ")
+        w.writerow(["First Name", "Last Name", "Notes", "Labels", "E-mail 1 - Label", "E-mail 1 - Value", "Phone 1 - Label", "Phone 1 - Value"])
+        for r in rows:
+            if r["noOffers"]:
+                continue
+            parts = r["name"].split(" ", 1) if r["name"] else ["Customer " + r["phone"][-4:]]
+            w.writerow([parts[0], parts[1] if len(parts) > 1 else "", r["city"], f"* myContacts ::: {label}",
+                        "Home" if r["email"] else "", r["email"], "Mobile", "+" + r["wa"]])
+        name = f"google-contacts-{today().isoformat()}.csv"
+        return app.response_class(buf.getvalue(), mimetype="text/csv",
                                   headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
     def customer_fields(data):

@@ -317,3 +317,5 @@ a.stat:hover{border-color:var(--rose)}
 .photo-errs ul{margin:6px 0 0 18px;display:grid;gap:6px}
 .photo-errs li b{font-weight:600;overflow-wrap:anywhere}
 #pdate{width:auto;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.bsteps{margin:14px 0 0 20px;display:grid;gap:12px}
+.bsteps a:not(.btn){color:var(--rose);text-decoration:underline}

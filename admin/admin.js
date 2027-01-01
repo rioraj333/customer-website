@@ -236,6 +236,7 @@ async function route() {
     if (parts[0] === "users") return viewUsers();
     if (parts[0] === "password") return viewPassword();
     if (parts[0] === "customers" && parts[1] === "import") return viewCustomerImport();
+    if (parts[0] === "customers" && parts[1] === "broadcast") return viewBroadcast();
     if (parts[0] === "customers" && parts[1]) return viewCustomer(parts[1] === "new" ? null : +parts[1]);
     if (parts[0] === "customers") return viewCustomers(new URLSearchParams(h.split("?")[1] || ""));
     if (parts[0] === "orders" && parts[1] && parts[2] === "print") return viewSlip(+parts[1]);
@@ -1647,6 +1648,7 @@ async function viewCustomers(qs) {
       <span class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
         <a class="btn ghost" href="#/customers/import">⬆ Import old customers</a>
         <a class="btn ghost" href="/api/admin/customers/export?${query}" download>⬇ Download for Excel</a>
+        <a class="btn ghost" href="#/customers/broadcast">📣 Bulk send (broadcast)</a>
         <a class="btn" href="#/customers/new">+ Add customer</a></span></div>
     <form class="card" id="offf" style="margin-bottom:16px">
       <h2>📣 Offer message</h2>
@@ -1757,6 +1759,45 @@ async function viewCustomer(id) {
   if (del) del.onclick = async () => {
     if (!confirm(`Delete ${c.name || c.phone} from the customer list?`)) return;
     if (await act(del, () => api("DELETE", `/customers/${id}`), "Customer deleted")) { markSaved($("#cuf")); location.hash = "#/customers"; }
+  };
+}
+
+// sending one offer to many customers at once with a WhatsApp Business broadcast list
+async function viewBroadcast() {
+  document.title = "Bulk send | Shop admin";
+  const d = await api("GET", "/customers?per=1");
+  const ready = d.counts.all - d.counts.stop;
+  const shopNo = SETTINGS.whatsapp ? "+" + SETTINGS.whatsapp.replace(/^91(\d{10})$/, "91 $1").replace(/ (\d{5})(\d{5})$/, " $1 $2") : "the shop number";
+  const msg = offerText(d.offer.message, { name: "" }).replace(/^Hi there/, "Hi");
+  shell("customers", `
+    <a class="back" href="#/customers">← All customers</a>
+    <div class="top"><h1>Send an offer to everyone</h1></div>
+    <div class="card steps" style="max-width:760px">
+      <p>Send one offer to all <b>${ready}</b> customers at once with a <b>WhatsApp Business broadcast</b>. It's free. One list holds up to 256 people${ready > 256 ? `, so make ${Math.ceil(ready / 256)} lists` : ""}.</p>
+      <ol class="bsteps">
+        <li><b>Download the contacts file</b> (customers who said STOP are left out):<br>
+          <a class="btn" style="margin-top:8px" href="/api/admin/customers/export?format=google" download>⬇ Download for Google Contacts</a></li>
+        <li>On a computer, open <a href="https://contacts.google.com" target="_blank" rel="noopener"><b>contacts.google.com</b></a> with the <b>same Google account as the shop phone</b>.
+          Click <b>Import</b> → choose the file → Import. They get the label "<b>${esc(SETTINGS.shopName || "Shop")} customers</b>".</li>
+        <li>On the shop phone, wait a few minutes for the contacts to sync. If Google asks, <b>Merge</b> duplicates.</li>
+        <li>In <b>WhatsApp Business</b>: tap ⋮ → <b>New broadcast</b> → tick the customers (up to 256) → ✓. Give the list a name like "Offers".</li>
+        <li>Open the list and send your offer photo and message. Each customer gets it as a normal private chat. Next time, just open the same list again.</li>
+      </ol>
+      <h2 style="margin-top:18px">Your offer message</h2>
+      <p class="small muted">From the Customers page. Copy it and paste it in WhatsApp. (In a broadcast every customer gets the same text, so the name is left out.)</p>
+      <textarea id="bmsg" rows="6" readonly>${esc(msg)}</textarea>
+      <div class="btns" style="display:flex;gap:10px;margin-top:8px"><button class="btn ghost" id="bcopy">📋 Copy message</button>
+        <a class="btn ghost" href="#/customers">✎ Change the message</a></div>
+      <div class="note" style="margin-top:18px;padding:12px 14px;border-radius:10px;background:var(--gold-soft)">
+        <b>⚠️ Important:</b> a customer receives the broadcast <b>only if they saved the shop's number (${esc(shopNo)})</b> in their phone.
+        Ask customers to save it: write "Save our number for offers" on bills and packets, and say it when you confirm an order.
+        Customers who haven't saved it: send them the offer one by one with the 💬 Send offer button.
+      </div>
+      <p class="small muted" style="margin-top:12px">Send offers 1–2 times a month. Too many messages, or many people tapping "Report", can get the shop number blocked by WhatsApp.</p>
+    </div>`);
+  $("#bcopy").onclick = async () => {
+    try { await navigator.clipboard.writeText($("#bmsg").value); toast("Message copied ✓"); }
+    catch (e) { $("#bmsg").select(); toast("Press Ctrl+C (or long-press → Copy) to copy.", true); }
   };
 }
 
