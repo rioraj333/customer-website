@@ -6,6 +6,8 @@ After=network.target
 User=saiboutique
 Group=saiboutique
 WorkingDirectory=/opt/saiboutique/app
+# dates (sales, slides, needed-by dates) follow Indian time
+Environment=TZ=Asia/Kolkata
 EnvironmentFile=/etc/saiboutique.env
 ExecStart=/opt/saiboutique/venv/bin/gunicorn --preload --workers 2 --bind 127.0.0.1:8001 --access-logfile - --error-logfile - app:app
 Restart=always

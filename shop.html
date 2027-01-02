@@ -35,19 +35,22 @@
 loadShop().then(() => {
   renderChrome("shop");
   let cat = catBySlug(param("cat")) ? param("cat") : "";
+  let fest = param("show") === "festival" && PRODUCTS.some(p => p.festival);   // the festival section from the admin
+  const festName = SETTINGS.festivalTitle || "Festival collection";
   const q = document.getElementById("q"), sort = document.getElementById("sort");
   q.value = param("q") || "";
 
   function render() {
     const c = catBySlug(cat);
-    document.getElementById("title").textContent = c ? c.name : "Our collection";
-    document.getElementById("sub").textContent = c ? c.note : "Sarees, chudithars, salwar suits and more";
-    document.title = (c ? c.name : "Shop") + " | Sai Boutique";
+    document.getElementById("title").textContent = fest ? festName : c ? c.name : "Our collection";
+    document.getElementById("sub").textContent = fest ? SETTINGS.festivalNote || "" : c ? c.note : "Sarees, chudithars, salwar suits and more";
+    document.title = `${fest ? festName : c ? c.name : "Shop"} | ${SETTINGS.shopName}`;
     document.getElementById("filters").innerHTML = [{ slug: "", name: "All" }, ...CATEGORIES].map(x =>
-      `<button class="chip ${x.slug === cat ? "on" : ""}" onclick="setCat('${x.slug}')">${x.name}</button>`).join("");
+      `<button class="chip ${x.slug === cat && !fest ? "on" : ""}" onclick="setCat('${esc(x.slug)}')">${esc(x.name)}</button>`).join("")
+      + (fest ? `<button class="chip on">${esc(festName)}</button>` : "");
 
     const words = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    let list = PRODUCTS.filter(p => !cat || p.cat === cat).filter(p => {
+    let list = PRODUCTS.filter(p => fest ? p.festival : !cat || p.cat === cat).filter(p => {
       const hay = [p.name, p.colour, p.fabric, p.desc, catBySlug(p.cat)?.name].join(" ").toLowerCase();
       return words.every(w => hay.includes(w));
     });
@@ -59,10 +62,10 @@ loadShop().then(() => {
     document.getElementById("grid").innerHTML = list.length ? list.map(productCard).join("") :
       `<p class="empty">No products match. <a href="#" onclick="document.getElementById('q').value='';setCat('');return false">Show everything</a> or <a href="${waLink("Hello! I'm looking for: " + q.value)}" target="_blank" rel="noopener">ask us on WhatsApp</a>.</p>`;
 
-    const u = new URLSearchParams(); if (cat) u.set("cat", cat); if (q.value) u.set("q", q.value);
+    const u = new URLSearchParams(); if (fest) u.set("show", "festival"); else if (cat) u.set("cat", cat); if (q.value) u.set("q", q.value);
     history.replaceState(null, "", "shop.html" + (u.toString() ? "?" + u : ""));
   }
-  window.setCat = s => { cat = s; render(); };
+  window.setCat = s => { cat = s; fest = false; render(); };
   q.addEventListener("input", render);
   sort.addEventListener("change", render);
   render();

@@ -83,7 +83,7 @@ NEW_SITE="$SITE_DIR.new"
 rm -rf "$NEW_SITE"; mkdir -p "$NEW_SITE"
 cp -a "$SRC/." "$NEW_SITE/"
 # Never publish server code, scripts, notes or hidden files
-rm -rf "$NEW_SITE/server" "$NEW_SITE/deploy" "$NEW_SITE/README.md" "$NEW_SITE"/.[!.]* 2>/dev/null || true
+rm -rf "$NEW_SITE/server" "$NEW_SITE/deploy" "$NEW_SITE"/*.md "$NEW_SITE"/.[!.]* 2>/dev/null || true
 chown -R www-data:www-data "$NEW_SITE"
 find "$NEW_SITE" -type d -exec chmod 755 {} +
 find "$NEW_SITE" -type f -exec chmod 644 {} +

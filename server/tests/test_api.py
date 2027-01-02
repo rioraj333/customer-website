@@ -264,7 +264,7 @@ def test_order_flow_status_payment_and_dashboard(client):
     client.post("/api/orders", json={"customer": customer(), "items": [{"id": 1, "qty": 1}]})
     h = login(client)
     d = client.get("/api/admin/dashboard").get_json()
-    assert d["counts"]["New"] == 1 and d["today"]["amount"] == 8999 and d["unpaid"]["orders"] == 1
+    assert d["counts"]["New"] == 1 and d["today"]["amount"] == 0 and d["unpaid"] == {"orders": 1, "amount": 8999}
     oid = d["recent"][0]["id"]
     assert client.post(f"/api/admin/orders/{oid}/status", json={"status": "Delivered"}, headers=h).status_code == 400
     for st in ["Confirmed", "Packed", "Shipped", "Delivered"]:
@@ -273,7 +273,8 @@ def test_order_flow_status_payment_and_dashboard(client):
     o = r.get_json()
     assert o["payment_status"] == "Paid" and o["payment_method"] == "UPI"
     assert any("Delivered" in e["text"] for e in o["events"])
-    assert client.get("/api/admin/dashboard").get_json()["unpaid"]["orders"] == 0
+    d = client.get("/api/admin/dashboard").get_json()
+    assert d["unpaid"]["orders"] == 0 and d["today"]["amount"] == 8999  # a sale counts once it is paid
     assert client.get("/api/admin/orders?status=Delivered").get_json()["orders"][0]["id"] == oid
     assert client.get("/api/admin/orders?q=Priya").get_json()["orders"]
 

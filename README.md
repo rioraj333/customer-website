@@ -6,7 +6,7 @@ Website, online shop and admin panel for Sai Boutique (sarees, chudithars, salwa
 | Folder | What it is |
 |---|---|
 | `index.html`, `shop.html`, `product.html`, `checkout.html`, `about.html`, `contact.html`, `404.html`, `css/`, `js/`, `images/` | the customer website |
-| `admin/` | the owner's admin panel (`/admin/`): orders, products, photos, stock, settings |
+| `admin/` | the owner's admin panel (`/admin/`): orders, customers, sales report, products, stock, categories, slides, delivery, settings, staff logins |
 | `server/` | the shop server (Python, Flask + SQLite): saves orders, keeps stock, serves products to the site |
 | `deploy/` | hosting kit for a VPS. See `deploy/DEPLOY.md` |
 | `ADMIN-GUIDE.md` | how the shop owner uses the admin |
