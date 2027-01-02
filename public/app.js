@@ -2,19 +2,14 @@
 const WHATSAPP = '918667552502'; // country code + number, digits only
 // Real photos: put files in public/photos and name them here. Rooms use the exact room name.
 // Example: rooms: { 'Deluxe Suite': 'deluxe.jpg' }, gallery: [['front.jpg', 'The hotel at night']]
-const PHOTOS = { rooms: {}, gallery: [] };
+const PHOTOS = { page: {}, rooms: {}, gallery: [] };
 let rooms = [], picked = null, asked = 0, busy = false;
 
-// Computer-made room pictures, chosen by the beds in the room
-const PICS = { KK: ['kk'], KD: ['kd'], D: ['d'], Q: ['q', 'q2'] };
-const pic = (r, i) => {
-  if (PHOTOS.rooms[r.name]) return '/photos/' + PHOTOS.rooms[r.name];
-  const set = PICS[r.beds] || (r.beds.length > 1 ? PICS.KK : PICS.D), same = rooms.slice(0, i).filter(x => x.beds === r.beds).length;
-  return `/images/${set[same % set.length]}.webp`;
-};
+const pic = r => PHOTOS.rooms[r.name] ? `<img src="/photos/${esc(PHOTOS.rooms[r.name])}" alt="">` : `<i>${bedText(r.beds)}<small>Photo coming soon</small></i>`;
+document.querySelectorAll('[data-photo]').forEach(im => { const f = PHOTOS.page[im.dataset.photo]; if (f) { im.src = '/photos/' + f; im.hidden = false; } });
 $('photos').hidden = !PHOTOS.gallery.length; $('drawn').hidden = !!Object.keys(PHOTOS.rooms).length;
 $('gallery').innerHTML = PHOTOS.gallery.map(([f, t]) => `<img src="/photos/${esc(f)}" alt="${esc(t)}" loading="lazy">`).join('');
-$('five').innerHTML = [1, 1, 1, 1, .8].map((f, i) => `<svg viewBox="0 0 24 24"><defs><linearGradient id="st${i}"><stop offset="${f}" stop-color="#8f4f16"/><stop offset="${f}" stop-color="#e3d6c8"/></linearGradient></defs><path fill="url(#st${i})" d="M12 2l3 7 7 .6-5.400 4.800L18.300 22 12 18l-6.300 4 1.700-7.600L2 9.600 9 9z"/></svg>`).join('');
+$('five').innerHTML = [1, 1, 1, 1, .8].map((f, i) => `<svg viewBox="0 0 24 24"><defs><linearGradient id="st${i}"><stop offset="${f}" stop-color="#cfae68"/><stop offset="${f}" stop-color="#4b7061"/></linearGradient></defs><path fill="url(#st${i})" d="M12 2l3 7 7 .6-5.400 4.800L18.300 22 12 18l-6.300 4 1.700-7.600L2 9.600 9 9z"/></svg>`).join('');
 const top = () => $('bar').classList.toggle('on', scrollY > 40); addEventListener('scroll', top, { passive: true }); top();
 $('guests').innerHTML = Array.from({ length: 12 }, (_, i) => `<option${i === 1 ? ' selected' : ''}>${i + 1}</option>`).join('');
 $('count').innerHTML = Array.from({ length: 5 }, (_, i) => `<option>${i + 1}</option>`).join('');
@@ -39,8 +34,8 @@ const draw = () => {
   if (!rooms.some(r => r.id === picked && fits(r))) picked = rooms.find(fits)?.id ?? null;
   $('list').innerHTML = rooms.map((r, i) => {
     const ok = fits(r), why = !r.free ? 'Full on these dates' : r.free < qty() ? `Only ${r.free} left` : !ok ? `Sleeps ${r.sleeps} in each room` : r.id === picked ? 'Selected' : r.free === 1 ? 'Last room' : '';
-    return `<label class="room${ok ? '' : ' full'}"><input type="radio" name="room" id="room-${r.id}" value="${r.id}"${r.id === picked ? ' checked' : ''}${ok ? '' : ' disabled'}><span class="pic"><img src="${esc(pic(r, i))}" alt=""></span><span class="info"><span><h3>${esc(r.name)}</h3><small>${bedText(r.beds)}${r.sleeps ? ', sleeps ' + r.sleeps : ''}</small></span><span class="rate"><b>${inr(r.rate)}</b>per night</span></span><span class="flag${why === 'Selected' ? ' pick' : ''}">${why}</span></label>`;
-  }).join('');
+    return `<label class="room${ok ? '' : ' full'}"><input type="radio" name="room" id="room-${r.id}" value="${r.id}"${r.id === picked ? ' checked' : ''}${ok ? '' : ' disabled'}><span class="pic">${pic(r)}</span><span class="info"><span><h3>${esc(r.name)}</h3><small>${bedText(r.beds)}${r.sleeps ? ', sleeps ' + r.sleeps : ''}</small></span><span class="rate"><b>${inr(r.rate)}</b>per night</span></span><span class="flag${why === 'Selected' ? ' pick' : ''}">${why}</span></label>`;
+  }).join('') + (picked === null ? '' : `<div id="next"><p>Your choice</p><h3>${esc(rooms.find(r => r.id === picked).name)}</h3><a class="btn gold" href="#you">Enter your details</a></div>`);
   $('wait').textContent = rooms.length && picked === null ? 'No room fits these dates and guests. Try other dates, or call us.' : '';
   summary();
 };
