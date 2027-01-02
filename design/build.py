@@ -71,4 +71,5 @@ faq=[('What time can I check in and check out?','Check-in starts at 12 PM and ch
 faqH=''.join(f'<details{" open" if i==0 else ""}><summary>{q}</summary><p>{a}</p></details>' for i,(q,a) in enumerate(faq))
 t=(HERE/'page.html').read_text(encoding='utf-8')
 for k,v in dict(HERO=hero,TEMPLE=temple,HAS=hasH,FAQ=faqH).items(): t=t.replace('{{'+k+'}}',v)
-(HERE.parent/'public/index.html').write_text(t,encoding='utf-8'); print(len(t))
+(HERE.parent/'public/index.html').write_text(t,encoding='utf-8'); 
+a=(HERE/'admin.html').read_text(encoding='utf-8').replace('{{HERO}}',hero); (HERE.parent/'public/admin.html').write_text(a,encoding='utf-8'); print(len(t),len(a))

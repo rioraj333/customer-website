@@ -43,6 +43,7 @@ const load = async types => { try { D = await api('admin/data?from=' + from); fr
 
 for (const b of tabs) b.addEventListener('click', () => go(b.dataset.t));
 $('login').addEventListener('submit', async e => { e.preventDefault(); try { await api('admin/login', { password: $('pw').value }); $('pw').value = ''; $('pwErr').textContent = ''; await load(true); } catch (x) { $('pwErr').textContent = x.message; } });
+$('eye').addEventListener('click', () => { const on = $('pw').type === 'password'; $('pw').type = on ? 'text' : 'password'; $('eye').textContent = on ? 'Hide' : 'Show'; $('eye').setAttribute('aria-pressed', on); });
 $('logout').addEventListener('click', async () => { try { await api('admin/logout', {}); location.reload(); } catch (e) { fail(e); } });
 $('refresh').addEventListener('click', () => load());
 $('q').addEventListener('input', drawList); $('f').addEventListener('change', drawList);

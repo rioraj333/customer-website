@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Staff bookings, Amuthan Elite Rooms</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Arima:wght@700&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#0a4a52;--deep:#06343b;--ink:#142a2d;--soft:#4b6265;--line:#cfdcdc;--sun:#ffc233;--mist:#e8f3f1;--red:#a3180f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);color-scheme:light;font:16px/1.5 Mukta,system-ui,sans-serif}
+h1,h2{font-family:Arima,Georgia,serif;line-height:1.1;margin:0}h1{font-size:24px}h2{font-size:28px}h3{margin:0 0 8px;font-size:18px}p{margin:0}
+header{background:var(--deep);color:#fff;padding:12px max(3vw,16px);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}header h1{margin-right:auto}
+.tabs{background:var(--teal);padding:0 max(3vw,16px);display:flex;overflow-x:auto;gap:4px}
+.tabs button{flex:none;background:none;border:0;border-bottom:4px solid transparent;color:#fff;font:600 16px Mukta,sans-serif;padding:12px 14px 9px;cursor:pointer}.tabs [aria-selected=true]{border-color:var(--sun)}
+main{padding:28px max(3vw,16px) 60px;max-width:1320px;margin:auto}section{display:grid;gap:20px}
+.btn{min-height:44px;padding:6px 16px;border:0;border-radius:8px;background:var(--sun);color:#2b1a00;font:700 16px Mukta,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.line{background:#fff;color:var(--teal);box-shadow:inset 0 0 0 2px var(--teal)}.btn.red{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}header .btn{min-height:40px}
+:focus-visible{outline:3px solid #c97b00;outline-offset:2px}
+input,select{width:100%;min-height:44px;padding:6px 10px;border:1.5px solid #8aa3a5;border-radius:8px;font:16px Mukta,sans-serif;background:#fff;color:var(--ink)}input[type=checkbox]{width:22px;min-height:22px}
+label{display:grid;gap:3px;font-weight:600}.err{color:var(--red);font-weight:600}.err:empty{display:none}
+#login{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:stretch;padding:clamp(12px,2vw,28px);background:#04252d;overflow:hidden}
+#login .scene{position:absolute;inset:0;width:100%;height:100%}
+.glass{position:relative;background:#ffffffb8;-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3);border:1px solid #ffffffb0;box-shadow:0 20px 60px #04252d66}
+.panel{width:min(460px,100%);border-radius:28px;padding:clamp(24px,4vw,48px);display:grid;gap:20px;align-content:center}
+.panel a{color:var(--teal);font-weight:600}.brand{justify-self:start;background:#04252d;color:#fff;border-radius:12px;padding:8px 18px;font:700 20px Arima,serif}.brand b{color:var(--sun)}
+.panel h1{font-size:clamp(34px,4vw,46px)}.panel .btn{min-height:54px;border-radius:12px;background:#04252d;color:#fff;font-size:18px}.panel .btn:hover{background:#0a4a52}
+.pw{position:relative;display:block}.pw input{min-height:54px;border-radius:12px;padding-right:76px;background:#ffffffd9}.pw button{position:absolute;right:5px;top:5px;height:44px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--teal);font:700 16px Mukta,sans-serif;cursor:pointer}
+.cap{align-self:flex-end;margin-left:auto;border-radius:20px;padding:20px 26px;max-width:370px;display:grid;gap:4px}.cap strong{font:700 25px/1.15 Arima,serif}
+.tw{animation:tw 3.5s ease-in-out infinite alternate}.glint{animation:gl 5s ease-in-out infinite alternate}@keyframes tw{to{opacity:.2}}@keyframes gl{to{transform:translateX(26px)}}
+@media(max-width:860px){.cap{display:none}#login{align-items:flex-end;padding:12px}#login .panel{width:100%;max-width:520px;margin:auto auto 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}.top>div{display:flex;gap:10px;flex-wrap:wrap}.top select,.top input{width:auto}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.cols h3 b{font-size:30px;margin-right:8px}
+.b{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,1.2fr) auto;gap:6px 20px;align-items:start}
+.cols .b{grid-template-columns:minmax(0,1fr)}.b strong{font-size:18px;overflow-wrap:anywhere}.b small{display:block;font-size:15px;color:var(--soft);overflow-wrap:anywhere}.acts{display:flex;gap:8px;flex-wrap:wrap}
+.tag{display:inline-block;padding:1px 9px;border-radius:5px;font-weight:700;font-size:14px;background:var(--mist);color:var(--teal)}.tag.new{background:var(--sun);color:#2b1a00}.tag.cancelled{background:#eee;color:#555}.tag.blocked{background:#4b6265;color:#fff}
+.scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:3px;width:100%}th{font-weight:600;font-size:14px;padding:4px}th:first-child{position:sticky;left:0;background:#fff;text-align:left;min-width:120px;font-size:16px}td{text-align:center;height:46px;min-width:46px;border-radius:5px;font-weight:700;background:var(--mist);color:var(--teal)}td.no{background:var(--teal);color:#fff}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;align-items:end}.form .err{grid-column:1/-1}
+.type{border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;grid-template-columns:2fr repeat(3,1fr);gap:12px;align-items:end}.type .beds{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.type .end{grid-column:1/-1;display:flex;gap:16px;align-items:center;flex-wrap:wrap}.type .end label{display:flex;gap:8px;align-items:center}
+.empty{color:var(--soft)}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}.b{grid-template-columns:minmax(0,1fr)}.type{grid-template-columns:1fr 1fr}.type .beds{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<form id="login" hidden>{{HERO}}
+<div class="panel glass"><span class="brand"><b lang="ta">அமுதன்</b> Elite Rooms</span>
+<div><h1>Welcome back</h1><p>Sign in to manage bookings and rooms.</p></div>
+<label for="pw">Staff password<span class="pw"><input id="pw" type="password" autocomplete="current-password"><button type="button" id="eye" aria-pressed="false">Show</button></span></label>
+<p class="err" id="pwErr" role="alert"></p><button class="btn">Sign in</button><p><a href="/">Go to the guest website</a></p></div>
+<div class="cap glass"><strong>Every guest looked after</strong><span>Confirm bookings, see today’s arrivals and keep rates up to date.</span></div></form>
+<div id="app" hidden>
+<header><h1>Amuthan bookings</h1><span id="fresh" role="status"></span><button class="btn" id="refresh">Refresh</button><button class="btn line" id="logout">Sign out</button></header>
+<div class="tabs" role="tablist"><button role="tab" data-t="today">Today</button><button role="tab" data-t="list">Bookings</button><button role="tab" data-t="cal">Calendar</button><button role="tab" data-t="add">Add or block</button><button role="tab" data-t="types">Rooms and rates</button></div>
+<main><p class="err" id="err" role="alert"></p>
+<section id="today"><h2 id="tday"></h2><div><h3 id="newN"></h3><div id="newL"></div></div><div class="cols"><div><h3 id="arrN"></h3><div id="arr"></div></div><div><h3 id="stayN"></h3><div id="stayL"></div></div><div><h3 id="depN"></h3><div id="dep"></div></div></div></section>
+<section id="list"><div class="top"><h2>Bookings</h2><div><label>Search<input id="q" placeholder="Name, phone or code"></label><label>Show<select id="f"><option value="up">Upcoming</option><option value="new">Waiting</option><option value="past">Past 60 days</option><option value="cancelled">Cancelled</option><option value="all">All</option></select></label></div></div><div id="rows"></div></section>
+<section id="cal"><div class="top"><h2>Rooms free each night</h2><div><button class="btn line" id="prev">Earlier</button><button class="btn line" id="next">Later</button></div></div><div class="scroll"><table id="grid"></table></div><p class="empty">A dark box means that room is full that night.</p></section>
+<section id="add"><h2>Add a booking or block rooms</h2><p>Use this for phone, walk-in and travel site bookings, so the website never sells the same room. Block rooms for repairs.</p>
+<form class="form" id="addF"><label>What<select id="aKind"><option value="">Booking</option><option value="blocked">Block rooms</option></select></label><label>Room type<select id="aType"></select></label><label>Rooms<input id="aQty" type="number" min="1" value="1"></label><label>Check-in<input id="aIn" type="date"></label><label>Check-out<input id="aOut" type="date"></label><label class="g">Guests<input id="aGuests" type="number" min="1" value="2"></label><label class="g">Guest name<input id="aName"></label><label class="g">Mobile number<input id="aTel" type="tel"></label><label>Note<input id="aNote" maxlength="300"></label><p class="err" id="aErr" role="alert"></p><button class="btn">Save</button></form></section>
+<section id="types"><h2>Rooms and rates</h2><p>Changes show on the website at once. Bookings already made keep their price.</p><div id="tl" style="display:grid;gap:14px"></div></section>
+</main></div>
+<script src="/shared.js"></script><script src="/admin.js"></script></body></html>
