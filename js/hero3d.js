@@ -1,7 +1,7 @@
 /* Home page hero: one outfit at a time inside a temple-arch frame. The whole
    background takes the outfit's colour, the arch turns in 3D to the next outfit,
    and the colour swatches on the right jump straight to any outfit. */
-(function () {
+window.startHero = function () {
   const SLIDES = [
     { id: 1, t1: "Woven for", t2: "your big day.",  img: "images/products/kanchipuram-silk-maroon.jpg", video: "video/kanchipuram-maroon.mp4",      bg: "#7a1424", cat: "Wedding silk",  name: "Kanchipuram Pure Silk, Maroon", price: 8999, sw: "#9b1b30" },
     { id: 2, t1: "Light as", t2: "a peacock feather.",  img: "images/products/soft-silk-teal.jpg", video: "video/soft-silk-teal.mp4",               bg: "#0f4a4a", cat: "Soft silk",     name: "Soft Silk Saree, Peacock Teal", price: 3499, sw: "#13706b" },
@@ -11,16 +11,16 @@
     { id: 8, t1: "Navy nights,", t2: "golden threads.",  img: "images/products/embroidered-suit-navy.jpg", cut: "images/hero/embroidered-suit-navy-cut.webp", video: "video/embroidered-navy.mp4",        bg: "#1d2a52", cat: "Embroidered",   name: "Embroidered Salwar Suit, Navy", price: 2499, sw: "#2c3f7a" },
   ];
   const root = document.getElementById("silk");
-  if (!root) return;
+  if (!root) return () => {};
   const stage = root.querySelector(".sk-stage"), card = root.querySelector(".sk-card");
   const sws = root.querySelector(".sk-swatches"), title = root.querySelector(".sk-title");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const N = SLIDES.length, DELAY = 5000;
-  let cur = 0, timer = null, paused = false;
+  let cur = 0, timer = null, paused = false, stopped = false;
 
   // live prices from the shop, if it has them
   const priceOf = s => {
-    const p = (window.PRODUCTS || []).find(p => p.id === s.id);
+    const p = (typeof PRODUCTS === "undefined" ? [] : PRODUCTS).find(p => p.id === s.id);
     return "₹" + (p ? p.price : s.price).toLocaleString("en-IN");
   };
 
@@ -78,7 +78,7 @@
   }
   function restart() {
     clearTimeout(timer);
-    if (!reduce && !paused) timer = setTimeout(() => show(cur + 1, 1), SLIDES[cur].video ? 8200 : SLIDES[cur].cut ? 7000 : DELAY);
+    if (!reduce && !paused && !stopped) timer = setTimeout(() => show(cur + 1, 1), SLIDES[cur].video ? 8200 : SLIDES[cur].cut ? 7000 : DELAY);
   }
 
   dots.forEach(d => d.onclick = () => show(+d.dataset.i, +d.dataset.i > cur ? 1 : -1));
@@ -102,7 +102,9 @@
   });
   document.addEventListener("visibilitychange", () => { paused = document.hidden; restart(); });
   // refresh the price once the shop data has loaded
-  window.addEventListener("load", () => setTimeout(() => show(cur, 1), 300), { once: true });
+  loadShop().then(() => { const el = card.querySelector(".sk-price"); if (el) el.textContent = priceOf(SLIDES[cur]); });
 
   show(0);
-})();
+  // for the home page: stop it when the owner's slideshow takes its place
+  return () => { stopped = true; clearTimeout(timer); stage.querySelectorAll("video").forEach(v => v.pause()); };
+};

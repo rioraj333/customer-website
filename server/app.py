@@ -129,7 +129,7 @@ def text(data, key, label, min_len=0, max_len=200, required=True):
         raise ApiError(f"{label} is not valid.")
     v = re.sub(r"\s+", " ", str(v)).strip() if max_len <= 200 else str(v).strip()
     if required and len(v) < max(min_len, 1):
-        raise ApiError(f"Please enter {label.lower()}.")
+        raise ApiError(f"Please enter {label.lower().replace('pin code', 'PIN code')}.")
     if len(v) > max_len:
         raise ApiError(f"{label} is too long (max {max_len} characters).")
     return v
@@ -139,7 +139,7 @@ def integer(data, key, label, lo=0, hi=10_000_000, required=True):
     v = data.get(key)
     if v in (None, ""):
         if required:
-            raise ApiError(f"Please enter {label.lower()}.")
+            raise ApiError(f"Please enter {label.lower().replace('pin code', 'PIN code')}.")
         return None
     try:
         n = int(v)

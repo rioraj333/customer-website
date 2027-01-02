@@ -22,6 +22,15 @@
   </div>
   <div class="sk-border" aria-hidden="true"></div>
 </section>
+<!-- the owner's slideshow (admin: Slides) takes the place of the cover above while it has pictures to show -->
+<section class="cover" id="cover" aria-roledescription="carousel" aria-label="Featured" hidden>
+  <div class="slides" id="slides"></div>
+  <div class="cover-ctrl" id="coverCtrl">
+    <button type="button" id="prevSlide" aria-label="Previous picture">&#8249;</button>
+    <span id="slideNo" aria-live="polite"></span>
+    <button type="button" id="nextSlide" aria-label="Next picture">&#8250;</button>
+  </div>
+</section>
 
 <section>
   <div class="wrap">
@@ -30,7 +39,15 @@
   </div>
 </section>
 
-<section style="padding-top:0">
+<section class="festival" id="festWrap" hidden>
+  <div class="wrap">
+    <div class="head"><h2 id="festTitle"></h2><p id="festNote"></p><div class="divider"></div></div>
+    <div class="grid" id="festGrid"></div>
+    <div class="center"><a href="shop.html?show=festival" class="btn btn-rose">See the full collection</a></div>
+  </div>
+</section>
+
+<section style="padding-top:0" id="arrivals">
   <div class="wrap">
     <div class="head"><h2>New arrivals & bestsellers</h2><p>Picked by hand, loved by our customers</p><div class="divider"></div></div>
     <div class="grid" id="featured"></div>
@@ -70,14 +87,74 @@
 <script src="js/app.js"></script>
 <script src="js/hero3d.js"></script>
 <script>
+// Which cover to show first: remembered from the last visit, so the page doesn't swap covers while it loads.
+const silk = document.getElementById("silk"), cover = document.getElementById("cover");
+let hadSlides = false;
+try { hadSlides = localStorage.getItem("sc_cover") === "1"; } catch (e) {}
+silk.hidden = hadSlides; cover.hidden = !hadSlides;
+let stopHero = hadSlides ? null : startHero();
+
+// Every picture of today's seasonal slideshows; with none on, the default slideshow. Empty = the arch cover stays.
+function coverPictures() {
+  const shows = SLIDES.length ? SLIDES : [DEFAULT_SLIDES];
+  return shows.flatMap(s => (s.images || []).map(img => ({ ...s, img })));
+}
+function showCover() {
+  const list = coverPictures();
+  try { localStorage.setItem("sc_cover", list.length ? "1" : "0"); } catch (e) {}
+  if (!list.length) {
+    cover.remove(); silk.hidden = false;
+    if (!stopHero) startHero();
+    return;
+  }
+  if (stopHero) stopHero();
+  silk.remove(); cover.hidden = false;
+  const box = document.getElementById("slides"), no = document.getElementById("slideNo");
+  box.innerHTML = list.map((s, i) => {
+    const tag = s.link ? "a" : "div";
+    return `<${tag} class="slide" ${s.link ? `href="${esc(s.link)}"` : ""} ${s.title ? "" : `aria-label="${esc(SETTINGS.shopName)}"`}>
+      <img class="photo" src="${esc(s.img)}" alt="" ${i ? 'loading="lazy"' : ""}>
+      ${s.title ? `<div class="caption"><div class="wrap"><h2>${esc(s.title)}</h2>${s.subtitle ? `<p>${esc(s.subtitle)}</p>` : ""}
+        ${s.link && s.buttonText ? `<span class="btn btn-rose">${esc(s.buttonText)}</span>` : ""}</div></div>` : ""}</${tag}>`;
+  }).join("");
+  const slides = [...box.children];
+  let at = 0, timer;
+  const show = n => {
+    at = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => { s.classList.toggle("on", i === at); s.tabIndex = i === at ? 0 : -1; });
+    no.textContent = `${at + 1}/${slides.length}`;
+  };
+  const go = n => { show(n); clearInterval(timer); if (slides.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(() => show(at + 1), 5000); };
+  document.getElementById("coverCtrl").hidden = slides.length < 2;
+  document.getElementById("prevSlide").onclick = () => go(at - 1);
+  document.getElementById("nextSlide").onclick = () => go(at + 1);
+  let x0 = null;
+  box.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener("touchend", e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) go(at + (dx < 0 ? 1 : -1));
+  });
+  go(0);
+}
+
 loadShop().then(() => {
   renderChrome("home");
+  showCover();
   const real = img => !/\.svg$/i.test(img || "");   // drawings stay off the home page until a real photo is added
-  document.getElementById("cats").innerHTML = CATEGORIES.filter(c => real(c.img)).map(c => `
-    <a class="cat" href="shop.html?cat=${c.slug}">
-      <div class="ring"><div style="background-image:url('${c.img}')"></div></div>
-      <h3>${c.name}</h3><small>${c.note}</small>
+  document.getElementById("cats").innerHTML = CATEGORIES.filter(c => c.img && real(c.img)).map(c => `
+    <a class="cat" href="shop.html?cat=${encodeURIComponent(c.slug)}">
+      <div class="ring"><div style="background-image:url('${esc(c.img)}')"></div></div>
+      <h3>${esc(c.name)}</h3><small>${esc(c.note)}</small>
     </a>`).join("");
+  const fest = PRODUCTS.filter(p => p.festival && !p.soldOut && real(p.img));
+  if (SETTINGS.festivalTitle && fest.length) {
+    document.getElementById("festTitle").textContent = SETTINGS.festivalTitle;
+    document.getElementById("festNote").textContent = SETTINGS.festivalNote || "";
+    document.getElementById("festGrid").innerHTML = fest.slice(0, 4).map(productCard).join("");
+    document.getElementById("festWrap").hidden = false;
+    document.getElementById("arrivals").style.paddingTop = "";
+  }
   document.getElementById("featured").innerHTML = [...PRODUCTS.filter(p => p.featured && real(p.img)), ...PRODUCTS.filter(p => !p.featured && real(p.img))].slice(0, 8).map(productCard).join("");
   document.getElementById("ctaWa").href = waLink(`Hello ${SETTINGS.shopName}! I need help choosing an outfit.`);
 });

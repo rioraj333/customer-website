@@ -36,6 +36,7 @@ loadShop().then(() => {
     return;
   }
 
+  const isoDay = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const saved = JSON.parse(localStorage.getItem("sc_customer") || "{}");
   const v = k => esc(saved[k] || "");
   main.innerHTML = `
@@ -46,12 +47,18 @@ loadShop().then(() => {
           <label>Full name<input id="name" autocomplete="name" value="${v("name")}" required maxlength="80"></label>
           <label>Phone (WhatsApp)<input id="phone" type="tel" autocomplete="tel" inputmode="tel" value="${v("phone")}" placeholder="98765 43210" required maxlength="20"></label>
         </div>
+        <label>Email (optional)<input id="email" type="email" autocomplete="email" value="${v("email")}" maxlength="120" placeholder="To get your bill by email"></label>
         <label>Address<textarea id="address" autocomplete="street-address" required maxlength="300" placeholder="House no., street, area, landmark">${v("address")}</textarea></label>
         <div class="row2">
           <label>City<input id="city" autocomplete="address-level2" value="${v("city")}" required maxlength="60"></label>
           <label>PIN code<input id="pincode" inputmode="numeric" autocomplete="postal-code" value="${v("pincode")}" required maxlength="6" placeholder="600017"></label>
         </div>
-        <label>Notes (optional)<textarea id="notes" maxlength="500" placeholder="Blouse stitching, delivery time, gift message…"></textarea></label>
+        <div class="row2">
+          <label>Occasion (optional)<input id="occasion" list="occasions" maxlength="60" placeholder="Wedding, festival, birthday…"><datalist id="occasions"><option>Wedding</option><option>Engagement</option><option>Festival</option><option>Birthday</option><option>Baby shower</option><option>Housewarming</option><option>Office function</option></datalist></label>
+          <label>Needed by (optional)<input id="eventDate" type="date" min="${isoDay(new Date())}"></label>
+        </div>
+        <p class="date-note" id="dateNote" role="status"></p>
+        <label>Notes (optional)<textarea id="notes" maxlength="500" placeholder="Delivery time, gift message…"></textarea></label>
         <h3 style="margin-top:8px">Payment</h3>
         <div class="pay">
           <label class="pay-opt"><input type="radio" name="pay" value="COD" checked><span><b>Cash on delivery</b><small>Pay when your order arrives</small></span></label>
@@ -65,28 +72,68 @@ loadShop().then(() => {
         <div id="lines"></div>
         <div class="sum-row"><span>Subtotal</span><span id="sub"></span></div>
         <div class="sum-row"><span>Shipping</span><span id="shipAmt"></span></div>
+        <p class="small" id="shipInfo" style="margin:0"></p>
         <div class="sum-row total"><span>Total</span><b id="tot"></b></div>
+        <p class="form-err" id="cartErr" role="alert"></p>
         <button class="btn btn-rose place" id="place" form="form" type="submit">Place order</button>
         <p class="small">By placing the order you agree that we'll contact you on WhatsApp or phone to confirm it.</p>
       </aside>
     </div>`;
   if (saved.payPref) { const r = document.querySelector(`input[name=pay][value="${saved.payPref}"]`); if (r) r.checked = true; }
 
-  function summary() {
-    const lines = cartLines();
-    let sub = 0;
-    document.getElementById("lines").innerHTML = lines.map(l => {
-      sub += l.p.price * l.qty;
-      return `<div class="sum-line"><span class="sw" style="background-image:url('${esc(l.p.img)}')"><em>${l.qty}</em></span>
-        <span class="nm">${esc(l.p.name)}${l.size ? `<small>Size ${esc(l.size)}</small>` : ""}</span><b>${rupee(l.p.price * l.qty)}</b></div>`;
-    }).join("");
-    const ship = shippingFor(sub);
-    document.getElementById("sub").textContent = rupee(sub);
-    document.getElementById("shipAmt").textContent = ship ? rupee(ship) : "Free";
-    document.getElementById("tot").textContent = rupee(sub + ship);
-    if (!lines.length) location.href = "shop.html";
+  // Delivery by PIN code and weight: the shop server works it out once the PIN code is typed.
+  const zones = SETTINGS.deliveryMode === "zones";
+  let quote = null, quoting = false, quoteTimer = null;
+  const pin = () => document.getElementById("pincode").value.trim();
+  const itemsNow = () => cartLines().map(l => ({ id: l.p.id, size: l.size || null, custom: l.custom || "", qty: l.qty }));
+  const quoteKey = () => pin() + JSON.stringify(itemsNow());
+  async function askQuote() {
+    if (!zones) return;
+    if (!/^\d{6}$/.test(pin())) { quote = null; quoting = false; summary(); return; }
+    const key = quoteKey();
+    if (quote && quote.key === key) return;
+    quoting = true; summary();
+    let result;
+    try {
+      const r = await fetch("/api/delivery-quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: pin(), items: itemsNow() }) });
+      const d = await r.json();
+      result = r.ok ? d : { ok: false, error: d.error || "We couldn't work out the delivery charge." };
+    } catch (e) { result = { ok: false, error: "We couldn't reach the shop. Please check your internet." }; }
+    if (key !== quoteKey()) return;   // the cart or PIN code changed meanwhile: a newer question is on its way
+    quote = { key, result }; quoting = false; summary();
   }
-  summary();
+
+  let leaving = false;
+  function summary() {
+    const lines = cartLines(), sub = subtotalOf(lines);
+    document.getElementById("lines").innerHTML = lines.map(l =>
+      `<div class="sum-line"><span class="sw" style="background-image:url('${esc(photoFor(l.p, l.size))}')"><em>${l.qty}</em></span>
+        <span class="nm">${esc(l.p.name)}${l.size ? `<small>${esc(optionText(l.p, l.size))}</small>` : ""}${l.custom ? `<small>Stitching: ${esc(l.custom)}</small>` : ""}${l.qty > 1 ? `<small>${l.qty} × ${rupee(l.price)}</small>` : ""}</span><b>${rupee(l.price * l.qty)}</b></div>`).join("");
+    const q = zones && quote && quote.key === quoteKey() ? quote.result : null;
+    const ship = zones ? (q && q.ok ? q.charge : null) : shippingFor(sub);
+    document.getElementById("sub").textContent = rupee(sub);
+    document.getElementById("shipAmt").textContent = ship !== null ? (ship ? rupee(ship) : "Free") : quoting ? "Working out…" : q ? "Not available" : "Enter your PIN code";
+    document.getElementById("shipInfo").textContent = q && q.ok && q.days ? `Usually delivered in ${q.days}` : "";
+    document.getElementById("tot").textContent = rupee(sub + (ship || 0)) + (ship === null ? " + shipping" : "");
+    const short = minShort(sub);
+    document.getElementById("cartErr").textContent = q && !q.ok ? q.error : short ? `The minimum order is ${rupee(SETTINGS.minOrderValue)}. Please add ${rupee(short)} more.` : "";
+    document.getElementById("place").disabled = short > 0 || !!(q && !q.ok);
+    if (!lines.length && !leaving) { leaving = true; location.href = "shop.html"; }
+  }
+  document.getElementById("pincode").addEventListener("input", () => { clearTimeout(quoteTimer); quoteTimer = setTimeout(askQuote, 300); });
+  summary(); askQuote();
+  // the cart drawer can change the order on this page too
+  const drawCart = renderCart;
+  renderCart = () => { drawCart(); if (!leaving) { summary(); askQuote(); } };
+
+  // tell the customer if the date is too soon for the pieces they chose
+  document.getElementById("eventDate").onchange = e => {
+    const lines = cartLines(), stitched = lines.some(l => l.custom);
+    const make = Math.max(0, ...lines.map(l => (l.p.makeDays || 0) + (l.custom ? SETTINGS.customDays || 0 : 0)));
+    const days = e.target.value ? Math.round((new Date(e.target.value) - new Date(isoDay(new Date()))) / 864e5) : null;
+    document.getElementById("dateNote").textContent = days === null || days >= make + 4 ? "" :
+      `That's in ${days} day${days === 1 ? "" : "s"}. ${make ? `Your order needs about ${make} day${make === 1 ? "" : "s"} to get ready${stitched ? " and stitch" : ""}, plus delivery. ` : ""}Please message us on WhatsApp after ordering, so we can tell you if it will reach in time.`;
+  };
 
   const err = document.getElementById("err");
   const val = id => document.getElementById(id).value.trim();
@@ -94,35 +141,35 @@ loadShop().then(() => {
     e.preventDefault();
     err.textContent = "";
     const cust = { name: val("name"), phone: val("phone"), address: val("address"), city: val("city"),
-                   pincode: val("pincode"), notes: val("notes"), payPref: document.querySelector("input[name=pay]:checked").value };
+                   pincode: val("pincode"), notes: val("notes"), email: val("email"), occasion: val("occasion"), eventDate: val("eventDate"), payPref: document.querySelector("input[name=pay]:checked").value };
     const problem =
       cust.name.length < 2 ? "Please enter your name." :
       !/^\+?\d{10,13}$/.test(cust.phone.replace(/[\s\-()]/g, "")) ? "Please enter a valid phone number." :
       cust.address.length < 5 ? "Please enter your full address." :
       cust.city.length < 2 ? "Please enter your city." :
-      !/^\d{6}$/.test(cust.pincode) ? "Please enter a 6-digit PIN code." : "";
+      !/^\d{6}$/.test(cust.pincode) ? "Please enter a 6-digit PIN code." :
+      cust.email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(cust.email) ? "Please check your email address, or leave it empty." : "";
     if (problem) { err.textContent = problem; return; }
 
     const btn = document.getElementById("place");
     btn.disabled = true; btn.textContent = "Placing order…";
     try {
-      const items = cartLines().map(l => ({ id: l.p.id, size: l.size || null, qty: l.qty }));
+      const items = itemsNow();
       const r = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" },
                                              body: JSON.stringify({ customer: cust, items }) });
       const d = await r.json().catch(() => ({}));
       if (r.status === 409 && d.productId) {
         // stock changed since the page loaded: fix the bag to what's available
-        const key = d.size && d.size !== "ONE" ? `${d.productId}|${d.size}` : `${d.productId}`;
         const p = productById(d.productId);
         if (p && p.stock) p.stock[d.size || "ONE"] = d.available;
-        if (d.available > 0) cart[key] = Math.min(cart[key] || 0, d.available); else delete cart[key];
-        saveCart(); summary();
+        fixCart(); saveCart();
         err.textContent = d.error + " We've updated your cart. Please check and place the order again.";
         return;
       }
       if (!r.ok) { err.textContent = d.error || "Something went wrong. Please try again, or order on WhatsApp."; return; }
-      const { notes, ...remember } = cust;
+      const { notes, occasion, eventDate, ...remember } = cust;
       localStorage.setItem("sc_customer", JSON.stringify(remember));
+      leaving = true;   // the cart is empty now: stay here and show the thank-you page
       cart = {}; saveCart();
       sessionStorage.setItem("sc_last_order", JSON.stringify(d));
       history.replaceState(null, "", "checkout.html?placed=1");
@@ -131,7 +178,8 @@ loadShop().then(() => {
     } catch (x) {
       err.textContent = "We couldn't reach the shop. Please check your internet and try again.";
     } finally {
-      btn.disabled = false; btn.textContent = "Place order";
+      btn.textContent = "Place order";
+      if (!leaving) { btn.disabled = false; summary(); }
     }
   };
 
@@ -143,6 +191,7 @@ loadShop().then(() => {
         <div class="tick">✓</div>
         <h2>Order ${esc(d.number)} placed</h2>
         <p>Total <b>${rupee(d.total)}</b>${d.shipping ? ` (incl. ${rupee(d.shipping)} shipping)` : ""}</p>
+        ${d.hasCustom ? "<p>We'll confirm your measurements with you before we start stitching.</p>" : ""}
         <p>We'll confirm your order on WhatsApp soon. To get it confirmed faster, send it to us now:</p>
         <a class="btn btn-wa" target="_blank" rel="noopener" href="${waLink(d.whatsappText)}">${icon("whatsapp", 18)} Send order on WhatsApp</a>
         <p><a href="shop.html" class="link">Continue shopping →</a></p>
