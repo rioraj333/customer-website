@@ -1,0 +1,1 @@
+{"name":"amuthan-elite-rooms","private":true,"type":"module","scripts":{"setup:local":"wrangler d1 migrations apply DB --local","dev":"wrangler dev","setup:live":"wrangler d1 migrations apply DB --remote","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4.0.0"}}
