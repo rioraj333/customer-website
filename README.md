@@ -31,5 +31,5 @@ Copy `.dev.vars.example` to `.dev.vars`, set a password, then run `npm install`,
 - Bookings from Booking.com, Agoda, phone and walk-ins are not imported. Enter them under Add or block.
 - The hotel's WhatsApp number is at the top of `public/app.js`. The phone number is also in `public/index.html`.
 - Google is told not to list the site yet. When the rooms and photos are final, remove the `X-Robots-Tag` line from `public/_headers` and deploy again. Then add it back for `/admin` only.
-- Real photos go in `public/photos`. Name them in `PHOTOS` at the top of `public/app.js`; `page` takes `hero`, `temple`, `well`, `beach` and `festival`, `rooms` takes the exact room name, and `gallery` the "Take a look inside" gallery.
+- The photos are not in this public repository. Keep `public/photos` from the computer that deploys, or the site shows plain panels instead. Real photos go in `public/photos`. Name them in `PHOTOS` at the top of `public/app.js`; `page` takes `hero`, `temple`, `well`, `beach` and `festival`, `rooms` takes the exact room name, and `gallery` the "Take a look inside" gallery.
 - `design/` holds the page template. To change the page, edit `design/page.html` and run `python3 design/build.py`.

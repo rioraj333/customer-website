@@ -1,12 +1,16 @@
 {
-const WHATSAPP = '918667552502'; // country code + number, digits only
+const WHATSAPP = '919487732560'; // country code + number, digits only
 // Real photos: put files in public/photos and name them here. Rooms use the exact room name.
 // Example: rooms: { 'Deluxe Suite': 'deluxe.jpg' }, gallery: [['front.jpg', 'The hotel at night']]
-const PHOTOS = { page: {}, rooms: {}, gallery: [] };
+const PHOTOS = {
+  page: { hero: 'hotel-night.jpg' },
+  rooms: {},
+  gallery: [['hotel-day.jpg', 'The front of Amuthan Elite Rooms by day'], ['corridor.jpg', 'A bright corridor with marble-look floors'], ['lounge.jpg', 'The waiting area near reception']]
+};
 let rooms = [], picked = null, asked = 0, busy = false;
 
 const pic = r => PHOTOS.rooms[r.name] ? `<img src="/photos/${esc(PHOTOS.rooms[r.name])}" alt="">` : `<i>${bedText(r.beds)}<small>Photo coming soon</small></i>`;
-document.querySelectorAll('[data-photo]').forEach(im => { const f = PHOTOS.page[im.dataset.photo]; if (f) { im.src = '/photos/' + f; im.hidden = false; } });
+document.querySelectorAll('[data-photo]').forEach(im => { const f = PHOTOS.page[im.dataset.photo]; if (f) { im.onerror = () => { im.hidden = true; }; im.src = '/photos/' + f; im.hidden = false; } });
 $('photos').hidden = !PHOTOS.gallery.length; $('drawn').hidden = !!Object.keys(PHOTOS.rooms).length;
 $('gallery').innerHTML = PHOTOS.gallery.map(([f, t]) => `<img src="/photos/${esc(f)}" alt="${esc(t)}" loading="lazy">`).join('');
 $('five').innerHTML = [1, 1, 1, 1, .8].map((f, i) => `<svg viewBox="0 0 24 24"><defs><linearGradient id="st${i}"><stop offset="${f}" stop-color="#cfae68"/><stop offset="${f}" stop-color="#4b7061"/></linearGradient></defs><path fill="url(#st${i})" d="M12 2l3 7 7 .6-5.400 4.800L18.300 22 12 18l-6.300 4 1.700-7.600L2 9.600 9 9z"/></svg>`).join('');

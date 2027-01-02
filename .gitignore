@@ -1,3 +1,6 @@
 node_modules
 .wrangler
 .dev.vars
+
+# The client's photos stay out of this public repository until the client agrees
+public/photos/
