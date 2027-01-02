@@ -4,6 +4,8 @@ import os
 import sqlite3
 import time
 
+import shipping
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 NO_SIZE = "ONE"  # stock key for products without sizes (sarees, materials)
 
@@ -109,7 +111,91 @@ CREATE INDEX idx_moves_product ON stock_moves(product_id, created_at);
 CREATE INDEX idx_images_product ON product_images(product_id, sort);
 """
 
-MIGRATIONS = [SCHEMA_V1]  # add new SQL strings here for future changes; never edit old ones
+# V2: the bigger admin. Only adds tables and columns, so orders, products, stock and photos stay as they are.
+# products: bulk prices, stitching, days to make, weight, purchase price, festival section, colours instead of sizes
+# orders: needed-by date, email, payment reference and day, delivery zone and weight
+SCHEMA_V2 = """
+ALTER TABLE categories ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE products ADD COLUMN tiers TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE products ADD COLUMN option_kind TEXT NOT NULL DEFAULT 'size';
+ALTER TABLE products ADD COLUMN custom INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE products ADD COLUMN custom_label TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN custom_max INTEGER NOT NULL DEFAULT 120;
+ALTER TABLE products ADD COLUMN custom_extra INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE products ADD COLUMN make_days INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE products ADD COLUMN festival INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE products ADD COLUMN weight_g INTEGER NOT NULL DEFAULT 500;
+ALTER TABLE products ADD COLUMN cost REAL;
+ALTER TABLE product_images ADD COLUMN size TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN occasion TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN event_date TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN has_custom INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN payment_ref TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN email TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN weight_g INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN ship_zone TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN paid_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE order_items ADD COLUMN custom_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE order_items ADD COLUMN option_kind TEXT NOT NULL DEFAULT 'size';
+UPDATE orders SET paid_at = COALESCE((SELECT MAX(e.created_at) FROM order_events e
+    WHERE e.order_id = orders.id AND e.text LIKE 'Marked as paid%'), updated_at) WHERE payment_status = 'Paid';
+CREATE INDEX idx_orders_paid ON orders(paid_at);
+CREATE INDEX idx_orders_event ON orders(event_date);
+ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'owner';
+ALTER TABLE admins ADD COLUMN pages TEXT NOT NULL DEFAULT '[]';
+CREATE TABLE slides (
+    id          INTEGER PRIMARY KEY,
+    kind        TEXT NOT NULL DEFAULT 'season',
+    title       TEXT NOT NULL,
+    subtitle    TEXT NOT NULL DEFAULT '',
+    button_text TEXT NOT NULL DEFAULT '',
+    link        TEXT NOT NULL DEFAULT '',
+    start_date  TEXT NOT NULL DEFAULT '',
+    end_date    TEXT NOT NULL DEFAULT '',
+    active      INTEGER NOT NULL DEFAULT 1,
+    sort        INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+CREATE TABLE slide_images (
+    id       INTEGER PRIMARY KEY,
+    slide_id INTEGER NOT NULL REFERENCES slides(id) ON DELETE CASCADE,
+    path     TEXT NOT NULL,
+    sort     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_slides_sort ON slides(sort, id);
+CREATE INDEX idx_slide_images ON slide_images(slide_id, sort);
+INSERT INTO slides (title, kind, active, sort, created_at, updated_at)
+    VALUES ('', 'default', 1, -1, CAST(strftime('%s','now') AS INTEGER), CAST(strftime('%s','now') AS INTEGER));
+CREATE TABLE customers (
+    id            INTEGER PRIMARY KEY,
+    phone         TEXT NOT NULL UNIQUE,
+    name          TEXT NOT NULL DEFAULT '',
+    email         TEXT NOT NULL DEFAULT '',
+    city          TEXT NOT NULL DEFAULT '',
+    notes         TEXT NOT NULL DEFAULT '',
+    source        TEXT NOT NULL DEFAULT 'website',
+    no_offers     INTEGER NOT NULL DEFAULT 0,
+    offer_sent_at INTEGER NOT NULL DEFAULT 0,
+    created_at    INTEGER NOT NULL,
+    updated_at    INTEGER NOT NULL
+);
+CREATE TABLE insta_posts (
+    id         INTEGER PRIMARY KEY,
+    url        TEXT NOT NULL UNIQUE,
+    kind       TEXT NOT NULL DEFAULT 'post',
+    img        TEXT NOT NULL DEFAULT '',
+    handle     TEXT NOT NULL DEFAULT '',
+    sort       INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+UPDATE settings SET value = '0' WHERE key = 'shippingFee'
+    AND (SELECT value FROM settings WHERE key = 'freeShippingAbove') = '0'
+"""
+# The last line: "free delivery above 0" used to mean every order ships free. Now 0 means "no free delivery",
+# so such a shop gets a delivery charge of 0 and its customers still pay nothing.
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]  # add new SQL strings here for future changes; never edit old ones
 
 DEFAULT_SETTINGS = {
     "shopName": "Sai Boutique",
@@ -120,8 +206,15 @@ DEFAULT_SETTINGS = {
     "address": ["[Shop number, street]", "[Area, city, PIN code]"],
     "hours": ["Mon–Sat: 10:00 AM – 9:00 PM", "Sunday: 11:00 AM – 7:00 PM"],
     "mapQuery": "",
-    "freeShippingAbove": 1999,
+    "upiId": "",                 # e.g. shopname@okaxis, put in the WhatsApp messages to customers
+    "minOrderValue": 0,          # smallest order total accepted (0 = no limit)
+    "deliveryMode": "flat",      # "flat" = shippingFee for every order, "zones" = by PIN code and weight
+    "freeShippingAbove": 1999,   # 0 = no free delivery
     "shippingFee": 99,
+    "shipping": shipping.DEFAULT_SHIPPING,  # prices by PIN code zone and weight (admin: Delivery)
+    "customDays": 3,             # extra days when a piece is stitched to measure
+    "festivalTitle": "",         # home page festival section, empty = hidden
+    "festivalNote": "",
     "lowStockAt": 2,
     "instagram": "",
     "facebook": "",
